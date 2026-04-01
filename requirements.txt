@@ -1,0 +1,6 @@
+flask
+flask-cors
+openpyxl
+fpdf2
+gunicorn
+pandas

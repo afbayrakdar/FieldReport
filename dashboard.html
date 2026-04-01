@@ -1,0 +1,3691 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>FieldReport</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg:          #0B1929;
+  --surface:     #132033;
+  --surface2:    #1A2D45;
+  --border:      #243D5C;
+  --border2:     #1E3350;
+  --text:        #DDE8F8;
+  --text2:       #8AAED0;
+  --muted:       #4A6A8A;
+  --primary:     #3B82F6;
+  --primary-dim: rgba(59,130,246,0.13);
+  --primary-brd: rgba(59,130,246,0.30);
+  --sky:         #0EA5E9;
+  --success:     #10B981;
+  --success-dim: rgba(16,185,129,0.12);
+  --warning:     #F59E0B;
+  --warn-dim:    rgba(245,158,11,0.12);
+  --danger:      #EF4444;
+  --radius:      12px;
+  --radius-sm:   8px;
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--text);font-family:'Inter',sans-serif;font-size:14px;min-height:100vh}
+a{color:inherit;text-decoration:none}
+button{cursor:pointer;font-family:inherit}
+
+/* ── SCROLLBAR ── */
+::-webkit-scrollbar{width:6px;height:6px}
+::-webkit-scrollbar-track{background:var(--bg)}
+::-webkit-scrollbar-thumb{background:var(--border);border-radius:3px}
+
+/* ── HEADER ── */
+.header{background:var(--surface);border-bottom:1px solid var(--border);padding:0 24px;height:58px;display:flex;align-items:center;gap:16px;position:sticky;top:0;z-index:100}
+.logo{display:flex;align-items:center;gap:10px;margin-right:auto}
+.logo-icon{width:34px;height:34px;background:var(--primary);border-radius:9px;display:flex;align-items:center;justify-content:center;font-size:17px}
+.logo-name{font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:1.05rem;color:var(--text)}
+.logo-sub{font-size:0.65rem;color:var(--muted);margin-top:-3px}
+.nav-btn{background:none;border:1px solid transparent;color:var(--text2);padding:6px 14px;border-radius:var(--radius-sm);font-size:0.8rem;font-weight:600;transition:all 0.15s}
+.nav-btn:hover{background:var(--primary-dim);color:var(--primary);border-color:var(--primary-brd)}
+.nav-btn.active{background:var(--primary-dim);color:var(--primary);border-color:var(--primary-brd)}
+.btn-primary{background:var(--primary);color:#fff;border:none;padding:8px 18px;border-radius:var(--radius-sm);font-size:0.82rem;font-weight:600;transition:all 0.15s}
+.btn-primary:hover{background:#2563eb}
+.btn-ghost{background:none;border:1px solid var(--border);color:var(--text2);padding:6px 14px;border-radius:var(--radius-sm);font-size:0.8rem;font-weight:500;transition:all 0.15s}
+.btn-ghost:hover{border-color:var(--primary-brd);color:var(--primary)}
+.btn-danger{background:none;border:1px solid rgba(239,68,68,0.3);color:var(--danger);padding:5px 12px;border-radius:var(--radius-sm);font-size:0.75rem;font-weight:600;transition:all 0.15s}
+.btn-danger:hover{background:rgba(239,68,68,0.08)}
+.btn-sm{padding:5px 12px;font-size:0.75rem}
+.btn-xs{padding:3px 9px;font-size:0.7rem}
+
+/* ── MAIN ── */
+.main{max-width:1200px;margin:0 auto;padding:28px 24px}
+
+/* ── STAT CARDS ── */
+.stats-row{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:28px}
+.stat-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:18px 20px}
+.stat-label{font-size:0.68rem;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:0.07em;margin-bottom:8px}
+.stat-value{font-family:'Space Grotesk',sans-serif;font-size:1.9rem;font-weight:700;color:var(--primary);line-height:1}
+.stat-sub{font-size:0.72rem;color:var(--muted);margin-top:5px}
+
+/* ── SECTION TITLE ── */
+.section-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:16px}
+.section-title{font-family:'Space Grotesk',sans-serif;font-size:1rem;font-weight:700;color:var(--text)}
+.section-count{font-size:0.75rem;color:var(--muted);margin-left:8px;font-weight:400}
+
+/* ── SITE CARDS GRID ── */
+.sites-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(330px,1fr));gap:16px}
+.site-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:20px;transition:all 0.2s;cursor:pointer}
+.site-card:hover{border-color:var(--primary-brd);box-shadow:0 0 0 1px var(--primary-brd),0 4px 20px rgba(59,130,246,0.1)}
+.card-top{display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:14px}
+.card-name{font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:1rem;color:var(--text);margin-bottom:3px}
+.card-meta{font-size:0.72rem;color:var(--muted)}
+.card-pct{font-family:'Space Grotesk',sans-serif;font-size:2rem;font-weight:700;color:var(--primary);line-height:1}
+.card-pct-label{font-size:0.65rem;color:var(--muted);text-align:right;margin-top:2px}
+.card-bar-wrap{height:5px;background:var(--surface2);border-radius:3px;margin-bottom:14px;overflow:hidden}
+.card-bar{height:100%;border-radius:3px;background:linear-gradient(90deg,var(--primary),var(--sky));transition:width 0.6s ease}
+.card-sections{display:flex;flex-direction:column;gap:7px;margin-bottom:14px}
+.csec-row{display:flex;align-items:center;gap:8px}
+.csec-label{font-size:0.68rem;color:var(--text2);width:90px;flex-shrink:0}
+.csec-bar-wrap{flex:1;height:4px;background:var(--surface2);border-radius:2px;overflow:hidden}
+.csec-bar{height:100%;border-radius:2px;transition:width 0.5s ease}
+.csec-bar.install   {background:#3B82F6}
+.csec-bar.commission{background:#8B5CF6}
+.csec-bar.test      {background:#10B981}
+.csec-pct{font-size:0.68rem;color:var(--muted);width:32px;text-align:right;flex-shrink:0}
+.card-footer{display:flex;align-items:center;justify-content:space-between}
+.card-cap{font-size:0.72rem;color:var(--muted)}
+.btn-detail{background:var(--primary-dim);border:1px solid var(--primary-brd);color:var(--primary);padding:5px 12px;border-radius:6px;font-size:0.72rem;font-weight:600;transition:all 0.15s}
+.btn-detail:hover{background:var(--primary);color:#fff}
+.empty-state{text-align:center;padding:60px 20px;color:var(--muted)}
+.empty-icon{font-size:3rem;margin-bottom:12px;opacity:0.4}
+.empty-text{font-size:0.9rem}
+
+/* ── DETAIL VIEW ── */
+.detail-hero{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:24px;margin-bottom:20px}
+.detail-top{display:flex;align-items:flex-start;gap:20px;margin-bottom:20px}
+.detail-info{flex:1}
+.detail-name{font-family:'Space Grotesk',sans-serif;font-size:1.6rem;font-weight:700;color:var(--text);margin-bottom:6px}
+.detail-metas{display:flex;gap:16px;flex-wrap:wrap}
+.detail-meta-item{display:flex;align-items:center;gap:5px;font-size:0.78rem;color:var(--text2)}
+.detail-meta-item span{color:var(--muted)}
+.detail-pct-block{text-align:right;flex-shrink:0}
+.detail-pct{font-family:'Space Grotesk',sans-serif;font-size:3rem;font-weight:700;color:var(--primary);line-height:1}
+.detail-pct-label{font-size:0.7rem;color:var(--muted);margin-top:4px}
+.detail-main-bar{height:8px;background:var(--surface2);border-radius:4px;overflow:hidden}
+.detail-main-bar-fill{height:100%;border-radius:4px;background:linear-gradient(90deg,var(--primary),var(--sky));transition:width 0.7s ease}
+
+/* ── TABS ── */
+.tabs{display:flex;gap:2px;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:4px;margin-bottom:20px}
+.tab{flex:1;text-align:center;padding:8px 12px;border-radius:9px;font-size:0.8rem;font-weight:600;color:var(--muted);cursor:pointer;transition:all 0.15s;border:none;background:none}
+.tab:hover{color:var(--text2)}
+.tab.active{background:var(--primary);color:#fff}
+
+/* ── SUMMARY TAB ── */
+.summary-3col{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;align-items:start}
+.sum-main-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:18px}
+.sum-placeholder-card{opacity:0.6}
+.sum-main-card-header{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+.sum-main-icon{font-size:1.1rem}
+.sum-main-label{flex:1;font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:0.88rem;color:var(--text)}
+.sum-main-pct{font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:1.1rem}
+.sum-main-bar{height:6px;background:var(--surface2);border-radius:3px;overflow:hidden;margin-bottom:14px}
+.sum-main-bar-fill{height:100%;border-radius:3px;transition:width 0.6s ease}
+.sum-sub-sections{display:flex;flex-direction:column;gap:12px}
+.sum-sub-sec{padding-top:8px;border-top:1px solid var(--border2)}
+.sum-sub-header{display:flex;align-items:center;gap:6px;margin-bottom:5px}
+.sum-sub-dot{width:8px;height:8px;border-radius:50%;flex-shrink:0}
+.sum-sub-label{flex:1;font-size:0.75rem;font-weight:600;color:var(--text2)}
+.sum-sub-pct{font-size:0.75rem;font-weight:700}
+.sum-sub-bar{height:4px;background:var(--bg);border-radius:2px;overflow:hidden;margin-bottom:6px}
+.sum-sub-bar-fill{height:100%;border-radius:2px;transition:width 0.5s}
+.sum-sub-items{display:flex;flex-direction:column;gap:3px}
+.sum-sub-item{display:flex;justify-content:space-between;font-size:0.72rem}
+.sum-sub-item-name{color:var(--text2)}
+.sum-sub-item-val{color:var(--muted);font-weight:600}
+
+/* ── TASKS TAB ── */
+.tasks-toolbar{display:flex;gap:10px;margin-bottom:16px}
+.summary-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-bottom:20px}
+.sec-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:18px}
+.sec-card-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
+.sec-card-label{font-size:0.7rem;font-weight:700;text-transform:uppercase;letter-spacing:0.07em}
+.sec-card-label.install   {color:#3B82F6}
+.sec-card-label.commission{color:#8B5CF6}
+.sec-card-label.test      {color:#10B981}
+.sec-card-pct{font-family:'Space Grotesk',sans-serif;font-size:1.4rem;font-weight:700}
+.sec-card-pct.install   {color:#3B82F6}
+.sec-card-pct.commission{color:#8B5CF6}
+.sec-card-pct.test      {color:#10B981}
+.sec-bar{height:6px;background:var(--surface2);border-radius:3px;margin-bottom:12px;overflow:hidden}
+.sec-bar-fill{height:100%;border-radius:3px;transition:width 0.6s}
+.sec-bar-fill.install   {background:#3B82F6}
+.sec-bar-fill.commission{background:#8B5CF6}
+.sec-bar-fill.test      {background:#10B981}
+.sec-tasks{display:flex;flex-direction:column;gap:5px}
+.sec-task-row{display:flex;align-items:center;justify-content:space-between;font-size:0.75rem}
+.sec-task-name{color:var(--text2)}
+.sec-task-pct{color:var(--muted);font-weight:600}
+
+/* ── TASKS TAB ── */
+.tasks-section{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);margin-bottom:14px;overflow:hidden}
+.tasks-section-header{padding:12px 18px;display:flex;align-items:center;gap:10px;border-bottom:1px solid var(--border2)}
+.tasks-section-icon{width:10px;height:10px;border-radius:50%;flex-shrink:0}
+.tasks-section-icon.install   {background:#3B82F6}
+.tasks-section-icon.commission{background:#8B5CF6}
+.tasks-section-icon.test      {background:#10B981}
+.tasks-section-name{font-size:0.78rem;font-weight:700;text-transform:uppercase;letter-spacing:0.06em;flex:1}
+.tasks-section-name.install   {color:#3B82F6}
+.tasks-section-name.commission{color:#8B5CF6}
+.tasks-section-name.test      {color:#10B981}
+.tasks-section-avg{font-size:0.75rem;color:var(--muted)}
+.tasks-list-inner{padding:12px 18px;display:flex;flex-direction:column;gap:10px}
+.task-item{display:flex;align-items:center;gap:12px}
+.task-item-name{flex:1;font-size:0.82rem;color:var(--text2)}
+.task-pct-input{width:70px;background:var(--surface2);border:1px solid var(--border);color:var(--text);padding:5px 8px;border-radius:6px;font-size:0.82rem;font-weight:600;text-align:center;outline:none;transition:border 0.15s}
+.task-pct-input:focus{border-color:var(--primary)}
+.task-pct-bar{flex:1;height:4px;background:var(--bg);border-radius:2px;overflow:hidden}
+.task-pct-fill{height:100%;border-radius:2px;background:var(--primary);transition:width 0.3s}
+.task-pct-label{font-size:0.72rem;color:var(--muted);width:35px;text-align:right}
+.save-bar{display:flex;justify-content:flex-end;gap:10px;margin-top:16px}
+
+/* ── BOM TAB ── */
+.bom-actions{display:flex;align-items:center;gap:10px;margin-bottom:16px;flex-wrap:wrap}
+.bom-table-wrap{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);overflow:hidden;margin-bottom:20px}
+table{width:100%;border-collapse:collapse}
+th{background:var(--surface2);color:var(--muted);font-size:0.68rem;font-weight:700;text-transform:uppercase;letter-spacing:0.06em;padding:10px 14px;text-align:left;border-bottom:1px solid var(--border)}
+td{padding:10px 14px;font-size:0.82rem;color:var(--text2);border-bottom:1px solid var(--border2)}
+tr:last-child td{border-bottom:none}
+tr:hover td{background:rgba(59,130,246,0.04)}
+.bom-pct-cell{display:flex;align-items:center;gap:8px}
+.bom-mini-bar{flex:1;height:4px;background:var(--bg);border-radius:2px;overflow:hidden;min-width:60px}
+.bom-mini-fill{height:100%;border-radius:2px;background:var(--primary)}
+.bom-mini-fill.done{background:var(--success)}
+.badge{display:inline-flex;padding:2px 8px;border-radius:100px;font-size:0.65rem;font-weight:700}
+.badge-done{background:var(--success-dim);color:var(--success)}
+.badge-warn{background:var(--warn-dim);color:var(--warning)}
+.badge-info{background:var(--primary-dim);color:var(--primary)}
+.sub-section-title{font-size:0.8rem;font-weight:700;color:var(--text2);margin-bottom:10px;display:flex;align-items:center;gap:8px}
+.shipment-list{display:flex;flex-direction:column;gap:8px;margin-bottom:20px}
+.shipment-item{background:var(--surface);border:1px solid var(--border2);border-radius:var(--radius-sm);padding:12px 16px;display:flex;align-items:center;gap:12px}
+.ship-date{font-size:0.72rem;color:var(--muted);width:90px;flex-shrink:0}
+.ship-name{flex:1;font-size:0.82rem;color:var(--text)}
+.ship-qty{font-size:0.85rem;font-weight:700;color:var(--primary);margin-right:8px}
+.ship-unit{font-size:0.72rem;color:var(--muted)}
+.ship-note{font-size:0.72rem;color:var(--muted);font-style:italic;margin-left:8px}
+
+/* ── İRSALİYE GRUPLARI ── */
+.irs-group{background:var(--surface);border:1px solid var(--border2);border-radius:var(--radius);margin-bottom:8px;overflow:hidden}
+.irs-group-header{display:flex;align-items:center;gap:12px;padding:12px 16px;cursor:pointer;user-select:none;transition:background 0.15s}
+.irs-group-header:hover{background:var(--surface2)}
+.irs-group-date{font-size:0.78rem;font-weight:700;color:var(--text);min-width:90px}
+.irs-group-no{flex:1;font-size:0.8rem;color:var(--primary);font-weight:600}
+.irs-group-no.empty{color:var(--muted);font-style:italic;font-weight:400}
+.irs-group-count{font-size:0.7rem;color:var(--muted);background:var(--surface2);padding:2px 8px;border-radius:100px;white-space:nowrap}
+.irs-group-chevron{color:var(--muted);font-size:0.75rem;transition:transform 0.2s;flex-shrink:0}
+.irs-group-chevron.open{transform:rotate(90deg)}
+.irs-group-body{border-top:1px solid var(--border2);display:none}
+.irs-group-body.open{display:block}
+.irs-group-item{display:flex;align-items:center;gap:12px;padding:9px 16px 9px 28px;border-bottom:1px solid var(--border2)}
+.irs-group-item:last-child{border-bottom:none}
+.irs-item-name{flex:1;font-size:0.8rem;color:var(--text2)}
+.irs-item-qty{font-size:0.82rem;font-weight:700;color:var(--primary)}
+.irs-item-unit{font-size:0.7rem;color:var(--muted);margin-left:3px}
+.irs-group-note{font-size:0.7rem;color:var(--muted);font-style:italic;padding:6px 16px 8px 28px;border-top:1px solid var(--border2)}
+
+/* ── BOM SATIRI TIKLAMA ── */
+.bom-row-click{cursor:pointer}
+.bom-row-click:hover td{background:rgba(59,130,246,0.08)!important}
+
+/* ── ÜRÜN GEÇMİŞ POPUP ── */
+.item-history-header{display:flex;align-items:center;gap:12px;padding:14px 18px;background:var(--surface2);border-radius:var(--radius-sm);margin-bottom:16px}
+.item-hist-stat{text-align:center;flex:1}
+.item-hist-val{font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:1.1rem;color:var(--primary)}
+.item-hist-lbl{font-size:0.64rem;color:var(--muted);text-transform:uppercase;letter-spacing:0.05em}
+.item-hist-divider{width:1px;height:30px;background:var(--border)}
+.item-hist-row{display:flex;align-items:center;gap:12px;padding:9px 0;border-bottom:1px solid var(--border2)}
+.item-hist-row:last-child{border-bottom:none}
+.item-hist-date{font-size:0.75rem;font-weight:600;color:var(--text2);width:90px;flex-shrink:0}
+.item-hist-irs{flex:1;font-size:0.75rem;color:var(--primary)}
+.item-hist-qty{font-size:0.85rem;font-weight:700;color:var(--text)}
+
+/* ── REPORTS TAB ── */
+.reports-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:16px}
+.report-list{display:flex;flex-direction:column;gap:10px}
+.report-card{background:var(--surface);border:1px solid var(--border2);border-radius:var(--radius);padding:16px 20px}
+.report-card-top{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
+.report-date{font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:0.95rem;color:var(--text)}
+.report-actions{display:flex;gap:8px}
+.report-stats{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin-bottom:10px}
+.rstat{text-align:center}
+.rstat-val{font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:1.1rem;color:var(--primary)}
+.rstat-lbl{font-size:0.65rem;color:var(--muted)}
+.report-mats{display:flex;flex-wrap:wrap;gap:6px}
+.mat-chip{background:var(--primary-dim);border:1px solid var(--primary-brd);border-radius:6px;padding:3px 10px;font-size:0.72rem;color:var(--primary)}
+
+/* ── ADMIN VIEW ── */
+.admin-grid{display:grid;grid-template-columns:1fr 2fr;gap:20px}
+.form-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:22px}
+.form-title{font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:0.95rem;color:var(--text);margin-bottom:18px}
+.form-group{margin-bottom:14px}
+label{display:block;font-size:0.74rem;font-weight:600;color:var(--text2);margin-bottom:6px}
+input[type=text],input[type=number],input[type=date],select,textarea{width:100%;background:var(--surface2);border:1px solid var(--border);color:var(--text);padding:8px 12px;border-radius:var(--radius-sm);font-size:0.85rem;font-family:inherit;outline:none;transition:border 0.15s}
+input:focus,select:focus,textarea:focus{border-color:var(--primary)}
+.form-row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.admin-site-list{display:flex;flex-direction:column;gap:10px}
+.admin-site-item{background:var(--surface);border:1px solid var(--border2);border-radius:var(--radius-sm);padding:12px 16px;display:flex;align-items:center;gap:12px}
+.admin-site-name{flex:1;font-weight:600;font-size:0.88rem}
+.admin-site-meta{font-size:0.72rem;color:var(--muted)}
+
+/* ── MODALS ── */
+.modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,0.7);backdrop-filter:blur(4px);z-index:200;display:none;align-items:center;justify-content:center;padding:20px}
+.modal-overlay.open{display:flex}
+.modal{background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:26px;width:100%;max-width:480px;max-height:90vh;overflow-y:auto}
+.modal-lg{max-width:560px}
+.modal-title{font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:1rem;color:var(--text);margin-bottom:20px;display:flex;align-items:center;justify-content:space-between}
+.modal-close{background:none;border:none;color:var(--muted);font-size:1.3rem;line-height:1;cursor:pointer;transition:color 0.15s;padding:2px}
+.modal-close:hover{color:var(--text)}
+.modal-footer{display:flex;justify-content:flex-end;gap:10px;margin-top:20px;padding-top:16px;border-top:1px solid var(--border)}
+.bom-mat-rows{display:flex;flex-direction:column;gap:8px;max-height:220px;overflow-y:auto;margin-bottom:10px}
+.bom-mat-row{display:grid;grid-template-columns:1fr 70px 90px;gap:8px;align-items:center}
+.bom-mat-name{font-size:0.8rem;color:var(--text2)}
+.bom-mat-qty-input{background:var(--surface2);border:1px solid var(--border);color:var(--text);padding:5px 8px;border-radius:6px;font-size:0.82rem;text-align:center;outline:none;width:100%}
+.bom-mat-qty-input:focus{border-color:var(--primary)}
+.divider{height:1px;background:var(--border2);margin:16px 0}
+
+/* ── BOM KATEGORILI ── */
+.bom-category{margin-bottom:16px}
+.bom-cat-header{display:flex;align-items:center;gap:12px;padding:10px 18px;background:var(--surface2);border:1px solid var(--border);border-radius:var(--radius) var(--radius) 0 0;cursor:pointer;user-select:none}
+.bom-cat-icon{font-size:0.85rem}
+.bom-cat-title{font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:0.88rem;color:var(--text);flex:1}
+.bom-cat-meta{font-size:0.72rem;color:var(--muted)}
+.bom-cat-pct{font-family:'Space Grotesk',sans-serif;font-weight:700;color:var(--primary);font-size:0.95rem;min-width:42px;text-align:right}
+.bom-cat-bar{height:3px;background:var(--bg);border-radius:0;overflow:hidden}
+.bom-cat-bar-fill{height:100%;background:var(--primary);transition:width 0.5s}
+.bom-category .bom-table-wrap{border-radius:0 0 var(--radius) var(--radius);border-top:none;margin-bottom:0}
+.part-code{font-size:0.68rem;color:var(--muted);background:var(--surface2);padding:2px 7px;border-radius:4px;font-family:'Space Grotesk',sans-serif;white-space:nowrap}
+
+/* ── UPLOAD ZONE ── */
+.upload-zone{border:2px dashed var(--border);border-radius:var(--radius);padding:24px;text-align:center;cursor:pointer;transition:all 0.2s}
+.upload-zone:hover{border-color:var(--primary-brd);background:var(--primary-dim)}
+.upload-zone input{display:none}
+.upload-icon{font-size:2rem;margin-bottom:8px;opacity:0.5}
+.upload-text{font-size:0.82rem;color:var(--muted)}
+.upload-template{font-size:0.72rem;color:var(--primary);margin-top:6px;cursor:pointer}
+.upload-template:hover{text-decoration:underline}
+
+/* ── BOM ÖZET KARTI ── */
+.bom-summary-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:18px 20px;margin-top:16px}
+.bom-summary-title{font-size:0.7rem;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:0.07em;margin-bottom:14px;display:flex;align-items:center;justify-content:space-between}
+
+/* ── FİNANS TAB ── */
+.finans-config-bar{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:14px 20px;display:flex;align-items:center;gap:20px;margin-bottom:20px;flex-wrap:wrap}
+.fcfg-item{font-size:0.78rem;color:var(--text2)}
+.fcfg-item b{color:var(--text);font-weight:700}
+.fcfg-sep{width:1px;height:18px;background:var(--border);flex-shrink:0}
+.fcfg-edit{margin-left:auto}
+.finans-kpi-row{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-bottom:20px}
+.finans-kpi{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:20px}
+.finans-kpi-label{font-size:0.68rem;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:0.07em;margin-bottom:10px}
+.finans-kpi-value{font-family:'Space Grotesk',sans-serif;font-size:1.75rem;font-weight:700;line-height:1;margin-bottom:6px}
+.finans-kpi-value.client{color:var(--primary)}
+.finans-kpi-value.sub{color:var(--warning)}
+.finans-kpi-value.margin{color:var(--success)}
+.finans-kpi-sub{font-size:0.74rem;color:var(--muted)}
+.finans-panels{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.finans-panel{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);overflow:hidden}
+.fpanel-header{padding:14px 18px;border-bottom:1px solid var(--border2);display:flex;align-items:center;justify-content:space-between}
+.fpanel-title{font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:0.9rem}
+.fpanel-title.received{color:var(--success)}
+.fpanel-title.paid{color:var(--warning)}
+.fpanel-body{padding:16px 18px}
+.fpanel-stats{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px}
+.fpanel-stat{background:var(--surface2);border-radius:var(--radius-sm);padding:12px}
+.fpanel-stat-label{font-size:0.64rem;font-weight:700;text-transform:uppercase;letter-spacing:0.06em;color:var(--muted);margin-bottom:5px}
+.fpanel-stat-value{font-family:'Space Grotesk',sans-serif;font-size:1.1rem;font-weight:700}
+.fpanel-stat-value.received{color:var(--success)}
+.fpanel-stat-value.paid{color:var(--warning)}
+.fpanel-stat-value.remaining{color:var(--text)}
+.fpanel-progress-wrap{margin-bottom:16px}
+.fpanel-progress-bg{height:6px;background:var(--surface2);border-radius:3px;overflow:hidden;margin-bottom:5px}
+.fpanel-progress-fill{height:100%;border-radius:3px;transition:width 0.6s ease}
+.fpanel-progress-fill.received{background:var(--success)}
+.fpanel-progress-fill.paid{background:var(--warning)}
+.fpanel-progress-label{font-size:0.7rem;color:var(--muted);text-align:right}
+.fpanel-divider{height:1px;background:var(--border2);margin:12px 0}
+.fpanel-payments{display:flex;flex-direction:column;gap:6px;max-height:260px;overflow-y:auto;margin-bottom:12px}
+.fpayment-row{display:flex;align-items:center;gap:10px;padding:8px 10px;background:var(--surface2);border-radius:var(--radius-sm)}
+.fpayment-date{font-size:0.72rem;color:var(--muted);width:82px;flex-shrink:0}
+.fpayment-amount{font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:0.9rem;flex-shrink:0}
+.fpayment-amount.received{color:var(--success)}
+.fpayment-amount.paid{color:var(--warning)}
+.fpayment-note{flex:1;font-size:0.72rem;color:var(--text2);font-style:italic;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fpayment-del{background:none;border:none;color:var(--muted);cursor:pointer;padding:2px 5px;font-size:0.8rem;border-radius:4px;transition:color 0.15s;flex-shrink:0}
+.fpayment-del:hover{color:var(--danger)}
+.fpanel-add-btn{width:100%;background:none;border:1px dashed var(--border);color:var(--muted);padding:8px;border-radius:var(--radius-sm);font-size:0.8rem;font-weight:600;cursor:pointer;transition:all 0.15s}
+.fpanel-add-btn:hover{border-color:var(--primary-brd);color:var(--primary);background:var(--primary-dim)}
+.finans-empty{text-align:center;padding:40px 20px;color:var(--muted);font-size:0.8rem}
+@media(max-width:700px){.finans-panels{grid-template-columns:1fr}.finans-kpi-row{grid-template-columns:1fr}}
+/* ── TAŞERON ACCORDION ── */
+.fsub-card{background:var(--surface2);border:1px solid var(--border2);border-radius:var(--radius-sm);margin-bottom:8px;overflow:hidden}
+.fsub-header{display:flex;align-items:center;gap:10px;padding:10px 14px;cursor:pointer;user-select:none;transition:background 0.15s}
+.fsub-header:hover{background:rgba(255,255,255,0.03)}
+.fsub-name{flex:1;font-size:0.82rem;font-weight:700;color:var(--text)}
+.fsub-info{font-size:0.7rem;color:var(--muted);flex-shrink:0}
+.fsub-total{font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:0.88rem;color:var(--warning);flex-shrink:0}
+.fsub-pct{font-size:0.72rem;color:var(--muted);width:36px;text-align:right;flex-shrink:0}
+.fsub-chevron{color:var(--muted);font-size:0.72rem;transition:transform 0.2s;flex-shrink:0}
+.fsub-chevron.open{transform:rotate(90deg)}
+.fsub-mini-bar{height:3px;background:var(--bg)}
+.fsub-mini-fill{height:100%;background:var(--warning);transition:width 0.5s}
+.fsub-body{border-top:1px solid var(--border2);padding:12px 14px;display:none}
+.fsub-body.open{display:block}
+.fsub-actions{display:flex;gap:8px;margin-top:10px;padding-top:10px;border-top:1px solid var(--border2)}
+.fsub-empty{padding:16px;text-align:center;font-size:0.78rem;color:var(--muted)}
+.fsub-add-wrap{padding:10px 14px;border-top:1px solid var(--border2)}
+.fpanel-subs{max-height:none;overflow-y:visible}
+.bom-summary-overall{font-family:'Space Grotesk',sans-serif;font-weight:700;color:var(--primary)}
+.bom-cat-row{display:flex;align-items:center;gap:10px;margin-bottom:8px}
+.bom-cat-row:last-child{margin-bottom:0}
+.bom-cat-row-icon{font-size:0.85rem;flex-shrink:0}
+.bom-cat-row-name{font-size:0.78rem;color:var(--text2);width:140px;flex-shrink:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bom-cat-row-bar{flex:1;height:5px;background:var(--surface2);border-radius:3px;overflow:hidden}
+.bom-cat-row-fill{height:100%;border-radius:3px;background:linear-gradient(90deg,var(--primary),var(--sky));transition:width 0.5s}
+.bom-cat-row-pct{font-size:0.75rem;font-weight:700;color:var(--primary);width:36px;text-align:right;flex-shrink:0}
+.bom-cat-row-count{font-size:0.68rem;color:var(--muted);width:48px;text-align:right;flex-shrink:0}
+.bom-empty-note{font-size:0.78rem;color:var(--muted);font-style:italic}
+
+/* ── İRSALİYE MODAL ── */
+.irsaliye-cat-header{font-size:0.72rem;font-weight:700;color:var(--text2);text-transform:uppercase;letter-spacing:0.07em;padding:8px 4px 5px;display:flex;align-items:center;gap:6px;border-bottom:1px solid var(--border2);margin-bottom:4px}
+.irsaliye-items{display:flex;flex-direction:column;gap:4px;max-height:360px;overflow-y:auto;padding:2px 0;margin-bottom:12px}
+.irsaliye-item{display:grid;grid-template-columns:1fr 80px 96px;gap:8px;align-items:center;padding:7px 10px;border-radius:var(--radius-sm);transition:background 0.1s}
+.irsaliye-item:hover{background:var(--surface2)}
+.irsaliye-item.done{opacity:0.35}
+.irsaliye-item-name{font-size:0.81rem;color:var(--text);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.irsaliye-remaining{font-size:0.72rem;color:var(--muted);text-align:right;white-space:nowrap}
+.irsaliye-qty-input{background:var(--surface2);border:1px solid var(--border);color:var(--text);padding:5px 4px;border-radius:6px;font-size:0.84rem;font-weight:600;text-align:center;outline:none;width:100%;min-width:0;transition:border 0.15s}
+.irsaliye-qty-input:focus{border-color:var(--primary);background:var(--bg)}
+.irsaliye-qty-input.has-val{border-color:var(--primary-brd);background:var(--primary-dim);color:var(--primary)}
+
+/* ── ALERTS ── */
+.toast{position:fixed;bottom:24px;right:24px;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-sm);padding:12px 18px;font-size:0.82rem;color:var(--text);z-index:999;display:none;box-shadow:0 8px 24px rgba(0,0,0,0.4);animation:slideUp 0.2s ease}
+.toast.success{border-color:rgba(16,185,129,0.4);color:var(--success)}
+.toast.error  {border-color:rgba(239,68,68,0.4);color:var(--danger)}
+@keyframes slideUp{from{transform:translateY(20px);opacity:0}to{transform:translateY(0);opacity:1}}
+
+/* ── LOADER ── */
+.loader{display:flex;align-items:center;justify-content:center;padding:60px;color:var(--muted);font-size:0.88rem}
+
+/* ── PUANTAJ TAB ── */
+.puan-header{display:flex;align-items:center;gap:12px;margin-bottom:16px;flex-wrap:wrap}
+.puan-date-nav{display:flex;align-items:center;gap:6px;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:6px 12px}
+.puan-date-display{font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:0.9rem;min-width:155px;text-align:center;color:var(--text)}
+.puan-grand-total{display:flex;align-items:center;gap:10px;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:8px 18px}
+.puan-gt-label{font-size:0.7rem;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:0.06em}
+.puan-gt-num{font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:1.6rem;color:var(--primary);line-height:1}
+.puan-entity-pills{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px}
+.puan-entity-pill{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-sm);padding:7px 14px;display:flex;align-items:center;gap:10px}
+.puan-pill-name{font-size:0.75rem;color:var(--text2)}
+.puan-pill-count{font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:1.1rem;color:var(--primary)}
+.puan-table-wrap{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);overflow:auto;margin-bottom:16px}
+.puan-table{width:100%;border-collapse:collapse;min-width:400px}
+.puan-th-cat{background:var(--surface2);color:var(--muted);font-size:0.68rem;font-weight:700;text-transform:uppercase;letter-spacing:0.06em;padding:10px 16px;text-align:left;border-bottom:1px solid var(--border);min-width:150px}
+.puan-th-entity{background:var(--surface2);color:var(--text2);font-size:0.75rem;font-weight:700;padding:10px 12px;text-align:center;border-bottom:1px solid var(--border);min-width:90px}
+.puan-th-total{background:var(--surface2);color:var(--primary);font-size:0.75rem;font-weight:700;padding:10px 12px;text-align:center;border-bottom:1px solid var(--border);min-width:70px}
+.puan-td-cat{padding:7px 16px;font-size:0.82rem;color:var(--text2);border-bottom:1px solid var(--border2)}
+.puan-td-cat:hover .puan-cat-del{opacity:1}
+.puan-cat-del{background:none;border:none;color:var(--muted);cursor:pointer;font-size:0.7rem;margin-left:6px;padding:0 3px;opacity:0;transition:opacity 0.15s;vertical-align:middle}
+.puan-td-num{padding:5px 6px;border-bottom:1px solid var(--border2);text-align:center}
+.puan-input{width:64px;background:var(--surface2);border:1px solid var(--border);color:var(--text);padding:5px 4px;border-radius:6px;font-size:0.88rem;font-weight:600;text-align:center;outline:none;transition:border 0.15s}
+.puan-input:focus{border-color:var(--primary);background:var(--surface)}
+.puan-td-row{padding:8px 12px;text-align:center;font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:0.88rem;color:var(--text);border-bottom:1px solid var(--border2)}
+.puan-tfoot td{background:var(--surface2);padding:10px 12px;font-family:'Space Grotesk',sans-serif;font-weight:700}
+.puan-tfoot .puan-td-cat{font-size:0.82rem;color:var(--text)}
+.puan-tfoot .puan-td-col{text-align:center;font-size:0.95rem;color:var(--warning)}
+.puan-tfoot .puan-td-grand{text-align:center;font-size:1.05rem;color:var(--primary)}
+.puan-empty{text-align:center;padding:40px;color:var(--muted);font-size:0.85rem}
+/* ── MUHASEBE TAB ── */
+.muh-header{display:flex;align-items:center;gap:12px;margin-bottom:16px;flex-wrap:wrap}
+.muh-total-badge{display:flex;align-items:center;gap:10px;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:8px 18px}
+.muh-total-label{font-size:0.7rem;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:0.06em}
+.muh-total-num{font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:1.6rem;color:var(--danger);line-height:1}
+.muh-cat-summary{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px}
+.muh-cat-pill{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-sm);padding:8px 14px;min-width:0}
+.muh-cat-pill-name{font-size:0.7rem;color:var(--muted);margin-bottom:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:130px}
+.muh-cat-pill-amt{font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:1rem;color:var(--text)}
+.muh-entry-list{display:flex;flex-direction:column;gap:6px;margin-bottom:16px}
+.muh-entry-row{background:var(--surface);border:1px solid var(--border2);border-radius:var(--radius-sm);padding:11px 16px;display:flex;align-items:center;gap:12px}
+.muh-entry-cat{font-size:0.68rem;font-weight:700;padding:2px 8px;border-radius:100px;background:var(--primary-dim);color:var(--primary);white-space:nowrap;flex-shrink:0}
+.muh-entry-desc{flex:1;font-size:0.82rem;color:var(--text2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.muh-entry-amt{font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:0.9rem;color:var(--danger);flex-shrink:0}
+.muh-entry-time{font-size:0.7rem;color:var(--muted);flex-shrink:0;width:44px;text-align:right}
+.muh-empty{text-align:center;padding:40px;color:var(--muted);font-size:0.85rem}
+/* ── BETON TAB ── */
+.beton-header{display:flex;align-items:center;gap:12px;margin-bottom:20px;flex-wrap:wrap}
+.beton-total-card{display:flex;align-items:center;gap:14px;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:10px 20px}
+.beton-total-m3{font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:2rem;color:#0EA5E9;line-height:1}
+.beton-total-unit{font-size:0.78rem;color:var(--muted);font-weight:600}
+.beton-total-sep{width:1px;height:32px;background:var(--border)}
+.beton-total-trips{text-align:center}
+.beton-total-trips-num{font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:1.3rem;color:var(--text);line-height:1}
+.beton-total-trips-lbl{font-size:0.68rem;color:var(--muted)}
+.beton-list{display:flex;flex-direction:column;gap:8px;margin-bottom:16px}
+.beton-row{background:var(--surface);border:1px solid var(--border2);border-radius:var(--radius);padding:14px 18px;display:flex;align-items:center;gap:16px;transition:border 0.15s}
+.beton-row:hover{border-color:var(--border)}
+.beton-row-m3{font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:1.5rem;color:#0EA5E9;line-height:1;min-width:70px;flex-shrink:0}
+.beton-row-m3-unit{font-size:0.68rem;color:var(--muted);font-weight:500}
+.beton-row-details{flex:1;min-width:0}
+.beton-row-kullanim{font-size:0.85rem;font-weight:600;color:var(--text);margin-bottom:4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.beton-row-meta{display:flex;gap:12px;flex-wrap:wrap}
+.beton-meta-item{font-size:0.72rem;color:var(--muted);display:flex;align-items:center;gap:3px}
+.beton-meta-label{color:var(--muted);font-weight:400}
+.beton-meta-val{color:var(--text2);font-weight:600}
+.beton-row-time{font-size:0.72rem;color:var(--muted);flex-shrink:0}
+.beton-empty{text-align:center;padding:50px 20px;color:var(--muted)}
+.beton-total-row{background:var(--surface2);border:1px solid var(--border);border-radius:var(--radius);padding:12px 18px;display:flex;align-items:center;justify-content:space-between}
+.beton-total-row-label{font-size:0.75rem;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:0.06em}
+.beton-total-row-val{font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:1.1rem;color:#0EA5E9}
+.mak-header{display:flex;align-items:center;gap:10px;margin-bottom:16px;flex-wrap:wrap}
+.mak-summary{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:20px}
+.mak-summary-card{background:var(--surface);border:1px solid var(--border2);border-radius:var(--radius);padding:10px 16px;display:flex;flex-direction:column;gap:2px;min-width:150px;transition:border 0.15s}
+.mak-summary-card:hover{border-color:var(--border)}
+.mak-summary-name{font-size:0.72rem;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:0.05em}
+.mak-summary-adet{font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:1.6rem;color:var(--accent);line-height:1.1}
+.mak-summary-adet-lbl{font-size:0.68rem;color:var(--muted)}
+.mak-summary-saat{font-size:0.78rem;font-weight:600;color:var(--text2);margin-top:3px}
+.mak-list{display:flex;flex-direction:column;gap:8px;margin-bottom:16px}
+.mak-row{background:var(--surface);border:1px solid var(--border2);border-radius:var(--radius);padding:12px 16px;display:flex;align-items:center;gap:14px;transition:border 0.15s}
+.mak-row:hover{border-color:var(--border)}
+.mak-row-adet{font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:1.5rem;color:var(--accent);line-height:1;min-width:40px;text-align:center;flex-shrink:0}
+.mak-row-adet-lbl{font-size:0.62rem;color:var(--muted);font-weight:500;text-align:center}
+.mak-row-body{flex:1;min-width:0}
+.mak-row-name{font-size:0.9rem;font-weight:600;color:var(--text);margin-bottom:3px}
+.mak-row-saat{font-size:0.8rem;color:var(--text2);font-weight:500}
+.mak-row-notes{font-size:0.75rem;color:var(--muted);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mak-row-time{font-size:0.7rem;color:var(--muted);flex-shrink:0}
+.mak-empty{text-align:center;padding:50px 20px;color:var(--muted)}
+.depo-header{display:flex;align-items:center;gap:10px;margin-bottom:20px;flex-wrap:wrap}
+.depo-filter{display:flex;gap:4px;background:var(--surface2);border-radius:8px;padding:3px}
+.depo-filter-btn{border:none;background:none;border-radius:6px;padding:5px 14px;font-size:0.8rem;font-weight:600;color:var(--muted);cursor:pointer;transition:all 0.15s}
+.depo-filter-btn.active{background:var(--surface);color:var(--text);box-shadow:0 1px 3px rgba(0,0,0,0.15)}
+.depo-section-title{font-size:0.7rem;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:0.07em;margin:20px 0 10px}
+.depo-section-title:first-child{margin-top:0}
+.depo-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:12px;margin-bottom:4px}
+.depo-card{background:var(--surface);border:1px solid var(--border2);border-radius:var(--radius);padding:14px 16px;display:flex;flex-direction:column;gap:6px;transition:border 0.15s;position:relative}
+.depo-card:hover{border-color:var(--border)}
+.depo-card.low-stock{border-color:#F59E0B;background:rgba(245,158,11,0.04)}
+.depo-card.zero-stock{border-color:var(--danger);background:rgba(239,68,68,0.04)}
+.depo-card-type{font-size:0.65rem;font-weight:700;text-transform:uppercase;letter-spacing:0.06em;padding:2px 7px;border-radius:20px;align-self:flex-start}
+.depo-card-type.site{background:rgba(59,130,246,0.12);color:#3B82F6}
+.depo-card-type.general{background:rgba(16,185,129,0.12);color:#10B981}
+.depo-card-name{font-size:0.85rem;font-weight:600;color:var(--text);line-height:1.3}
+.depo-card-stock{font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:2.2rem;color:var(--text);line-height:1;margin:4px 0 2px}
+.depo-card-stock.low{color:#F59E0B}
+.depo-card-stock.zero{color:var(--danger)}
+.depo-card-unit{font-size:0.7rem;color:var(--muted);font-weight:500;margin-top:-4px}
+.depo-card-min{font-size:0.7rem;color:#F59E0B;font-weight:600;margin-top:2px}
+.depo-card-actions{display:flex;gap:6px;margin-top:6px}
+.depo-btn-out{flex:1;padding:5px 0;border:1px solid var(--border);background:none;border-radius:6px;font-size:0.75rem;font-weight:600;color:var(--danger);cursor:pointer;transition:all 0.15s}
+.depo-btn-out:hover{background:rgba(239,68,68,0.08);border-color:var(--danger)}
+.depo-btn-in{flex:1;padding:5px 0;border:none;background:var(--accent);border-radius:6px;font-size:0.75rem;font-weight:600;color:#fff;cursor:pointer;transition:opacity 0.15s}
+.depo-btn-in:hover{opacity:0.85}
+.depo-card-del{position:absolute;top:8px;right:8px;background:none;border:none;color:var(--muted);font-size:0.65rem;cursor:pointer;padding:2px 4px;opacity:0;transition:opacity 0.15s}
+.depo-card:hover .depo-card-del{opacity:1}
+.depo-card-del:hover{color:var(--danger)}
+.depo-empty{text-align:center;padding:50px 20px;color:var(--muted)}
+.depo-hist-row{display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--border2);font-size:0.82rem}
+.depo-hist-row:last-child{border-bottom:none}
+.depo-hist-qty{font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:0.95rem;min-width:60px;text-align:right}
+.depo-hist-qty.in{color:#10B981}
+.depo-hist-qty.out{color:var(--danger)}
+.puan-cat-item{display:flex;align-items:center;justify-content:space-between;padding:9px 0;border-bottom:1px solid var(--border2)}
+.puan-cat-item:last-child{border-bottom:none}
+.puan-cat-item-name{font-size:0.85rem;color:var(--text2)}
+/* Modül toggle butonu (tab çubuğunun sonunda) */
+.tab-mod-btn{background:none;border:1px solid var(--border);color:var(--muted);padding:6px 12px;border-radius:9px;font-size:0.75rem;font-weight:600;cursor:pointer;transition:all 0.15s;margin-left:auto;flex-shrink:0}
+.tab-mod-btn:hover{color:var(--primary);background:var(--primary-dim);border-color:var(--primary-brd)}
+/* Modül toggle switch */
+.module-row{display:flex;align-items:center;justify-content:space-between;padding:16px 0;border-bottom:1px solid var(--border2)}
+.module-row:last-child{border-bottom:none}
+.module-row-info{flex:1}
+.module-row-label{font-weight:700;font-size:0.9rem;color:var(--text);margin-bottom:3px}
+.module-row-desc{font-size:0.75rem;color:var(--muted)}
+.tog-wrap{position:relative;width:44px;height:24px;flex-shrink:0}
+.tog-wrap input{opacity:0;width:0;height:0;position:absolute}
+.tog-slider{position:absolute;inset:0;background:var(--border);border-radius:24px;cursor:pointer;transition:background 0.25s}
+.tog-slider:before{position:absolute;content:'';height:18px;width:18px;left:3px;bottom:3px;background:#fff;border-radius:50%;transition:transform 0.25s}
+.tog-wrap input:checked + .tog-slider{background:var(--primary)}
+.tog-wrap input:checked + .tog-slider:before{transform:translateX(20px)}
+
+/* ── RESPONSIVE ── */
+@media(max-width:768px){
+  .main{padding:16px}
+  .stats-row{grid-template-columns:repeat(2,1fr)}
+  .summary-grid{grid-template-columns:1fr}
+  .admin-grid{grid-template-columns:1fr}
+  .report-stats{grid-template-columns:repeat(3,1fr)}
+  .form-row{grid-template-columns:1fr}
+  .detail-top{flex-wrap:wrap}
+}
+</style>
+</head>
+<body>
+
+<!-- ── HEADER ── -->
+<header class="header">
+  <div class="logo">
+    <div class="logo-icon">⚡</div>
+    <div>
+      <div class="logo-name" id="appTitle">FieldReport</div>
+      <div class="logo-sub">Saha Takip Sistemi</div>
+    </div>
+  </div>
+  <button class="nav-btn active" id="navDash"    onclick="navigate('dashboard')">Dashboard</button>
+  <button class="nav-btn"        id="navAdmin"   onclick="navigate('admin')">Yönetim</button>
+  <button class="btn-primary"    onclick="openSiteModal()">+ Yeni Saha</button>
+</header>
+
+<!-- ── MAIN ── -->
+<main class="main">
+
+  <!-- ── DASHBOARD VIEW ── -->
+  <div id="viewDashboard">
+    <div class="stats-row" id="statsRow">
+      <div class="stat-card"><div class="stat-label">Toplam Saha</div><div class="stat-value" id="statTotal">0</div><div class="stat-sub">kayıtlı saha</div></div>
+      <div class="stat-card"><div class="stat-label">Toplam Kapasite</div><div class="stat-value" id="statCap">0</div><div class="stat-sub">MWp</div></div>
+      <div class="stat-card"><div class="stat-label">Ort. İlerleme</div><div class="stat-value" id="statAvg">%0</div><div class="stat-sub">genel ortalama</div></div>
+      <div class="stat-card"><div class="stat-label">Tamamlanan</div><div class="stat-value" id="statDone">0</div><div class="stat-sub">saha</div></div>
+    </div>
+    <div class="section-head">
+      <div><span class="section-title">Sahalar</span><span class="section-count" id="siteCount"></span></div>
+    </div>
+    <div class="sites-grid" id="sitesGrid">
+      <div class="loader">Yükleniyor…</div>
+    </div>
+  </div>
+
+  <!-- ── DETAIL VIEW ── -->
+  <div id="viewDetail" style="display:none">
+    <div style="margin-bottom:16px">
+      <button class="btn-ghost btn-sm" onclick="navigate('dashboard')">← Geri</button>
+    </div>
+    <div class="detail-hero">
+      <div class="detail-top">
+        <div class="detail-info">
+          <div class="detail-name" id="detailName">—</div>
+          <div class="detail-metas" id="detailMetas"></div>
+        </div>
+        <div class="detail-pct-block">
+          <div class="detail-pct" id="detailPct">%0</div>
+          <div class="detail-pct-label">genel ilerleme</div>
+        </div>
+      </div>
+      <div class="detail-main-bar"><div class="detail-main-bar-fill" id="detailMainBar" style="width:0%"></div></div>
+    </div>
+    <div class="tabs" id="detailTabs"></div>
+    <div id="tabContent"></div>
+  </div>
+
+  <!-- ── ADMIN VIEW ── -->
+  <div id="viewAdmin" style="display:none">
+    <div class="section-head" style="margin-bottom:20px">
+      <div class="section-title">Saha Yönetimi</div>
+    </div>
+    <div class="admin-grid">
+      <div>
+        <div class="form-card">
+          <div class="form-title">BOM Excel Yükle</div>
+          <div style="margin-bottom:12px">
+            <label>Saha Seç</label>
+            <select id="bomSiteSelect"></select>
+          </div>
+          <div class="upload-zone" onclick="document.getElementById('bomFileInput').click()">
+            <input type="file" id="bomFileInput" accept=".xlsx,.xls" onchange="uploadBOM()">
+            <div class="upload-icon">📋</div>
+            <div class="upload-text">Excel dosyasını seç veya sürükle</div>
+            <div class="upload-text" style="margin-top:4px;font-size:0.7rem">Sütunlar: Malzeme Adı | Birim | Planlanan Miktar</div>
+          </div>
+          <div id="bomUploadResult" style="margin-top:10px;font-size:0.8rem;color:var(--success)"></div>
+          <div style="margin-top:16px">
+            <div class="upload-template" onclick="downloadTemplate()">⬇ BOM şablonunu indir</div>
+          </div>
+        </div>
+      </div>
+      <div>
+        <div class="form-card">
+          <div class="form-title">Kayıtlı Sahalar</div>
+          <div class="admin-site-list" id="adminSiteList">
+            <div class="loader">Yükleniyor…</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</main>
+
+<!-- ── MODAL: YENİ SAHA ── -->
+<div class="modal-overlay" id="modalSite">
+  <div class="modal">
+    <div class="modal-title">
+      <span id="modalSiteTitle">Yeni Saha</span>
+      <button class="modal-close" onclick="closeModal('modalSite')">✕</button>
+    </div>
+    <input type="hidden" id="siteEditId">
+    <div class="form-group">
+      <label>Saha Adı *</label>
+      <input type="text" id="siteName" placeholder="Harran GES">
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label>Kapasite (MWp)</label>
+        <input type="number" id="siteCap" placeholder="12.5" step="0.001">
+      </div>
+      <div class="form-group">
+        <label>Başlangıç Tarihi</label>
+        <input type="date" id="siteStart">
+      </div>
+    </div>
+    <div class="form-group">
+      <label>Konum</label>
+      <input type="text" id="siteLoc" placeholder="Şanlıurfa, Harran">
+    </div>
+    <div class="form-group">
+      <label>Firma Adı</label>
+      <input type="text" id="siteCompany" placeholder="Vergo Enerji">
+    </div>
+    <div class="modal-footer">
+      <button class="btn-ghost" onclick="closeModal('modalSite')">İptal</button>
+      <button class="btn-primary" onclick="submitSite()">Kaydet</button>
+    </div>
+  </div>
+</div>
+
+<!-- ── MODAL: İRSALİYE GİRİŞİ ── -->
+<div class="modal-overlay" id="modalIrsaliye">
+  <div class="modal modal-lg">
+    <div class="modal-title">
+      🚚 İrsaliye Girişi
+      <button class="modal-close" onclick="closeModal('modalIrsaliye')">✕</button>
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label>Tarih *</label>
+        <input type="date" id="irsDate">
+      </div>
+      <div class="form-group">
+        <label>İrsaliye No <span style="color:var(--muted);font-weight:400">(opsiyonel)</span></label>
+        <input type="text" id="irsWaybill" placeholder="2025/001">
+      </div>
+    </div>
+    <div class="form-group">
+      <label>Not <span style="color:var(--muted);font-weight:400">(opsiyonel)</span></label>
+      <input type="text" id="irsNote" placeholder="Taşıyıcı, araç plakası…">
+    </div>
+    <div class="divider"></div>
+    <div style="font-size:0.72rem;color:var(--muted);margin-bottom:10px">Gelen kalemlerin miktarlarını girin. Gelmeyenleri boş bırakın.</div>
+    <div class="irsaliye-items" id="irsItems"></div>
+    <div class="modal-footer">
+      <div style="font-size:0.78rem;color:var(--muted)" id="irsCounter">0 kalem girildi</div>
+      <button class="btn-ghost" onclick="closeModal('modalIrsaliye')">İptal</button>
+      <button class="btn-primary" onclick="submitIrsaliye()">Kaydet</button>
+    </div>
+  </div>
+</div>
+
+<!-- ── MODAL: GÜNLÜK RAPOR ── -->
+<div class="modal-overlay" id="modalReport">
+  <div class="modal modal-lg">
+    <div class="modal-title">
+      Günlük Rapor Gir
+      <button class="modal-close" onclick="closeModal('modalReport')">✕</button>
+    </div>
+    <div class="form-group">
+      <label>Tarih</label>
+      <input type="date" id="reportDate">
+    </div>
+    <div class="divider"></div>
+    <div style="margin-bottom:12px;font-size:0.78rem;font-weight:700;color:var(--text2);text-transform:uppercase;letter-spacing:0.06em">İnşaat Verileri</div>
+    <div class="form-row">
+      <div class="form-group">
+        <label>Betonlanan Ayak (adet)</label>
+        <input type="number" id="repFootings" placeholder="0" min="0">
+      </div>
+      <div class="form-group">
+        <label>AG Kablo (metre)</label>
+        <input type="number" id="repAG" placeholder="0" step="any" min="0">
+      </div>
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label>OG Kablo (metre)</label>
+        <input type="number" id="repOG" placeholder="0" step="any" min="0">
+      </div>
+      <div class="form-group">
+        <label>Çalışan İşçi Sayısı</label>
+        <input type="number" id="repWorkers" placeholder="0" min="0">
+      </div>
+    </div>
+    <div class="form-group" style="max-width:200px">
+      <label>Çalışan Formen Sayısı</label>
+      <input type="number" id="repForemen" placeholder="0" min="0">
+    </div>
+    <div class="divider"></div>
+    <div style="margin-bottom:10px;font-size:0.78rem;font-weight:700;color:var(--text2);text-transform:uppercase;letter-spacing:0.06em">O Gün Gelen Malzemeler</div>
+    <div class="bom-mat-rows" id="reportMatRows"></div>
+    <div class="form-group">
+      <label>Notlar</label>
+      <textarea id="repNotes" rows="2" placeholder="Günlük not…" style="resize:none"></textarea>
+    </div>
+    <div class="modal-footer">
+      <button class="btn-ghost" onclick="closeModal('modalReport')">İptal</button>
+      <button class="btn-primary" onclick="submitReport()">Kaydet</button>
+    </div>
+  </div>
+</div>
+
+<!-- ── MODAL: İŞ KALEMİ EKLE ── -->
+<div class="modal-overlay" id="modalAddWorkItem">
+  <div class="modal">
+    <div class="modal-title">
+      <span>İş Kalemi Ekle — <span id="wiSecLabel" style="color:var(--primary)"></span></span>
+      <button class="modal-close" onclick="closeModal('modalAddWorkItem')">✕</button>
+    </div>
+    <input type="hidden" id="wiSecId">
+    <div class="form-group">
+      <label>İş Adı *</label>
+      <input type="text" id="wiName" placeholder="örn: Tel-Çit, CCTV Ankraj Betonu…">
+    </div>
+    <div class="form-group">
+      <label>Ölçü Türü</label>
+      <select id="wiType" onchange="document.getElementById('wiPlanRow').style.display=this.value==='checkbox'?'none':''">
+        <option value="adet">Adet</option>
+        <option value="metre">Metre (m)</option>
+        <option value="metre kare">Metre Kare (m²)</option>
+        <option value="metre küp">Metre Küp (m³)</option>
+        <option value="metre tül">Metre Tül</option>
+        <option value="checkbox">Checkbox (Yapıldı/Yapılmadı)</option>
+      </select>
+    </div>
+    <div class="form-group" id="wiPlanRow">
+      <label>Planlanan Miktar</label>
+      <input type="number" id="wiPlan" placeholder="0" min="0">
+    </div>
+    <div class="modal-footer">
+      <button class="btn-ghost" onclick="closeModal('modalAddWorkItem')">İptal</button>
+      <button class="btn-primary" onclick="submitAddWorkItem()">Ekle</button>
+    </div>
+  </div>
+</div>
+
+<!-- ── MODAL: ÜRÜN SEVKİYAT GEÇMİŞİ ── -->
+<div class="modal-overlay" id="modalItemDetail">
+  <div class="modal">
+    <div class="modal-title">
+      <span id="itemDetailTitle">Ürün Detayı</span>
+      <button class="modal-close" onclick="closeModal('modalItemDetail')">✕</button>
+    </div>
+    <div id="itemDetailBody"></div>
+    <div class="modal-footer">
+      <button class="btn-ghost" onclick="closeModal('modalItemDetail')">Kapat</button>
+    </div>
+  </div>
+</div>
+
+<!-- ── MODAL: VERİ EKLE ── -->
+<div class="modal-overlay" id="modalWorkEntry">
+  <div class="modal modal-lg">
+    <div class="modal-title">
+      📊 Gerçekleşen Veri Ekle
+      <button class="modal-close" onclick="closeModal('modalWorkEntry')">✕</button>
+    </div>
+    <div style="font-size:0.78rem;color:var(--muted);margin-bottom:14px">
+      Yapılan miktarları girin — mevcut toplama <strong>eklenir</strong>. Boş bırakılanlar değişmez.
+    </div>
+    <div style="max-height:58vh;overflow-y:auto;padding-right:4px" id="workEntryItems"></div>
+    <div class="modal-footer">
+      <button class="btn-ghost" onclick="closeModal('modalWorkEntry')">İptal</button>
+      <button class="btn-primary" onclick="submitWorkEntry()">Ekle</button>
+    </div>
+  </div>
+</div>
+
+<!-- ── MODAL: İRSALİYE DETAYI ── -->
+<div class="modal-overlay" id="modalIrsaliyeView">
+  <div class="modal">
+    <div class="modal-title">
+      <span id="irsaliyeViewTitle">İrsaliye Detayı</span>
+      <button class="modal-close" onclick="closeModal('modalIrsaliyeView')">✕</button>
+    </div>
+    <div id="irsaliyeViewBody"></div>
+    <div class="modal-footer">
+      <button class="btn-ghost" onclick="backToItemDetail()">← Geri</button>
+      <button class="btn-ghost" onclick="closeModal('modalIrsaliyeView')">Kapat</button>
+    </div>
+  </div>
+</div>
+
+<!-- ── MODAL: FİNANS SÖZLEŞME AYARLARI ── -->
+<div class="modal-overlay" id="modalFinansConfig">
+  <div class="modal">
+    <div class="modal-title">
+      ⚙ EPC Sözleşme Ayarları
+      <button class="modal-close" onclick="closeModal('modalFinansConfig')">✕</button>
+    </div>
+    <div class="form-group">
+      <label>Para Birimi</label>
+      <select id="fcCurrency">
+        <option value="USD">USD ($)</option>
+        <option value="EUR">EUR (€)</option>
+        <option value="TRY">TRY (₺)</option>
+      </select>
+    </div>
+    <div class="form-group">
+      <label>Müşteri EPC Fiyatı (birim/MWp)</label>
+      <input type="number" id="fcClientRate" placeholder="50000" min="0" step="any">
+    </div>
+    <div style="font-size:0.75rem;color:var(--muted);margin-top:-6px">
+      Kapasite <strong id="fcCapDisplay">—</strong> MWp olarak kayıtlı. Taşeron fiyatları ayrı ayrı taşeron kartlarından girilir.
+    </div>
+    <div class="modal-footer">
+      <button class="btn-ghost" onclick="closeModal('modalFinansConfig')">İptal</button>
+      <button class="btn-primary" onclick="saveFinansConfig()">Kaydet</button>
+    </div>
+  </div>
+</div>
+
+<!-- ── MODAL: TAŞERON EKLE / DÜZENLE ── -->
+<div class="modal-overlay" id="modalSubcontractor">
+  <div class="modal">
+    <div class="modal-title">
+      <span id="subModalTitle">Taşeron Ekle</span>
+      <button class="modal-close" onclick="closeModal('modalSubcontractor')">✕</button>
+    </div>
+    <input type="hidden" id="subEditId">
+    <div class="form-group">
+      <label>Taşeron Adı *</label>
+      <input type="text" id="subName" placeholder="örn: Ahmet İnş. — Rok İşleri">
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label>Fiyatlandırma Tipi</label>
+        <select id="subPriceType" onchange="toggleSubPriceFields()">
+          <option value="per_mwp">MWp Başına</option>
+          <option value="custom">Miktar × Birim Fiyat</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label>Para Birimi</label>
+        <select id="subCurrency">
+          <option value="USD">USD ($)</option>
+          <option value="EUR">EUR (€)</option>
+          <option value="TRY">TRY (₺)</option>
+        </select>
+      </div>
+    </div>
+    <!-- MWp Başına -->
+    <div id="subMwpFields" class="form-group">
+      <label>Birim Fiyat (/ MWp)</label>
+      <input type="number" id="subMwpRate" placeholder="35000" min="0" step="any">
+    </div>
+    <!-- Miktar × Birim -->
+    <div id="subCustomFields" style="display:none">
+      <div class="form-row">
+        <div class="form-group">
+          <label>Birim</label>
+          <input type="text" id="subUnit" placeholder="m³, metre, adet…">
+        </div>
+        <div class="form-group">
+          <label>Toplam Miktar</label>
+          <input type="number" id="subTotalQty" placeholder="15000" min="0" step="any">
+        </div>
+      </div>
+      <div class="form-group">
+        <label>Birim Fiyat</label>
+        <input type="number" id="subCustomRate" placeholder="5" min="0" step="any">
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn-ghost" onclick="closeModal('modalSubcontractor')">İptal</button>
+      <button class="btn-primary" onclick="submitSubModal()">Kaydet</button>
+    </div>
+  </div>
+</div>
+
+<!-- ── MODAL: FİNANS ÖDEME EKLE ── -->
+<div class="modal-overlay" id="modalFinansPayment">
+  <div class="modal">
+    <div class="modal-title">
+      <span id="fpModalTitle">Ödeme Ekle</span>
+      <button class="modal-close" onclick="closeModal('modalFinansPayment')">✕</button>
+    </div>
+    <input type="hidden" id="fpType">
+    <input type="hidden" id="fpSubId">
+    <div class="form-row">
+      <div class="form-group">
+        <label>Tutar</label>
+        <input type="number" id="fpAmount" placeholder="100000" min="0" step="any">
+      </div>
+      <div class="form-group">
+        <label>Tarih</label>
+        <input type="date" id="fpDate">
+      </div>
+    </div>
+    <div class="form-group">
+      <label>Not <span style="color:var(--muted);font-weight:400">(opsiyonel)</span></label>
+      <input type="text" id="fpNotes" placeholder="Avans, 1. hakediş, kesin hakediş…">
+    </div>
+    <div class="modal-footer">
+      <button class="btn-ghost" onclick="closeModal('modalFinansPayment')">İptal</button>
+      <button class="btn-primary" onclick="submitFinansPayment()">Kaydet</button>
+    </div>
+  </div>
+</div>
+
+<!-- ── MODAL: BETON TESLİMAT EKLE ── -->
+<div class="modal-overlay" id="modalBetonEntry">
+  <div class="modal">
+    <div class="modal-title">
+      Beton Teslimatı Ekle
+      <button class="modal-close" onclick="closeModal('modalBetonEntry')">✕</button>
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label>Miktar (m³) *</label>
+        <input type="number" id="bEntM3" placeholder="15.0" min="0" step="0.5">
+      </div>
+      <div class="form-group">
+        <label>İrsaliye No</label>
+        <input type="text" id="bEntIrs" placeholder="2025/0142">
+      </div>
+    </div>
+    <div class="form-group">
+      <label>Araç Plakası</label>
+      <input type="text" id="bEntPlaka" placeholder="34 XY 567" style="text-transform:uppercase">
+    </div>
+    <div class="form-group">
+      <label>Kullanım Yeri *</label>
+      <input type="text" id="bEntKullanim" placeholder="A-Blok Temel Betonu…" list="betonKullanımList">
+      <datalist id="betonKullanımList"></datalist>
+    </div>
+    <div class="form-group">
+      <label>Not <span style="color:var(--muted);font-weight:400">(opsiyonel)</span></label>
+      <input type="text" id="bEntNotes" placeholder="Dayanım sınıfı, katkı maddesi…">
+    </div>
+    <div class="modal-footer">
+      <button class="btn-ghost" onclick="closeModal('modalBetonEntry')">İptal</button>
+      <button class="btn-primary" onclick="submitBetonEntry()">Kaydet</button>
+    </div>
+  </div>
+</div>
+
+<!-- ── MODAL: MAKİNE GİRİŞ EKLE ── -->
+<div class="modal-overlay" id="modalMakineEntry">
+  <div class="modal">
+    <div class="modal-title">
+      Makine Girişi Ekle
+      <button class="modal-close" onclick="closeModal('modalMakineEntry')">✕</button>
+    </div>
+    <div class="form-group">
+      <label>Makine Türü *</label>
+      <select id="mEntCat"></select>
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label>Adet *</label>
+        <input type="number" id="mEntAdet" placeholder="1" min="1" step="1" value="1">
+      </div>
+      <div class="form-group">
+        <label>Çalışma Süresi</label>
+        <div style="display:flex;align-items:center;gap:8px;margin-top:4px">
+          <input type="number" id="mEntSaat" placeholder="—" min="0.5" max="24" step="0.5" style="flex:1" onclick="onMakineSaatFocus()" onfocus="onMakineSaatFocus()">
+          <label style="display:flex;align-items:center;gap:5px;font-size:0.8rem;color:var(--muted);white-space:nowrap;cursor:pointer">
+            <input type="checkbox" id="mEntTamGun" onchange="toggleMakineFullDay()"> Tam Gün
+          </label>
+        </div>
+      </div>
+    </div>
+    <div class="form-group">
+      <label>Not <span style="color:var(--muted);font-weight:400">(opsiyonel)</span></label>
+      <input type="text" id="mEntNotes" placeholder="Plaka, operatör, görev noktası…">
+    </div>
+    <div class="modal-footer">
+      <button class="btn-ghost" onclick="closeModal('modalMakineEntry')">İptal</button>
+      <button class="btn-primary" onclick="submitMakineEntry()">Kaydet</button>
+    </div>
+  </div>
+</div>
+
+<!-- ── MODAL: MAKİNE KATEGORİLER ── -->
+<div class="modal-overlay" id="modalMakineCategories">
+  <div class="modal">
+    <div class="modal-title">
+      Makine Türleri
+      <button class="modal-close" onclick="closeModal('modalMakineCategories')">✕</button>
+    </div>
+    <div id="makineCatList" style="margin-bottom:12px"></div>
+    <div style="display:flex;gap:8px">
+      <input type="text" id="makineCatNew" placeholder="Yeni makine türü…" style="flex:1">
+      <button class="btn-primary" onclick="addMakineCategory()">Ekle</button>
+    </div>
+    <div class="modal-footer">
+      <button class="btn-ghost" onclick="closeModal('modalMakineCategories')">Kapat</button>
+    </div>
+  </div>
+</div>
+
+<!-- ── MODAL: DEPO MALZEME EKLE ── -->
+<div class="modal-overlay" id="modalDepoItem">
+  <div class="modal">
+    <div class="modal-title">
+      Malzeme Ekle
+      <button class="modal-close" onclick="closeModal('modalDepoItem')">✕</button>
+    </div>
+    <div class="form-group">
+      <label>Malzeme Adı *</label>
+      <input type="text" id="dItemName" placeholder="Baret, Panel, Kablo…">
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label>Tür *</label>
+        <select id="dItemType">
+          <option value="site">Saha Malzemesi</option>
+          <option value="general">Genel Depo</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label>Birim</label>
+        <select id="dItemUnit">
+          <option value="adet">adet</option>
+          <option value="çift">çift</option>
+          <option value="m">m</option>
+          <option value="kg">kg</option>
+          <option value="litre">litre</option>
+          <option value="rulo">rulo</option>
+          <option value="paket">paket</option>
+          <option value="kutu">kutu</option>
+        </select>
+      </div>
+    </div>
+    <div class="form-group">
+      <label>Minimum Stok <span style="color:var(--muted);font-weight:400">(uyarı eşiği, opsiyonel)</span></label>
+      <input type="number" id="dItemMin" placeholder="0" min="0" step="1" value="0">
+    </div>
+    <div class="modal-footer">
+      <button class="btn-ghost" onclick="closeModal('modalDepoItem')">İptal</button>
+      <button class="btn-primary" onclick="submitDepoItem()">Ekle</button>
+    </div>
+  </div>
+</div>
+
+<!-- ── MODAL: DEPO İŞLEM ── -->
+<div class="modal-overlay" id="modalDepoTx">
+  <div class="modal">
+    <div class="modal-title" id="depoTxTitle">Stok Girişi</div>
+    <div style="font-size:0.85rem;color:var(--muted);margin-bottom:16px" id="depoTxItemName"></div>
+    <div class="form-row">
+      <div class="form-group">
+        <label>Miktar *</label>
+        <input type="number" id="dTxQty" placeholder="1" min="0.5" step="0.5">
+      </div>
+      <div class="form-group">
+        <label>Tarih</label>
+        <input type="date" id="dTxDate">
+      </div>
+    </div>
+    <div class="form-group">
+      <label>Not <span style="color:var(--muted);font-weight:400">(opsiyonel)</span></label>
+      <input type="text" id="dTxNotes" placeholder="Tedarikçi, teslim eden, kullanım yeri…">
+    </div>
+    <div class="modal-footer">
+      <button class="btn-ghost" onclick="closeModal('modalDepoTx')">İptal</button>
+      <button class="btn-primary" id="depoTxSubmitBtn" onclick="submitDepoTx()">Kaydet</button>
+    </div>
+  </div>
+</div>
+
+<!-- ── MODAL: DEPO GEÇMİŞ ── -->
+<div class="modal-overlay" id="modalDepoHistory">
+  <div class="modal" style="max-width:480px">
+    <div class="modal-title">
+      <span id="depoHistTitle">Hareket Geçmişi</span>
+      <button class="modal-close" onclick="closeModal('modalDepoHistory')">✕</button>
+    </div>
+    <div id="depoHistList" style="max-height:360px;overflow-y:auto"></div>
+    <div class="modal-footer">
+      <button class="btn-ghost" onclick="closeModal('modalDepoHistory')">Kapat</button>
+    </div>
+  </div>
+</div>
+
+<!-- ── MODAL: MUHASEBE GİDER EKLE ── -->
+<div class="modal-overlay" id="modalMuhasebeEntry">
+  <div class="modal">
+    <div class="modal-title">
+      Gider Ekle
+      <button class="modal-close" onclick="closeModal('modalMuhasebeEntry')">✕</button>
+    </div>
+    <div class="form-group">
+      <label>Kategori *</label>
+      <select id="mEntCat"></select>
+    </div>
+    <div class="form-group">
+      <label>Açıklama <span style="color:var(--muted);font-weight:400">(opsiyonel)</span></label>
+      <input type="text" id="mEntDesc" placeholder="Çay, şeker, eldiven…">
+    </div>
+    <div class="form-group">
+      <label>Tutar *</label>
+      <input type="number" id="mEntAmt" placeholder="0.00" min="0" step="0.01">
+    </div>
+    <div class="modal-footer">
+      <button class="btn-ghost" onclick="closeModal('modalMuhasebeEntry')">İptal</button>
+      <button class="btn-primary" onclick="submitMuhasebeEntry()">Ekle</button>
+    </div>
+  </div>
+</div>
+
+<!-- ── MODAL: MUHASEBE KATEGORİLER ── -->
+<div class="modal-overlay" id="modalMuhasebeCategories">
+  <div class="modal">
+    <div class="modal-title">
+      Gider Kategorileri
+      <button class="modal-close" onclick="closeModal('modalMuhasebeCategories')">✕</button>
+    </div>
+    <div id="muhCatList" style="margin-bottom:16px"></div>
+    <div style="display:flex;gap:8px">
+      <input type="text" id="muhCatNewName" placeholder="Yeni kategori adı…" style="flex:1"
+             onkeydown="if(event.key==='Enter') addMuhasebeCategory()">
+      <button class="btn-primary btn-sm" onclick="addMuhasebeCategory()">Ekle</button>
+    </div>
+    <div class="modal-footer">
+      <button class="btn-ghost" onclick="closeModal('modalMuhasebeCategories')">Kapat</button>
+    </div>
+  </div>
+</div>
+
+<!-- ── MODAL: MODÜLLER ── -->
+<div class="modal-overlay" id="modalModules">
+  <div class="modal">
+    <div class="modal-title">
+      İsteğe Bağlı Modüller
+      <button class="modal-close" onclick="closeModal('modalModules')">✕</button>
+    </div>
+    <div style="font-size:0.78rem;color:var(--muted);margin-bottom:16px">
+      Aktif ettiğiniz modüller sekme çubuğunda görünür.
+    </div>
+    <div class="module-row">
+      <div class="module-row-info">
+        <div class="module-row-label">Puantaj</div>
+        <div class="module-row-desc">Günlük personel takibi — taşeron ve kendi bünyenizdeki personel sayıları</div>
+      </div>
+      <label class="tog-wrap" style="margin-left:20px">
+        <input type="checkbox" id="modPuantajToggle" onchange="toggleModule('puantaj')">
+        <span class="tog-slider"></span>
+      </label>
+    </div>
+    <div class="module-row">
+      <div class="module-row-info">
+        <div class="module-row-label">Muhasebe</div>
+        <div class="module-row-desc">Şantiye günlük gider takibi — mutfak, araç, malzeme ve diğer giderler</div>
+      </div>
+      <label class="tog-wrap" style="margin-left:20px">
+        <input type="checkbox" id="modMuhasebeToggle" onchange="toggleModule('muhasebe')">
+        <span class="tog-slider"></span>
+      </label>
+    </div>
+    <div class="module-row">
+      <div class="module-row-info">
+        <div class="module-row-label">Beton Takibi</div>
+        <div class="module-row-desc">Günlük beton teslimat kaydı — miktar, irsaliye, plaka ve kullanım yeri</div>
+      </div>
+      <label class="tog-wrap" style="margin-left:20px">
+        <input type="checkbox" id="modBetonToggle" onchange="toggleModule('beton')">
+        <span class="tog-slider"></span>
+      </label>
+    </div>
+    <div class="module-row">
+      <div class="module-row-info">
+        <div class="module-row-label">İş Makinası Parkuru</div>
+        <div class="module-row-desc">Günlük makine takibi — hangi makinadan kaç adet ve kaç saat çalıştı</div>
+      </div>
+      <label class="tog-wrap" style="margin-left:20px">
+        <input type="checkbox" id="modMakineToggle" onchange="toggleModule('makine')">
+        <span class="tog-slider"></span>
+      </label>
+    </div>
+    <div class="module-row">
+      <div class="module-row-info">
+        <div class="module-row-label">Depo</div>
+        <div class="module-row-desc">Saha malzemeleri ve genel depo stok takibi — giriş/çıkış ve anlık stok</div>
+      </div>
+      <label class="tog-wrap" style="margin-left:20px">
+        <input type="checkbox" id="modDepoToggle" onchange="toggleModule('depo')">
+        <span class="tog-slider"></span>
+      </label>
+    </div>
+    <div class="modal-footer">
+      <button class="btn-ghost" onclick="closeModal('modalModules')">Kapat</button>
+    </div>
+  </div>
+</div>
+
+<!-- ── MODAL: PUANTAJ KATEGORİLER ── -->
+<div class="modal-overlay" id="modalPuanCategories">
+  <div class="modal">
+    <div class="modal-title">
+      Personel Kategorileri
+      <button class="modal-close" onclick="closeModal('modalPuanCategories')">✕</button>
+    </div>
+    <div id="puanCatList" style="margin-bottom:16px"></div>
+    <div style="display:flex;gap:8px">
+      <input type="text" id="puanCatNewName" placeholder="Yeni kategori adı…" style="flex:1"
+             onkeydown="if(event.key==='Enter') addPuanCategory()">
+      <button class="btn-primary btn-sm" onclick="addPuanCategory()">Ekle</button>
+    </div>
+    <div class="modal-footer">
+      <button class="btn-ghost" onclick="closeModal('modalPuanCategories')">Kapat</button>
+    </div>
+  </div>
+</div>
+
+<!-- ── TOAST ── -->
+<div class="toast" id="toast"></div>
+
+<script>
+const API = '';  // same origin
+
+// ── STATE ─────────────────────────────────────────────────────────────
+const S = {
+  view: 'dashboard',
+  sites: [],
+  site: null,
+  tab: 'summary',
+  workItems: null,
+  bom: [],
+  shipments: [],
+  reports: [],
+  finance: null,
+  puantaj: null,
+  muhasebe: null,
+  beton: null,
+  makine: null,
+  depo: null,
+  modules: {}
+};
+
+let _lastItemDetailId = null;
+
+const WORK_SECTIONS = [
+  { id: 'insaat',   label: 'İnşaat İşleri',  color: '#3B82F6', icon: '🏗️' },
+  { id: 'elektrik', label: 'Elektrik İşleri', color: '#8B5CF6', icon: '⚡' },
+  { id: 'scada',    label: 'SCADA ve Test',   color: '#10B981', icon: '🖥️' },
+];
+
+// ── UTILS ─────────────────────────────────────────────────────────────
+async function api(method, path, body) {
+  const opts = { method, headers: { 'Content-Type': 'application/json' } };
+  if (body) opts.body = JSON.stringify(body);
+  try {
+    const r = await fetch(API + path, opts);
+    if (!r.ok) {
+      const txt = await r.text();
+      console.error(`API ${method} ${path} → HTTP ${r.status}`, txt.slice(0, 300));
+      return { error: `HTTP ${r.status}` };
+    }
+    return await r.json();
+  } catch (e) {
+    console.error(`API ${method} ${path} hata:`, e);
+    return { error: e.message };
+  }
+}
+
+async function apiUpload(path, formData) {
+  const r = await fetch(API + path, { method: 'POST', body: formData });
+  return r.json();
+}
+
+function toast(msg, type = 'success') {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.className = 'toast ' + type;
+  el.style.display = 'block';
+  setTimeout(() => el.style.display = 'none', 3000);
+}
+
+function fmt(n, dec = 0) {
+  if (n == null) return '0';
+  return Number(n).toFixed(dec).replace(/\.0$/, '');
+}
+
+function fmtDate(d) {
+  if (!d) return '';
+  const [y, m, day] = d.split('-');
+  return `${day}.${m}.${y}`;
+}
+
+function today() {
+  return new Date().toISOString().split('T')[0];
+}
+
+function openModal(id)  { document.getElementById(id).classList.add('open') }
+function closeModal(id) { document.getElementById(id).classList.remove('open') }
+
+// ── NAVIGATION ────────────────────────────────────────────────────────
+function navigate(view, siteId) {
+  S.view = view;
+  document.getElementById('viewDashboard').style.display = view === 'dashboard' ? '' : 'none';
+  document.getElementById('viewDetail').style.display    = view === 'detail'    ? '' : 'none';
+  document.getElementById('viewAdmin').style.display     = view === 'admin'     ? '' : 'none';
+  document.getElementById('navDash').classList.toggle('active',  view === 'dashboard');
+  document.getElementById('navAdmin').classList.toggle('active', view === 'admin');
+
+  if (view === 'dashboard') loadDashboard();
+  if (view === 'admin')     loadAdmin();
+  if (view === 'detail' && siteId) loadDetail(siteId);
+}
+
+// ── DASHBOARD ─────────────────────────────────────────────────────────
+async function loadDashboard() {
+  document.getElementById('sitesGrid').innerHTML = '<div class="loader">Yükleniyor…</div>';
+  S.sites = await api('GET', '/api/sites');
+  renderDashboard();
+}
+
+function renderDashboard() {
+  const sites = S.sites;
+  const totalCap  = sites.reduce((a, s) => a + (s.capacity_mw || 0), 0);
+  const avgPct    = sites.length ? sites.reduce((a, s) => a + s.progress, 0) / sites.length : 0;
+  const doneCount = sites.filter(s => s.progress >= 100).length;
+  document.getElementById('statTotal').textContent = sites.length;
+  document.getElementById('statCap').textContent   = fmt(totalCap, 3);
+  document.getElementById('statAvg').textContent   = '%' + fmt(avgPct, 1);
+  document.getElementById('statDone').textContent  = doneCount;
+  document.getElementById('siteCount').textContent = `(${sites.length})`;
+
+  const grid = document.getElementById('sitesGrid');
+  if (!sites.length) {
+    grid.innerHTML = `<div class="empty-state" style="grid-column:1/-1"><div class="empty-icon">🌞</div><div class="empty-text">Henüz saha eklenmedi.<br>Sağ üstten "Yeni Saha" ekleyin.</div></div>`;
+    return;
+  }
+  const cardMetrics = (s) => [
+    { label: 'Sevkiyat',  pct: s.bom_progress  || 0, color: '#0EA5E9' },
+    { label: 'Kurulum',   pct: s.work_progress || 0, color: '#3B82F6' },
+    { label: 'Finans',    pct: s.finance_progress || 0, color: '#8B5CF6' },
+  ];
+  grid.innerHTML = sites.map(s => `
+    <div class="site-card" onclick="navigate('detail',${s.id})">
+      <div class="card-top">
+        <div>
+          <div class="card-name">${s.name}</div>
+          <div class="card-meta">${s.location || '—'} ${s.start_date ? '· ' + fmtDate(s.start_date) : ''}</div>
+        </div>
+        <div>
+          <div class="card-pct">${fmt(s.work_progress||0, 1)}%</div>
+          <div class="card-pct-label">kurulum</div>
+        </div>
+      </div>
+      <div class="card-sections">
+        ${cardMetrics(s).map(m => `
+          <div class="csec-row">
+            <div class="csec-label">${m.label}</div>
+            <div class="csec-bar-wrap">
+              <div class="csec-bar" style="width:${m.pct}%;background:${m.color}"></div>
+            </div>
+            <div class="csec-pct">%${fmt(m.pct, 0)}</div>
+          </div>
+        `).join('')}
+      </div>
+      <div class="card-footer">
+        <div class="card-cap">${s.capacity_mw ? fmt(s.capacity_mw, 3) + ' MWp' : ''} ${s.company ? '· ' + s.company : ''}</div>
+        <button class="btn-detail" onclick="event.stopPropagation();navigate('detail',${s.id})">Detay →</button>
+      </div>
+    </div>
+  `).join('');
+}
+
+// ── DETAIL ────────────────────────────────────────────────────────────
+async function loadDetail(siteId) {
+  S.workItems = null; S.bom = []; S.shipments = []; S.reports = []; S.puantaj = null;
+  [S.site, S.bom, S.workItems, S.modules] = await Promise.all([
+    api('GET', `/api/sites/${siteId}`),
+    api('GET', `/api/sites/${siteId}/bom`),
+    api('GET', `/api/sites/${siteId}/work-items`),
+    api('GET', `/api/sites/${siteId}/modules`),
+  ]);
+  renderDetailHero();
+  renderTabs();
+  S.tab = 'summary';
+  await loadTabData(S.tab);
+}
+
+function renderDetailHero() {
+  const s = S.site;
+  document.getElementById('detailName').textContent = s.name;
+  document.getElementById('detailPct').textContent  = '%' + fmt(s.progress, 1);
+  document.getElementById('detailMainBar').style.width = s.progress + '%';
+  const metas = [
+    s.capacity_mw ? `⚡ ${fmt(s.capacity_mw, 3)} MWp` : null,
+    s.location    ? `📍 ${s.location}` : null,
+    s.start_date  ? `📅 ${fmtDate(s.start_date)}` : null,
+    s.company     ? `🏢 ${s.company}` : null
+  ].filter(Boolean);
+  document.getElementById('detailMetas').innerHTML = metas.map(m =>
+    `<div class="detail-meta-item">${m}</div>`
+  ).join('');
+}
+
+async function switchTab(tab) {
+  S.tab = tab;
+  setActiveTab(tab);
+  await loadTabData(tab);
+}
+
+function setActiveTab(tab) {
+  document.querySelectorAll('#detailTabs .tab').forEach(btn => {
+    btn.classList.toggle('active', btn.dataset.tab === tab);
+  });
+}
+
+function renderTabs() {
+  const BASE_TABS = [
+    { id: 'summary', label: 'Özet' },
+    { id: 'tasks',   label: 'Görev Takibi' },
+    { id: 'bom',     label: 'Sevkiyat' },
+    { id: 'finans',  label: 'Finans' },
+  ];
+  const OPTIONAL_TABS = [];
+  if (S.modules?.puantaj)   OPTIONAL_TABS.push({ id: 'puantaj',  label: 'Puantaj'  });
+  if (S.modules?.muhasebe)  OPTIONAL_TABS.push({ id: 'muhasebe', label: 'Muhasebe' });
+  if (S.modules?.beton)     OPTIONAL_TABS.push({ id: 'beton',    label: 'Beton'    });
+  if (S.modules?.makine)    OPTIONAL_TABS.push({ id: 'makine',   label: 'Makine'   });
+  if (S.modules?.depo)      OPTIONAL_TABS.push({ id: 'depo',     label: 'Depo'     });
+  const END_TABS = [{ id: 'reports', label: 'Rapor' }];
+  const allTabs = [...BASE_TABS, ...OPTIONAL_TABS, ...END_TABS];
+  document.getElementById('detailTabs').innerHTML =
+    allTabs.map(t =>
+      `<button class="tab${S.tab === t.id ? ' active' : ''}" data-tab="${t.id}" onclick="switchTab('${t.id}')">${t.label}</button>`
+    ).join('') +
+    `<button class="tab-mod-btn" onclick="openModulesModal()">⊕ Modüller</button>`;
+}
+
+async function loadTabData(tab) {
+  const sid = S.site.id;
+  if (tab === 'summary') {
+    [S.workItems, S.finance] = await Promise.all([
+      S.workItems ? Promise.resolve(S.workItems) : api('GET', `/api/sites/${sid}/work-items`),
+      api('GET', `/api/sites/${sid}/finance`)
+    ]);
+    renderSummaryTab();
+  }
+  if (tab === 'tasks') {
+    S.workItems = await api('GET', `/api/sites/${sid}/work-items`);
+    renderTasksTab();
+  }
+  if (tab === 'bom') {
+    [S.bom, S.shipments] = await Promise.all([
+      api('GET', `/api/sites/${sid}/bom`),
+      api('GET', `/api/sites/${sid}/shipments`)
+    ]);
+    renderBomTab();
+  }
+  if (tab === 'finans') {
+    S.finance = await api('GET', `/api/sites/${sid}/finance`);
+    renderFinansTab();
+  }
+  if (tab === 'puantaj') {
+    const date = S.puantaj?.date || new Date().toISOString().slice(0,10);
+    S.puantaj = await api('GET', `/api/sites/${sid}/puantaj?date=${date}`);
+    renderPuantajTab();
+  }
+  if (tab === 'muhasebe') {
+    const date = S.muhasebe?.date || new Date().toISOString().slice(0,10);
+    S.muhasebe = await api('GET', `/api/sites/${sid}/muhasebe?date=${date}`);
+    renderMuhasebeTab();
+  }
+  if (tab === 'beton') {
+    const date = S.beton?.date || new Date().toISOString().slice(0,10);
+    S.beton = await api('GET', `/api/sites/${sid}/beton?date=${date}`);
+    renderBetonTab();
+  }
+  if (tab === 'makine') {
+    const date = S.makine?.date || new Date().toISOString().slice(0,10);
+    S.makine = await api('GET', `/api/sites/${sid}/makine?date=${date}`);
+    renderMakineTab();
+  }
+  if (tab === 'depo') {
+    S.depo = await api('GET', `/api/sites/${sid}/depo`);
+    renderDepoTab();
+  }
+  if (tab === 'reports') {
+    S.bom     = await api('GET', `/api/sites/${sid}/bom`);
+    S.reports = await api('GET', `/api/sites/${sid}/reports`);
+    renderReportsTab();
+  }
+}
+
+// ── TAB: ÖZET ─────────────────────────────────────────────────────────
+function renderSummaryTab() {
+  const wi  = S.workItems;
+  const bom = S.bom || [];
+
+  // ── Kurulum-Montaj kartı
+  const workOverall = wi ? wi.overall : 0;
+  const kurulumCard = `
+    <div class="sum-main-card">
+      <div class="sum-main-card-header">
+        <span class="sum-main-icon">🏗️</span>
+        <span class="sum-main-label">Kurulum &amp; Montaj</span>
+        <span class="sum-main-pct" style="color:#3B82F6">%${fmt(workOverall,1)}</span>
+      </div>
+      <div class="sum-main-bar"><div class="sum-main-bar-fill" style="width:${workOverall}%;background:#3B82F6"></div></div>
+      <div class="sum-sub-sections">
+        ${wi ? WORK_SECTIONS.map(sec => {
+          const sd = wi.sections[sec.id];
+          if (!sd) return '';
+          const items = sd.items || [];
+          return `
+            <div class="sum-sub-sec">
+              <div class="sum-sub-header">
+                <span class="sum-sub-dot" style="background:${sec.color}"></span>
+                <span class="sum-sub-label">${sec.label}</span>
+                <span class="sum-sub-pct" style="color:${sec.color}">%${fmt(sd.progress,0)}</span>
+              </div>
+              <div class="sum-sub-bar"><div class="sum-sub-bar-fill" style="width:${sd.progress}%;background:${sec.color}"></div></div>
+              ${items.length ? `<div class="sum-sub-items">
+                ${items.map(it => {
+                  const pct = it.progress || 0;
+                  const label = it.item_type === 'checkbox'
+                    ? (pct >= 100 ? '✓' : '○')
+                    : `${fmt(it.actual_qty)}/${fmt(it.planned_qty)}`;
+                  return `<div class="sum-sub-item">
+                    <span class="sum-sub-item-name">${it.item_name}</span>
+                    <span class="sum-sub-item-val">${label}</span>
+                  </div>`;
+                }).join('')}
+              </div>` : `<div style="font-size:0.72rem;color:var(--muted);padding:4px 0">Henüz iş kalemi eklenmedi.</div>`}
+            </div>`;
+        }).join('') : '<div style="color:var(--muted);font-size:0.8rem">Yükleniyor…</div>'}
+      </div>
+    </div>`;
+
+  // ── Sevkiyat kartı
+  const totalPlan = bom.reduce((a, i) => a + (i.planned_qty || 0), 0);
+  const totalShip = bom.reduce((a, i) => a + (i.shipped || 0), 0);
+  const bomPct    = totalPlan > 0 ? Math.min(100, Math.round(totalShip / totalPlan * 100)) : 0;
+  const catMap    = {};
+  bom.forEach(item => {
+    const cat = item.category || 'Diğer';
+    if (!catMap[cat]) catMap[cat] = { plan: 0, ship: 0, count: 0 };
+    catMap[cat].plan += item.planned_qty || 0;
+    catMap[cat].ship += item.shipped     || 0;
+    catMap[cat].count++;
+  });
+  const sevkiyatCard = `
+    <div class="sum-main-card">
+      <div class="sum-main-card-header">
+        <span class="sum-main-icon">🚚</span>
+        <span class="sum-main-label">Sevkiyat</span>
+        <span class="sum-main-pct" style="color:#0EA5E9">%${fmt(bomPct,1)}</span>
+      </div>
+      <div class="sum-main-bar"><div class="sum-main-bar-fill" style="width:${bomPct}%;background:#0EA5E9"></div></div>
+      ${!bom.length
+        ? `<div style="font-size:0.78rem;color:var(--muted);margin-top:8px">BOM henüz yüklenmedi.</div>`
+        : Object.entries(catMap).map(([cat, cs]) => {
+            const pct = cs.plan > 0 ? Math.min(100, Math.round(cs.ship / cs.plan * 100)) : 0;
+            return `<div class="sum-sub-sec" style="margin-top:10px">
+              <div class="sum-sub-header">
+                <span class="sum-sub-label">${cat}</span>
+                <span class="sum-sub-pct" style="color:#0EA5E9">%${pct}</span>
+              </div>
+              <div class="sum-sub-bar"><div class="sum-sub-bar-fill" style="width:${pct}%;background:#0EA5E9"></div></div>
+            </div>`;
+          }).join('')}
+    </div>`;
+
+  // ── Finans kartı
+  const fin = S.finance || {};
+  const fCur = fin.currency || 'USD';
+  const fSym = fCur === 'TRY' ? '₺' : (fCur === 'EUR' ? '€' : '$');
+  const fClientTotal   = fin.client_total   || 0;
+  const fReceivedTotal = fin.received_total || 0;
+  const fSubTotal      = fin.sub_total      || 0;
+  const fPaidTotal     = fin.paid_total     || 0;
+  const fMargin        = fClientTotal - fSubTotal;
+  const fRecPct        = fClientTotal > 0 ? Math.min(100, fReceivedTotal / fClientTotal * 100) : 0;
+  const fSubs          = fin.subcontractors || [];
+  function fmtK(v) { return fSym + (Math.abs(v) >= 1000 ? (Math.round(v/1000)).toLocaleString('tr-TR')+'K' : Math.round(v).toLocaleString('tr-TR')); }
+  const finansCard = fin.client_rate ? `
+    <div class="sum-main-card">
+      <div class="sum-main-card-header">
+        <span class="sum-main-icon">💰</span>
+        <span class="sum-main-label">Finans</span>
+        <span class="sum-main-pct" style="color:var(--success)">%${fmt(fRecPct,0)}</span>
+      </div>
+      <div class="sum-main-bar"><div class="sum-main-bar-fill" style="width:${fRecPct}%;background:var(--success)"></div></div>
+      <div class="sum-sub-sections">
+        <div class="sum-sub-sec">
+          <div class="sum-sub-header">
+            <span class="sum-sub-dot" style="background:#10B981"></span>
+            <span class="sum-sub-label">Tahsilat</span>
+            <span class="sum-sub-pct" style="color:#10B981">${fmtK(fReceivedTotal)} / ${fmtK(fClientTotal)}</span>
+          </div>
+        </div>
+        <div class="sum-sub-sec">
+          <div class="sum-sub-header">
+            <span class="sum-sub-dot" style="background:var(--warning)"></span>
+            <span class="sum-sub-label">Taşeron (${fSubs.length})</span>
+            <span class="sum-sub-pct" style="color:var(--warning)">${fmtK(fPaidTotal)} / ${fmtK(fSubTotal)}</span>
+          </div>
+        </div>
+        <div class="sum-sub-sec">
+          <div class="sum-sub-header">
+            <span class="sum-sub-dot" style="background:var(--primary)"></span>
+            <span class="sum-sub-label">Brüt Marj</span>
+            <span class="sum-sub-pct" style="color:var(--primary)">${fmtK(fMargin)}</span>
+          </div>
+        </div>
+      </div>
+    </div>` : `
+    <div class="sum-main-card" style="cursor:pointer" onclick="switchTab('finans')">
+      <div class="sum-main-card-header">
+        <span class="sum-main-icon">💰</span>
+        <span class="sum-main-label">Finans</span>
+        <span class="sum-main-pct" style="color:var(--muted)">—</span>
+      </div>
+      <div style="font-size:0.78rem;color:var(--muted);margin-top:12px;text-align:center">
+        Finans verisi girilmemiş.<br>
+        <span style="color:var(--primary)">Ayarlamak için tıkla →</span>
+      </div>
+    </div>`;
+
+  document.getElementById('tabContent').innerHTML = `
+    <div class="summary-3col">
+      ${kurulumCard}
+      ${sevkiyatCard}
+      ${finansCard}
+    </div>
+  `;
+}
+
+// ── TAB: GÖREV TAKİBİ ─────────────────────────────────────────────────
+function renderTasksTab() {
+  const wi  = S.workItems;
+  const sid = S.site.id;
+  if (!wi) { document.getElementById('tabContent').innerHTML = '<div class="loader">Yükleniyor…</div>'; return; }
+
+  document.getElementById('tabContent').innerHTML = `
+    <div class="tasks-toolbar">
+      <button class="btn-primary btn-sm" onclick="openWorkEntryModal()">📊 Veri Ekle</button>
+      <a href="/api/sites/${sid}/work-items/template" class="btn-ghost btn-sm" download>⬇ Şablon İndir</a>
+      <button class="btn-ghost btn-sm" onclick="document.getElementById('workItemsUpload').click()">⬆ Excel Yükle</button>
+      <input type="file" id="workItemsUpload" accept=".xlsx,.xls" style="display:none"
+             onchange="uploadWorkItems(${sid}, this)">
+    </div>
+    ${WORK_SECTIONS.map(sec => {
+      const sd       = wi.sections[sec.id] || { items: [], progress: 0 };
+      const items    = sd.items || [];
+      const hasNum   = items.some(i => i.item_type !== 'checkbox');
+      return `
+        <div class="tasks-section" id="wsec_${sec.id}">
+          <div class="tasks-section-header">
+            <div class="tasks-section-icon" style="background:${sec.color}"></div>
+            <div class="tasks-section-name" style="color:${sec.color}">${sec.label}</div>
+            <div class="tasks-section-avg">%${fmt(sd.progress,0)}</div>
+            <button class="btn-ghost btn-xs" onclick="openAddWorkItemModal('${sec.id}','${sec.label}')">+ Ekle</button>
+          </div>
+          <div class="tasks-list-inner">
+            ${!items.length
+              ? `<div style="color:var(--muted);font-size:0.8rem;padding:4px 0">Henüz iş kalemi yok. "+ Ekle" ile başlayın.</div>`
+              : `${hasNum ? `<div style="display:grid;grid-template-columns:1fr 85px 80px 70px 48px 28px;gap:8px;padding:0 0 6px;border-bottom:1px solid var(--border2);margin-bottom:4px">
+                  <div style="font-size:0.63rem;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:0.05em">İş Kalemi</div>
+                  <div style="font-size:0.63rem;font-weight:700;color:var(--muted);text-transform:uppercase;text-align:center">Planlanan</div>
+                  <div style="font-size:0.63rem;font-weight:700;color:var(--muted);text-transform:uppercase;text-align:center">Yapılan</div>
+                  <div style="font-size:0.63rem;font-weight:700;color:var(--muted);text-transform:uppercase;text-align:center">Kalan</div>
+                  <div style="font-size:0.63rem;font-weight:700;color:var(--muted);text-transform:uppercase;text-align:center">%</div>
+                  <div></div>
+                </div>` : ''}
+                ${items.map(it => {
+                  const isCheck = it.item_type === 'checkbox';
+                  if (isCheck) {
+                    const done = it.actual_qty >= 1;
+                    return `<div class="task-item" id="wi_${it.id}" style="display:grid;grid-template-columns:1fr auto auto;gap:10px;align-items:center">
+                      <div class="task-item-name">${it.item_name}</div>
+                      <label style="display:flex;align-items:center;gap:6px;cursor:pointer">
+                        <input type="checkbox" id="wi_chk_${it.id}" ${done ? 'checked' : ''}
+                          onchange="saveWorkItemCheckbox(${it.id},this)">
+                        <span id="wi_chk_lbl_${it.id}" style="font-size:0.75rem;color:${done ? 'var(--success)' : 'var(--muted)'}">
+                          ${done ? 'Tamamlandı' : 'Bekliyor'}
+                        </span>
+                      </label>
+                      <button class="fpayment-del" onclick="deleteWorkItem(${it.id})" title="Sil">✕</button>
+                    </div>`;
+                  }
+                  const remaining = Math.max(0, (it.planned_qty || 0) - (it.actual_qty || 0));
+                  const pct = it.progress || 0;
+                  return `<div class="task-item" id="wi_${it.id}" style="display:grid;grid-template-columns:1fr 85px 80px 70px 48px 28px;gap:8px;align-items:center">
+                    <div class="task-item-name">${it.item_name}
+                      <span style="font-size:0.62rem;color:var(--muted);margin-left:3px">[${it.item_type}]</span>
+                    </div>
+                    <input class="task-pct-input" style="width:100%;text-align:center;font-size:0.82rem" type="number"
+                           id="wi_plan_${it.id}" value="${fmt(it.planned_qty,0)}" min="0" placeholder="0"
+                           title="Planlanan miktarı düzenleyin, sonra Planı Kaydet">
+                    <div style="text-align:center;font-weight:700;color:var(--primary);font-size:0.88rem;padding:5px 0">${fmt(it.actual_qty,0)}</div>
+                    <div style="text-align:center;color:var(--muted);font-size:0.82rem;padding:5px 0">${fmt(remaining,0)}</div>
+                    <div style="text-align:center;font-size:0.78rem;font-weight:700;color:${pct>=100?'var(--success)':'var(--text2)'}">%${fmt(pct,0)}</div>
+                    <button class="fpayment-del" onclick="deleteWorkItem(${it.id})" title="Sil">✕</button>
+                  </div>`;
+                }).join('')}`}
+          </div>
+        </div>`;
+    }).join('')}
+    <div class="save-bar">
+      <button class="btn-primary" onclick="savePlannedQty()">💾 Planı Kaydet</button>
+    </div>
+  `;
+}
+
+async function savePlannedQty() {
+  const wi  = S.workItems;
+  const sid = S.site.id;
+  const promises = [];
+  WORK_SECTIONS.forEach(sec => {
+    const sd = wi.sections[sec.id];
+    if (!sd) return;
+    sd.items.forEach(it => {
+      if (it.item_type === 'checkbox') return;
+      const planEl = document.getElementById(`wi_plan_${it.id}`);
+      if (!planEl) return;
+      const planned = parseFloat(planEl.value) || 0;
+      if (planned !== it.planned_qty) {
+        promises.push(api('PUT', `/api/sites/${sid}/work-items/${it.id}`, { planned_qty: planned }));
+      }
+    });
+  });
+  if (!promises.length) { toast('Değişiklik yok'); return; }
+  await Promise.all(promises);
+  [S.site, S.workItems] = await Promise.all([
+    api('GET', `/api/sites/${sid}`),
+    api('GET', `/api/sites/${sid}/work-items`)
+  ]);
+  renderDetailHero();
+  renderTasksTab();
+  toast('Plan kaydedildi ✓');
+}
+
+async function saveWorkItemCheckbox(id, el) {
+  const val = el.checked ? 1 : 0;
+  const lbl = document.getElementById(`wi_chk_lbl_${id}`);
+  if (lbl) {
+    lbl.textContent = val ? 'Tamamlandı' : 'Bekliyor';
+    lbl.style.color = val ? 'var(--success)' : 'var(--muted)';
+  }
+  await api('PUT', `/api/sites/${S.site.id}/work-items/${id}`, { actual_qty: val });
+  S.workItems = await api('GET', `/api/sites/${S.site.id}/work-items`);
+  S.site      = await api('GET', `/api/sites/${S.site.id}`);
+  renderDetailHero();
+}
+
+function openWorkEntryModal() {
+  const wi = S.workItems;
+  if (!wi) { toast('İş kalemleri yüklenmedi', 'error'); return; }
+  let html = '';
+  WORK_SECTIONS.forEach(sec => {
+    const sd = wi.sections[sec.id];
+    if (!sd || !sd.items.length) return;
+    html += `<div style="margin-bottom:14px">
+      <div style="font-size:0.7rem;font-weight:700;color:${sec.color};text-transform:uppercase;letter-spacing:0.06em;margin-bottom:8px;padding-bottom:5px;border-bottom:1px solid var(--border2)">${sec.label}</div>`;
+    sd.items.forEach(it => {
+      if (it.item_type === 'checkbox') {
+        const done = it.actual_qty >= 1;
+        html += `<div style="display:flex;align-items:center;gap:10px;margin-bottom:8px">
+          <div style="flex:1;font-size:0.82rem;color:var(--text2)">${it.item_name}</div>
+          <label style="display:flex;align-items:center;gap:6px;cursor:pointer">
+            <input type="checkbox" id="we_${it.id}" ${done ? 'checked' : ''}
+              onchange="this.nextElementSibling.textContent=this.checked?'Tamamlandı':'Bekliyor'">
+            <span style="font-size:0.75rem;color:var(--muted)">${done ? 'Tamamlandı' : 'Bekliyor'}</span>
+          </label>
+        </div>`;
+      } else {
+        const remaining = Math.max(0, (it.planned_qty || 0) - (it.actual_qty || 0));
+        html += `<div style="display:grid;grid-template-columns:1fr 90px;gap:8px;align-items:center;margin-bottom:8px">
+          <div>
+            <div style="font-size:0.82rem;color:var(--text2)">${it.item_name}</div>
+            <div style="font-size:0.67rem;color:var(--muted)">Toplam: ${fmt(it.actual_qty,0)} · Kalan: ${fmt(remaining,0)} [${it.item_type}]</div>
+          </div>
+          <input class="task-pct-input" type="number" min="0" step="any" placeholder="eklenecek"
+                 id="we_${it.id}" data-id="${it.id}" style="width:100%;text-align:center">
+        </div>`;
+      }
+    });
+    html += '</div>';
+  });
+  document.getElementById('workEntryItems').innerHTML = html ||
+    '<div style="color:var(--muted);font-size:0.82rem">İş kalemi yok.</div>';
+  openModal('modalWorkEntry');
+}
+
+async function submitWorkEntry() {
+  const wi  = S.workItems;
+  const sid = S.site.id;
+  const items = [];
+  WORK_SECTIONS.forEach(sec => {
+    const sd = wi.sections[sec.id];
+    if (!sd) return;
+    sd.items.forEach(it => {
+      const el = document.getElementById(`we_${it.id}`);
+      if (!el) return;
+      if (it.item_type === 'checkbox') {
+        const newVal = el.checked ? 1 : 0;
+        if (newVal !== (it.actual_qty >= 1 ? 1 : 0)) {
+          items.push({ id: it.id, mode: 'set', value: newVal });
+        }
+      } else {
+        const delta = parseFloat(el.value) || 0;
+        if (delta > 0) items.push({ id: it.id, mode: 'delta', value: delta });
+      }
+    });
+  });
+  if (!items.length) { toast('Değişiklik girilmedi', 'error'); return; }
+  const btn = document.querySelector('#modalWorkEntry .btn-primary');
+  if (btn) { btn.disabled = true; btn.textContent = 'Kaydediliyor…'; }
+  const res = await api('POST', `/api/sites/${sid}/work-items/batch-add`, { items });
+  if (btn) { btn.disabled = false; btn.textContent = 'Ekle'; }
+  if (res && res.ok) {
+    closeModal('modalWorkEntry');
+    [S.workItems, S.site] = await Promise.all([
+      api('GET', `/api/sites/${sid}/work-items`),
+      api('GET', `/api/sites/${sid}`)
+    ]);
+    renderDetailHero();
+    renderTasksTab();
+    toast('✓ Veriler eklendi');
+  } else {
+    toast('Kayıt hatası', 'error');
+  }
+}
+
+async function uploadWorkItems(sid, input) {
+  const file = input.files[0];
+  if (!file) return;
+  const fd = new FormData();
+  fd.append('file', file);
+  input.value = '';   // reset input
+  toast('Excel yükleniyor…');
+  try {
+    const res = await apiUpload(`/api/sites/${sid}/work-items/upload`, fd);
+    if (res.ok) {
+      S.workItems = await api('GET', `/api/sites/${sid}/work-items`);
+      S.site      = await api('GET', `/api/sites/${sid}`);
+      renderDetailHero();
+      renderTasksTab();
+      toast(`✓ ${res.updated} kalem güncellendi`);
+    } else {
+      toast('Yükleme hatası: ' + (res.error || '?'), 'error');
+      console.error(res);
+    }
+  } catch(e) {
+    toast('Yükleme hatası', 'error');
+    console.error(e);
+  }
+}
+
+async function deleteWorkItem(id) {
+  if (!confirm('Bu iş kalemi silinsin mi?')) return;
+  await api('DELETE', `/api/sites/${S.site.id}/work-items/${id}`);
+  S.workItems = await api('GET', `/api/sites/${S.site.id}/work-items`);
+  renderTasksTab();
+  toast('İş kalemi silindi');
+}
+
+function openAddWorkItemModal(secId, secLabel) {
+  document.getElementById('wiSecId').value    = secId;
+  document.getElementById('wiSecLabel').textContent = secLabel;
+  document.getElementById('wiName').value     = '';
+  document.getElementById('wiType').value     = 'adet';
+  document.getElementById('wiPlan').value     = '';
+  document.getElementById('wiPlanRow').style.display = '';
+  openModal('modalAddWorkItem');
+}
+
+async function submitAddWorkItem() {
+  const secId = document.getElementById('wiSecId').value;
+  const name  = document.getElementById('wiName').value.trim();
+  const type  = document.getElementById('wiType').value;
+  const plan  = parseFloat(document.getElementById('wiPlan').value) || 0;
+  if (!name) { toast('İş adı zorunlu', 'error'); return; }
+  await api('POST', `/api/sites/${S.site.id}/work-items`, {
+    section_id: secId, item_name: name, item_type: type, planned_qty: plan
+  });
+  closeModal('modalAddWorkItem');
+  S.workItems = await api('GET', `/api/sites/${S.site.id}/work-items`);
+  renderTasksTab();
+  toast('İş kalemi eklendi ✓');
+}
+
+// ── TAB: PUANTAJ ──────────────────────────────────────────────────────
+
+function renderPuantajTab() {
+  const P       = S.puantaj || {};
+  const date    = P.date    || new Date().toISOString().slice(0,10);
+  const cats    = P.categories    || [];
+  const subs    = P.subcontractors || [];
+  const entries = P.entries       || {};
+
+  const MONTHS = ['Ocak','Şubat','Mart','Nisan','Mayıs','Haziran',
+                  'Temmuz','Ağustos','Eylül','Ekim','Kasım','Aralık'];
+  function fmtPuanDate(d) {
+    const [y,m,day] = d.split('-');
+    return `${parseInt(day)} ${MONTHS[parseInt(m)-1]} ${y}`;
+  }
+
+  // Kolonlar: "Kendi Bünyemiz" (entity_type=own, id=0) + taşeronlar
+  const entities = [
+    { type: 'own', id: 0, name: 'Kendi Bünyemiz' },
+    ...subs.map(s => ({ type: 'sub', id: s.id, name: s.name }))
+  ];
+
+  function getVal(etype, eid, cid) {
+    return entries[`${etype}_${eid}_${cid}`] || 0;
+  }
+
+  // Satır toplamları
+  const rowTotals = cats.map(c =>
+    entities.reduce((sum, e) => sum + getVal(e.type, e.id, c.id), 0)
+  );
+  // Sütun toplamları
+  const colTotals = entities.map(e =>
+    cats.reduce((sum, c) => sum + getVal(e.type, e.id, c.id), 0)
+  );
+  const grandTotal = colTotals.reduce((a,b) => a + b, 0);
+
+  document.getElementById('tabContent').innerHTML = `
+    <!-- Başlık çubuğu -->
+    <div class="puan-header">
+      <div class="puan-date-nav">
+        <button class="btn-ghost btn-sm" onclick="puantajShift(-1)">◄</button>
+        <span class="puan-date-display">${fmtPuanDate(date)}</span>
+        <button class="btn-ghost btn-sm" onclick="puantajShift(1)">►</button>
+        <input type="date" id="puanDatePicker" value="${date}"
+               onchange="puantajGoDate(this.value)"
+               style="opacity:0;position:absolute;pointer-events:none;width:0;height:0">
+        <button class="btn-ghost btn-sm" style="padding:5px 8px"
+                onclick="document.getElementById('puanDatePicker').showPicker?.() || document.getElementById('puanDatePicker').click()">📅</button>
+      </div>
+      <div class="puan-grand-total">
+        <span class="puan-gt-label">Toplam Personel</span>
+        <span class="puan-gt-num" id="puanGT">${grandTotal}</span>
+      </div>
+      <div style="display:flex;gap:8px;margin-left:auto">
+        <button class="btn-ghost btn-sm" onclick="openPuanCategories()">⚙ Kategoriler</button>
+        <button class="btn-primary btn-sm" onclick="savePuantaj()">💾 Kaydet</button>
+      </div>
+    </div>
+
+    <!-- Kuruluş özet pilleri -->
+    <div class="puan-entity-pills">
+      ${entities.map((e,i) => `
+        <div class="puan-entity-pill">
+          <span class="puan-pill-name">${e.name}</span>
+          <span class="puan-pill-count" id="puanPill_${e.type}_${e.id}">${colTotals[i]}</span>
+        </div>`).join('')}
+    </div>
+
+    ${!cats.length ? `
+      <div class="puan-empty">
+        Henüz personel kategorisi tanımlanmamış.<br><br>
+        <button class="btn-primary btn-sm" onclick="openPuanCategories()">⚙ Kategorileri Ayarla</button>
+      </div>` : `
+    <!-- Matris tablo -->
+    <div class="puan-table-wrap">
+      <table class="puan-table">
+        <thead>
+          <tr>
+            <th class="puan-th-cat">Kategori</th>
+            ${entities.map(e => `<th class="puan-th-entity">${e.name}</th>`).join('')}
+            <th class="puan-th-total">Toplam</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${cats.map((c,ci) => `
+            <tr>
+              <td class="puan-td-cat">
+                ${c.name}
+                <button class="puan-cat-del" onclick="deletePuanCategory(${c.id})" title="Sil">✕</button>
+              </td>
+              ${entities.map(e => `
+                <td class="puan-td-num">
+                  <input type="number" class="puan-input" min="0" step="1"
+                    id="pe_${e.type}_${e.id}_${c.id}"
+                    value="${getVal(e.type, e.id, c.id) || ''}"
+                    placeholder="0"
+                    oninput="updatePuanTotals()">
+                </td>`).join('')}
+              <td class="puan-td-row" id="puanRow_${c.id}">${rowTotals[ci]}</td>
+            </tr>`).join('')}
+        </tbody>
+        <tfoot class="puan-tfoot">
+          <tr>
+            <td class="puan-td-cat">Toplam</td>
+            ${entities.map((e,i) => `
+              <td class="puan-td-col" id="puanCol_${e.type}_${e.id}">${colTotals[i]}</td>`).join('')}
+            <td class="puan-td-grand" id="puanGTFoot">${grandTotal}</td>
+          </tr>
+        </tfoot>
+      </table>
+    </div>`}
+  `;
+}
+
+function updatePuanTotals() {
+  const P       = S.puantaj || {};
+  const cats    = P.categories    || [];
+  const subs    = P.subcontractors || [];
+  const entities = [
+    { type: 'own', id: 0 },
+    ...subs.map(s => ({ type: 'sub', id: s.id }))
+  ];
+  let grand = 0;
+  // Sütun toplamları
+  entities.forEach(e => {
+    const colSum = cats.reduce((sum, c) => {
+      const inp = document.getElementById(`pe_${e.type}_${e.id}_${c.id}`);
+      return sum + (inp ? (parseInt(inp.value) || 0) : 0);
+    }, 0);
+    const colEl = document.getElementById(`puanCol_${e.type}_${e.id}`);
+    const pillEl = document.getElementById(`puanPill_${e.type}_${e.id}`);
+    if (colEl)  colEl.textContent  = colSum;
+    if (pillEl) pillEl.textContent = colSum;
+    grand += colSum;
+  });
+  // Satır toplamları
+  cats.forEach(c => {
+    const rowSum = entities.reduce((sum, e) => {
+      const inp = document.getElementById(`pe_${e.type}_${e.id}_${c.id}`);
+      return sum + (inp ? (parseInt(inp.value) || 0) : 0);
+    }, 0);
+    const rowEl = document.getElementById(`puanRow_${c.id}`);
+    if (rowEl) rowEl.textContent = rowSum;
+  });
+  const gtEl  = document.getElementById('puanGT');
+  const gtFoot = document.getElementById('puanGTFoot');
+  if (gtEl)   gtEl.textContent   = grand;
+  if (gtFoot) gtFoot.textContent = grand;
+}
+
+async function savePuantaj() {
+  const P    = S.puantaj || {};
+  const date = P.date;
+  const cats = P.categories    || [];
+  const subs = P.subcontractors || [];
+  const entities = [
+    { type: 'own', id: 0 },
+    ...subs.map(s => ({ type: 'sub', id: s.id }))
+  ];
+  const entries = [];
+  entities.forEach(e => {
+    cats.forEach(c => {
+      const inp = document.getElementById(`pe_${e.type}_${e.id}_${c.id}`);
+      entries.push({ entity_type: e.type, entity_id: e.id, category_id: c.id,
+                     count: inp ? (parseInt(inp.value) || 0) : 0 });
+    });
+  });
+  await api('POST', `/api/sites/${S.site.id}/puantaj/save`, { date, entries });
+  S.puantaj = await api('GET', `/api/sites/${S.site.id}/puantaj?date=${date}`);
+  renderPuantajTab();
+  toast('Puantaj kaydedildi');
+}
+
+async function puantajShift(delta) {
+  const d = new Date((S.puantaj?.date || new Date().toISOString().slice(0,10)) + 'T12:00:00');
+  d.setDate(d.getDate() + delta);
+  await puantajGoDate(d.toISOString().slice(0,10));
+}
+
+async function puantajGoDate(date) {
+  S.puantaj = await api('GET', `/api/sites/${S.site.id}/puantaj?date=${date}`);
+  renderPuantajTab();
+}
+
+function openPuanCategories() {
+  renderPuanCatList();
+  openModal('modalPuanCategories');
+}
+
+function renderPuanCatList() {
+  const cats = S.puantaj?.categories || [];
+  document.getElementById('puanCatList').innerHTML = cats.length
+    ? cats.map(c => `
+        <div class="puan-cat-item">
+          <span class="puan-cat-item-name">${c.name}</span>
+          <button class="fpayment-del" onclick="deletePuanCategory(${c.id})">✕</button>
+        </div>`).join('')
+    : `<div style="color:var(--muted);font-size:0.8rem;padding:6px 0">Kategori yok</div>`;
+}
+
+async function addPuanCategory() {
+  const inp  = document.getElementById('puanCatNewName');
+  const name = inp.value.trim();
+  if (!name) return;
+  await api('POST', `/api/sites/${S.site.id}/puantaj/categories`, { name });
+  inp.value = '';
+  const date = S.puantaj?.date || new Date().toISOString().slice(0,10);
+  S.puantaj = await api('GET', `/api/sites/${S.site.id}/puantaj?date=${date}`);
+  renderPuanCatList();
+  renderPuantajTab();
+  toast('Kategori eklendi');
+}
+
+async function deletePuanCategory(cid) {
+  const cat = (S.puantaj?.categories || []).find(c => c.id === cid);
+  if (!confirm(`"${cat?.name || 'Bu kategori'}" silinsin mi?`)) return;
+  await api('DELETE', `/api/sites/${S.site.id}/puantaj/categories/${cid}`);
+  const date = S.puantaj?.date || new Date().toISOString().slice(0,10);
+  S.puantaj = await api('GET', `/api/sites/${S.site.id}/puantaj?date=${date}`);
+  renderPuanCatList();
+  renderPuantajTab();
+  toast('Kategori silindi');
+}
+
+// ── MODÜL YÖNETİMİ ────────────────────────────────────────────────────
+
+function openModulesModal() {
+  document.getElementById('modPuantajToggle').checked  = !!S.modules?.puantaj;
+  document.getElementById('modMuhasebeToggle').checked = !!S.modules?.muhasebe;
+  document.getElementById('modBetonToggle').checked    = !!S.modules?.beton;
+  document.getElementById('modMakineToggle').checked   = !!S.modules?.makine;
+  document.getElementById('modDepoToggle').checked     = !!S.modules?.depo;
+  openModal('modalModules');
+}
+
+async function toggleModule(name) {
+  await api('POST', `/api/sites/${S.site.id}/modules/${name}/toggle`);
+  S.modules = await api('GET', `/api/sites/${S.site.id}/modules`);
+  renderTabs();
+  if (S.tab === name && !S.modules[name]) switchTab('summary');
+  toast(S.modules[name] ? `${name} modülü aktif edildi` : `${name} modülü devre dışı bırakıldı`);
+}
+
+// ── TAB: BETON ────────────────────────────────────────────────────────
+
+function renderBetonTab() {
+  const B       = S.beton   || {};
+  const date    = B.date    || new Date().toISOString().slice(0,10);
+  const entries = B.entries || [];
+  const totalM3 = B.total_m3 || 0;
+  const count   = B.count    || 0;
+
+  const MONTHS = ['Ocak','Şubat','Mart','Nisan','Mayıs','Haziran',
+                  'Temmuz','Ağustos','Eylül','Ekim','Kasım','Aralık'];
+  function fmtBetonDate(d) {
+    const [y,m,day] = d.split('-');
+    return `${parseInt(day)} ${MONTHS[parseInt(m)-1]} ${y}`;
+  }
+  function fmtTime(ts) {
+    if (!ts) return '';
+    return (ts.split(' ')[1] || '').slice(0,5);
+  }
+  function fmtM3(v) {
+    return Number(v).toLocaleString('tr-TR', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+  }
+
+  function entryCard(e) {
+    const metaItems = [
+      e.irsaliye_no ? `<span class="beton-meta-item"><span class="beton-meta-label">İRS:</span> <span class="beton-meta-val">${e.irsaliye_no}</span></span>` : '',
+      e.plaka       ? `<span class="beton-meta-item"><span class="beton-meta-label">🚛</span> <span class="beton-meta-val">${e.plaka}</span></span>` : '',
+      e.notes       ? `<span class="beton-meta-item"><span class="beton-meta-val" style="font-style:italic">${e.notes}</span></span>` : '',
+    ].filter(Boolean).join('');
+
+    return `
+      <div class="beton-row">
+        <div>
+          <div class="beton-row-m3">${fmtM3(e.m3)}</div>
+          <div class="beton-row-m3-unit">m³</div>
+        </div>
+        <div class="beton-row-details">
+          <div class="beton-row-kullanim">${e.kullanim || '<span style="color:var(--muted);font-style:italic">Kullanım yeri belirtilmedi</span>'}</div>
+          ${metaItems ? `<div class="beton-row-meta">${metaItems}</div>` : ''}
+        </div>
+        <div class="beton-row-time">${fmtTime(e.created_at)}</div>
+        <button class="fpayment-del" onclick="deleteBetonEntry(${e.id})" title="Sil">✕</button>
+      </div>`;
+  }
+
+  document.getElementById('tabContent').innerHTML = `
+    <div class="beton-header">
+      <div class="puan-date-nav">
+        <button class="btn-ghost btn-sm" onclick="betonShift(-1)">◄</button>
+        <span class="puan-date-display">${fmtBetonDate(date)}</span>
+        <button class="btn-ghost btn-sm" onclick="betonShift(1)">►</button>
+        <input type="date" id="betonDatePicker" value="${date}"
+               onchange="betonGoDate(this.value)"
+               style="opacity:0;position:absolute;pointer-events:none;width:0;height:0">
+        <button class="btn-ghost btn-sm" style="padding:5px 8px"
+                onclick="document.getElementById('betonDatePicker').showPicker?.() || document.getElementById('betonDatePicker').click()">📅</button>
+      </div>
+
+      <div class="beton-total-card">
+        <div>
+          <div class="beton-total-m3">${fmtM3(totalM3)}</div>
+          <div class="beton-total-unit">m³ toplam</div>
+        </div>
+        <div class="beton-total-sep"></div>
+        <div class="beton-total-trips">
+          <div class="beton-total-trips-num">${count}</div>
+          <div class="beton-total-trips-lbl">teslimat</div>
+        </div>
+      </div>
+
+      <button class="btn-primary btn-sm" style="margin-left:auto" onclick="openBetonEntry()">+ Teslimat Ekle</button>
+    </div>
+
+    ${entries.length ? `
+      <div class="beton-list">
+        ${entries.map(e => entryCard(e)).join('')}
+      </div>
+      <div class="beton-total-row">
+        <span class="beton-total-row-label">Günlük Toplam</span>
+        <span class="beton-total-row-val">${fmtM3(totalM3)} m³ · ${count} sefer</span>
+      </div>` : `
+      <div class="beton-empty">
+        <div style="font-size:2.5rem;opacity:0.25;margin-bottom:12px">🚛</div>
+        Bu gün için beton teslimat kaydı yok.<br><br>
+        <button class="btn-primary btn-sm" onclick="openBetonEntry()">+ Teslimat Ekle</button>
+      </div>`}
+  `;
+}
+
+function openBetonEntry() {
+  document.getElementById('bEntM3').value       = '';
+  document.getElementById('bEntIrs').value      = '';
+  document.getElementById('bEntPlaka').value    = '';
+  document.getElementById('bEntKullanim').value = '';
+  document.getElementById('bEntNotes').value    = '';
+  // Geçmiş kullanım yerlerini datalist'e doldur
+  const dl   = document.getElementById('betonKullanımList');
+  const past = S.beton?.past_kullanim || [];
+  dl.innerHTML = past.map(k => `<option value="${k}">`).join('');
+  openModal('modalBetonEntry');
+  setTimeout(() => document.getElementById('bEntM3').focus(), 100);
+}
+
+async function submitBetonEntry() {
+  const m3      = parseFloat(document.getElementById('bEntM3').value);
+  const irsaliye = document.getElementById('bEntIrs').value.trim();
+  const plaka    = document.getElementById('bEntPlaka').value.trim().toUpperCase();
+  const kullanim = document.getElementById('bEntKullanim').value.trim();
+  const notes    = document.getElementById('bEntNotes').value.trim();
+  if (!m3 || m3 <= 0) { toast('Geçerli bir miktar girin', 'error'); return; }
+  if (!kullanim)       { toast('Kullanım yeri zorunlu', 'error');    return; }
+  const date = S.beton?.date || new Date().toISOString().slice(0,10);
+  await api('POST', `/api/sites/${S.site.id}/beton/entries`,
+    { m3, irsaliye_no: irsaliye, plaka, kullanim, notes, date });
+  closeModal('modalBetonEntry');
+  S.beton = await api('GET', `/api/sites/${S.site.id}/beton?date=${date}`);
+  renderBetonTab();
+  toast('Teslimat kaydedildi');
+}
+
+async function deleteBetonEntry(eid) {
+  if (!confirm('Bu teslimat kaydı silinsin mi?')) return;
+  const date = S.beton?.date || new Date().toISOString().slice(0,10);
+  await api('DELETE', `/api/sites/${S.site.id}/beton/entries/${eid}`);
+  S.beton = await api('GET', `/api/sites/${S.site.id}/beton?date=${date}`);
+  renderBetonTab();
+  toast('Kayıt silindi');
+}
+
+async function betonShift(delta) {
+  const d = new Date((S.beton?.date || new Date().toISOString().slice(0,10)) + 'T12:00:00');
+  d.setDate(d.getDate() + delta);
+  await betonGoDate(d.toISOString().slice(0,10));
+}
+
+async function betonGoDate(date) {
+  S.beton = await api('GET', `/api/sites/${S.site.id}/beton?date=${date}`);
+  renderBetonTab();
+}
+
+// ── TAB: MAKİNE ───────────────────────────────────────────────────────
+
+function renderMakineTab() {
+  const M       = S.makine   || {};
+  const date    = M.date     || new Date().toISOString().slice(0,10);
+  const entries = M.entries  || [];
+  const summary = M.summary  || [];
+
+  const MONTHS = ['Ocak','Şubat','Mart','Nisan','Mayıs','Haziran',
+                  'Temmuz','Ağustos','Eylül','Ekim','Kasım','Aralık'];
+  function fmtDate(d) {
+    const [y,mo,day] = d.split('-');
+    return `${parseInt(day)} ${MONTHS[parseInt(mo)-1]} ${y}`;
+  }
+  function fmtSaat(s) {
+    if (s === null || s === undefined) return 'Tam Gün';
+    return `${s} saat`;
+  }
+  function fmtTime(ts) {
+    if (!ts) return '';
+    const t = ts.split(' ')[1] || ts.split('T')[1] || '';
+    return t.slice(0,5);
+  }
+
+  const summaryHtml = summary.length ? summary.map(g => {
+    const fullAdet    = g.entries.filter(e => e.saat === null).reduce((s,e) => s + e.adet, 0);
+    const partials    = g.entries.filter(e => e.saat !== null);
+    const lines = [];
+    if (fullAdet > 0)    lines.push(`${fullAdet} adet tam gün`);
+    partials.forEach(e => lines.push(`${e.adet} adet · ${e.saat} saat`));
+    return `
+      <div class="mak-summary-card">
+        <div class="mak-summary-name">${g.cat_name}</div>
+        <div>
+          <span class="mak-summary-adet">${g.total_adet}</span>
+          <span class="mak-summary-adet-lbl"> adet</span>
+        </div>
+        <div class="mak-summary-saat">${lines.join('<br>')}</div>
+      </div>`;
+  }).join('') : '';
+
+  const listHtml = entries.length ? entries.map(e => `
+    <div class="mak-row">
+      <div style="text-align:center;flex-shrink:0">
+        <div class="mak-row-adet">${e.adet}</div>
+        <div class="mak-row-adet-lbl">adet</div>
+      </div>
+      <div class="mak-row-body">
+        <div class="mak-row-name">${e.cat_name}</div>
+        <div class="mak-row-saat">${fmtSaat(e.saat)}</div>
+        ${e.notes ? `<div class="mak-row-notes">${e.notes}</div>` : ''}
+      </div>
+      <div class="mak-row-time">${fmtTime(e.created_at)}</div>
+      <button class="fpayment-del" onclick="deleteMakineEntry(${e.id})" title="Sil">✕</button>
+    </div>`).join('') : `
+    <div class="mak-empty">
+      <div style="font-size:2.5rem;opacity:0.25;margin-bottom:12px">🚜</div>
+      Bu gün için makine kaydı yok.<br><br>
+      <button class="btn-primary btn-sm" onclick="openMakineEntry()">+ Makine Ekle</button>
+    </div>`;
+
+  document.getElementById('tabContent').innerHTML = `
+    <div class="mak-header">
+      <div class="puan-date-nav">
+        <button class="btn-ghost btn-sm" onclick="makineShift(-1)">◄</button>
+        <span class="puan-date-display">${fmtDate(date)}</span>
+        <button class="btn-ghost btn-sm" onclick="makineShift(1)">►</button>
+        <input type="date" id="makineDatePicker" value="${date}"
+               onchange="makineGoDate(this.value)"
+               style="opacity:0;position:absolute;pointer-events:none;width:0;height:0">
+        <button class="btn-ghost btn-sm" style="padding:5px 8px"
+                onclick="document.getElementById('makineDatePicker').showPicker?.() || document.getElementById('makineDatePicker').click()">📅</button>
+      </div>
+      <button class="btn-ghost btn-sm" onclick="openMakineCategories()">Makine Türleri</button>
+      <button class="btn-primary btn-sm" style="margin-left:auto" onclick="openMakineEntry()">+ Ekle</button>
+    </div>
+    ${summary.length ? `<div class="mak-summary">${summaryHtml}</div>` : ''}
+    <div class="mak-list">${listHtml}</div>
+  `;
+}
+
+function toggleMakineFullDay() {
+  const checked   = document.getElementById('mEntTamGun').checked;
+  const saatInput = document.getElementById('mEntSaat');
+  saatInput.disabled = checked;
+  if (checked) saatInput.value = '';
+}
+
+function onMakineSaatFocus() {
+  document.getElementById('mEntTamGun').checked = false;
+  document.getElementById('mEntSaat').disabled  = false;
+}
+
+async function openMakineEntry() {
+  const cats = S.makine?.categories || await api('GET', `/api/sites/${S.site.id}/makine/categories`);
+  const sel  = document.getElementById('mEntCat');
+  sel.innerHTML = cats.map(c => `<option value="${c.id}">${c.name}</option>`).join('');
+  document.getElementById('mEntAdet').value      = '1';
+  document.getElementById('mEntSaat').value      = '';
+  document.getElementById('mEntSaat').disabled   = true;
+  document.getElementById('mEntTamGun').checked  = true;
+  document.getElementById('mEntNotes').value     = '';
+  openModal('modalMakineEntry');
+  setTimeout(() => document.getElementById('mEntAdet').focus(), 100);
+}
+
+async function submitMakineEntry() {
+  const tamGun = document.getElementById('mEntTamGun').checked;
+  const saat   = tamGun ? null : document.getElementById('mEntSaat').value || null;
+  const body   = {
+    date:        S.makine?.date || new Date().toISOString().slice(0,10),
+    category_id: document.getElementById('mEntCat').value,
+    adet:        parseInt(document.getElementById('mEntAdet').value) || 1,
+    saat:        saat,
+    notes:       document.getElementById('mEntNotes').value.trim(),
+  };
+  await api('POST', `/api/sites/${S.site.id}/makine/entries`, body);
+  closeModal('modalMakineEntry');
+  S.makine = await api('GET', `/api/sites/${S.site.id}/makine?date=${body.date}`);
+  renderMakineTab();
+}
+
+async function deleteMakineEntry(eid) {
+  await api('DELETE', `/api/sites/${S.site.id}/makine/entries/${eid}`);
+  const date = S.makine?.date || new Date().toISOString().slice(0,10);
+  S.makine = await api('GET', `/api/sites/${S.site.id}/makine?date=${date}`);
+  renderMakineTab();
+}
+
+async function makineShift(delta) {
+  const d = new Date((S.makine?.date || new Date().toISOString().slice(0,10)) + 'T12:00:00');
+  d.setDate(d.getDate() + delta);
+  await makineGoDate(d.toISOString().slice(0,10));
+}
+
+async function makineGoDate(date) {
+  S.makine = await api('GET', `/api/sites/${S.site.id}/makine?date=${date}`);
+  renderMakineTab();
+}
+
+async function openMakineCategories() {
+  const cats = await api('GET', `/api/sites/${S.site.id}/makine/categories`);
+  document.getElementById('makineCatList').innerHTML = cats.map(c => `
+    <div class="puan-cat-item">
+      <span>${c.name}</span>
+      <button class="fpayment-del" onclick="deleteMakineCategory(${c.id})" title="Sil">✕</button>
+    </div>`).join('') || '<p style="color:var(--muted);font-size:0.85rem">Henüz makine türü yok.</p>';
+  document.getElementById('makineCatNew').value = '';
+  openModal('modalMakineCategories');
+}
+
+async function addMakineCategory() {
+  const name = document.getElementById('makineCatNew').value.trim();
+  if (!name) return;
+  await api('POST', `/api/sites/${S.site.id}/makine/categories`, { name });
+  await openMakineCategories();
+  S.makine = await api('GET', `/api/sites/${S.site.id}/makine?date=${S.makine?.date || new Date().toISOString().slice(0,10)}`);
+  renderMakineTab();
+}
+
+async function deleteMakineCategory(cid) {
+  await api('DELETE', `/api/sites/${S.site.id}/makine/categories/${cid}`);
+  await openMakineCategories();
+  S.makine = await api('GET', `/api/sites/${S.site.id}/makine?date=${S.makine?.date || new Date().toISOString().slice(0,10)}`);
+  renderMakineTab();
+  toast('Kategori silindi');
+}
+
+// ── TAB: DEPO ─────────────────────────────────────────────────────────
+
+let depoFilter = 'all'; // 'all' | 'site' | 'general'
+let depoTxDirection = 'in';
+let depoTxItemId = null;
+
+function renderDepoTab() {
+  const items = S.depo || [];
+  const filtered = depoFilter === 'all' ? items
+    : items.filter(i => i.item_type === depoFilter);
+
+  const siteItems    = filtered.filter(i => i.item_type === 'site');
+  const generalItems = filtered.filter(i => i.item_type === 'general');
+
+  function card(it) {
+    const stockClass = it.stock <= 0 ? 'zero'
+      : (it.min_stock > 0 && it.stock <= it.min_stock ? 'low' : '');
+    const cardClass  = stockClass === 'zero' ? 'zero-stock'
+      : (stockClass === 'low' ? 'low-stock' : '');
+    const typeLabel  = it.item_type === 'site' ? 'Saha' : 'Genel';
+    const typeClass  = it.item_type;
+    const minWarn    = (it.min_stock > 0 && it.stock <= it.min_stock)
+      ? `<div class="depo-card-min">⚠ Min: ${it.min_stock} ${it.unit}</div>` : '';
+    return `
+      <div class="depo-card ${cardClass}">
+        <button class="depo-card-del" onclick="deleteDepoItem(${it.id})" title="Malzemeyi sil">✕</button>
+        <span class="depo-card-type ${typeClass}">${typeLabel}</span>
+        <div class="depo-card-name" onclick="openDepoHistory(${it.id},'${it.name.replace(/'/g,"\\'")} ')" style="cursor:pointer" title="Geçmişi gör">${it.name}</div>
+        <div class="depo-card-stock ${stockClass}">${fmt(it.stock,0)}</div>
+        <div class="depo-card-unit">${it.unit}</div>
+        ${minWarn}
+        <div class="depo-card-actions">
+          <button class="depo-btn-out" onclick="openDepoTx(${it.id},'${it.name.replace(/'/g,"\\'")}','out')">− Çıkış</button>
+          <button class="depo-btn-in"  onclick="openDepoTx(${it.id},'${it.name.replace(/'/g,"\\'")}','in')">+ Giriş</button>
+        </div>
+      </div>`;
+  }
+
+  function section(title, list) {
+    if (!list.length) return '';
+    return `<div class="depo-section-title">${title}</div>
+            <div class="depo-grid">${list.map(card).join('')}</div>`;
+  }
+
+  const bodyHtml = filtered.length
+    ? (depoFilter === 'all'
+        ? section('Saha Malzemeleri', siteItems) + section('Genel Depo', generalItems)
+        : `<div class="depo-grid">${filtered.map(card).join('')}</div>`)
+    : `<div class="depo-empty">
+        <div style="font-size:2.5rem;opacity:0.25;margin-bottom:12px">📦</div>
+        Henüz malzeme eklenmedi.<br><br>
+        <button class="btn-primary btn-sm" onclick="openDepoItem()">+ Malzeme Ekle</button>
+       </div>`;
+
+  const filterBtns = ['all','site','general'].map(f => {
+    const lbl = f === 'all' ? 'Tümü' : f === 'site' ? 'Saha' : 'Genel';
+    return `<button class="depo-filter-btn${depoFilter===f?' active':''}" onclick="setDepoFilter('${f}')">${lbl}</button>`;
+  }).join('');
+
+  document.getElementById('tabContent').innerHTML = `
+    <div class="depo-header">
+      <div class="depo-filter">${filterBtns}</div>
+      <button class="btn-primary btn-sm" style="margin-left:auto" onclick="openDepoItem()">+ Malzeme Ekle</button>
+    </div>
+    ${bodyHtml}
+  `;
+}
+
+function setDepoFilter(f) {
+  depoFilter = f;
+  renderDepoTab();
+}
+
+function openDepoItem() {
+  document.getElementById('dItemName').value  = '';
+  document.getElementById('dItemType').value  = 'general';
+  document.getElementById('dItemUnit').value  = 'adet';
+  document.getElementById('dItemMin').value   = '0';
+  openModal('modalDepoItem');
+  setTimeout(() => document.getElementById('dItemName').focus(), 100);
+}
+
+async function submitDepoItem() {
+  const name = document.getElementById('dItemName').value.trim();
+  if (!name) return;
+  await api('POST', `/api/sites/${S.site.id}/depo/items`, {
+    name,
+    item_type: document.getElementById('dItemType').value,
+    unit:      document.getElementById('dItemUnit').value,
+    min_stock: parseFloat(document.getElementById('dItemMin').value) || 0,
+  });
+  closeModal('modalDepoItem');
+  S.depo = await api('GET', `/api/sites/${S.site.id}/depo`);
+  renderDepoTab();
+}
+
+async function deleteDepoItem(iid) {
+  if (!confirm('Bu malzeme ve tüm hareket geçmişi silinsin mi?')) return;
+  await api('DELETE', `/api/sites/${S.site.id}/depo/items/${iid}`);
+  S.depo = await api('GET', `/api/sites/${S.site.id}/depo`);
+  renderDepoTab();
+}
+
+function openDepoTx(iid, name, direction) {
+  depoTxDirection = direction;
+  depoTxItemId    = iid;
+  document.getElementById('depoTxTitle').textContent    = direction === 'in' ? 'Stok Girişi' : 'Stok Çıkışı';
+  document.getElementById('depoTxItemName').textContent = name;
+  document.getElementById('depoTxSubmitBtn').textContent = direction === 'in' ? '+ Giriş Kaydet' : '− Çıkış Kaydet';
+  document.getElementById('dTxQty').value   = '';
+  document.getElementById('dTxDate').value  = new Date().toISOString().slice(0,10);
+  document.getElementById('dTxNotes').value = '';
+  openModal('modalDepoTx');
+  setTimeout(() => document.getElementById('dTxQty').focus(), 100);
+}
+
+async function submitDepoTx() {
+  const qty = parseFloat(document.getElementById('dTxQty').value);
+  if (!qty || qty <= 0) return;
+  await api('POST', `/api/sites/${S.site.id}/depo/items/${depoTxItemId}/transaction`, {
+    quantity:  qty,
+    direction: depoTxDirection,
+    date:      document.getElementById('dTxDate').value,
+    notes:     document.getElementById('dTxNotes').value.trim(),
+  });
+  closeModal('modalDepoTx');
+  S.depo = await api('GET', `/api/sites/${S.site.id}/depo`);
+  renderDepoTab();
+}
+
+async function openDepoHistory(iid, name) {
+  document.getElementById('depoHistTitle').textContent = name.trim() + ' — Hareketler';
+  document.getElementById('depoHistList').innerHTML = '<p style="color:var(--muted);padding:16px 0">Yükleniyor…</p>';
+  openModal('modalDepoHistory');
+  const rows = await api('GET', `/api/sites/${S.site.id}/depo/items/${iid}/history`);
+  if (!rows.length) {
+    document.getElementById('depoHistList').innerHTML = '<p style="color:var(--muted);padding:16px 0;text-align:center">Henüz hareket yok.</p>';
+    return;
+  }
+  let running = (S.depo || []).find(i => i.id === iid)?.stock || 0;
+  const html = rows.map(r => {
+    const isIn  = r.quantity > 0;
+    const qty   = Math.abs(r.quantity);
+    const sign  = isIn ? '+' : '−';
+    const cls   = isIn ? 'in' : 'out';
+    const notes = r.notes ? `<span style="color:var(--muted);font-size:0.75rem"> · ${r.notes}</span>` : '';
+    return `
+      <div class="depo-hist-row">
+        <div style="flex:1">
+          <span style="font-size:0.78rem;color:var(--text2)">${r.date}</span>${notes}
+        </div>
+        <div class="depo-hist-qty ${cls}">${sign}${fmt(qty,0)}</div>
+      </div>`;
+  }).join('');
+  document.getElementById('depoHistList').innerHTML = html;
+}
+
+// ── TAB: MUHASEBE ─────────────────────────────────────────────────────
+
+function renderMuhasebeTab() {
+  const M       = S.muhasebe  || {};
+  const date    = M.date      || new Date().toISOString().slice(0,10);
+  const cats    = M.categories || [];
+  const entries = M.entries   || [];
+  const total   = M.total     || 0;
+  const catTots = M.cat_totals || {};
+
+  const MONTHS = ['Ocak','Şubat','Mart','Nisan','Mayıs','Haziran',
+                  'Temmuz','Ağustos','Eylül','Ekim','Kasım','Aralık'];
+  function fmtMuhDate(d) {
+    const [y,m,day] = d.split('-');
+    return `${parseInt(day)} ${MONTHS[parseInt(m)-1]} ${y}`;
+  }
+  function fmtAmt(v) {
+    return '₺' + (v || 0).toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  }
+  function fmtTime(ts) {
+    if (!ts) return '';
+    const t = ts.split(' ')[1] || '';
+    return t.slice(0, 5);
+  }
+
+  // Sadece harcama olan kategorileri özetle
+  const activeCats = cats.filter(c => catTots[c.id]);
+
+  document.getElementById('tabContent').innerHTML = `
+    <!-- Başlık çubuğu -->
+    <div class="muh-header">
+      <div class="puan-date-nav">
+        <button class="btn-ghost btn-sm" onclick="muhasebeShift(-1)">◄</button>
+        <span class="puan-date-display">${fmtMuhDate(date)}</span>
+        <button class="btn-ghost btn-sm" onclick="muhasebeShift(1)">►</button>
+        <input type="date" id="muhDatePicker" value="${date}"
+               onchange="muhasebeGoDate(this.value)"
+               style="opacity:0;position:absolute;pointer-events:none;width:0;height:0">
+        <button class="btn-ghost btn-sm" style="padding:5px 8px"
+                onclick="document.getElementById('muhDatePicker').showPicker?.() || document.getElementById('muhDatePicker').click()">📅</button>
+      </div>
+      <div class="muh-total-badge">
+        <span class="muh-total-label">Günlük Toplam</span>
+        <span class="muh-total-num">${fmtAmt(total)}</span>
+      </div>
+      <div style="display:flex;gap:8px;margin-left:auto">
+        <button class="btn-ghost btn-sm" onclick="openMuhasebeCategories()">⚙ Kategoriler</button>
+        <button class="btn-primary btn-sm" onclick="openMuhasebeEntry()">+ Gider Ekle</button>
+      </div>
+    </div>
+
+    <!-- Kategori özet pilleri (sadece harcama olanlar) -->
+    ${activeCats.length ? `
+    <div class="muh-cat-summary">
+      ${activeCats.map(c => `
+        <div class="muh-cat-pill">
+          <div class="muh-cat-pill-name">${c.name}</div>
+          <div class="muh-cat-pill-amt">${fmtAmt(catTots[c.id])}</div>
+        </div>`).join('')}
+    </div>` : ''}
+
+    <!-- Gider listesi -->
+    ${entries.length ? `
+    <div class="muh-entry-list">
+      ${entries.map(e => `
+        <div class="muh-entry-row">
+          <span class="muh-entry-cat">${e.cat_name}</span>
+          <span class="muh-entry-desc">${e.description || '<span style="color:var(--muted);font-style:italic">—</span>'}</span>
+          <span class="muh-entry-amt">${fmtAmt(e.amount)}</span>
+          <span class="muh-entry-time">${fmtTime(e.created_at)}</span>
+          <button class="fpayment-del" onclick="deleteMuhasebeEntry(${e.id})" title="Sil">✕</button>
+        </div>`).join('')}
+    </div>` : `
+    <div class="muh-empty">
+      Bu gün için henüz gider kaydı yok.<br><br>
+      <button class="btn-primary btn-sm" onclick="openMuhasebeEntry()">+ İlk Gideri Ekle</button>
+    </div>`}
+  `;
+}
+
+async function muhasebeShift(delta) {
+  const d = new Date((S.muhasebe?.date || new Date().toISOString().slice(0,10)) + 'T12:00:00');
+  d.setDate(d.getDate() + delta);
+  await muhasebeGoDate(d.toISOString().slice(0,10));
+}
+
+async function muhasebeGoDate(date) {
+  S.muhasebe = await api('GET', `/api/sites/${S.site.id}/muhasebe?date=${date}`);
+  renderMuhasebeTab();
+}
+
+function openMuhasebeEntry() {
+  const cats = S.muhasebe?.categories || [];
+  const sel  = document.getElementById('mEntCat');
+  sel.innerHTML = cats.map(c => `<option value="${c.id}">${c.name}</option>`).join('');
+  document.getElementById('mEntDesc').value = '';
+  document.getElementById('mEntAmt').value  = '';
+  openModal('modalMuhasebeEntry');
+  setTimeout(() => document.getElementById('mEntAmt').focus(), 100);
+}
+
+async function submitMuhasebeEntry() {
+  const catId = document.getElementById('mEntCat').value;
+  const desc  = document.getElementById('mEntDesc').value.trim();
+  const amt   = parseFloat(document.getElementById('mEntAmt').value);
+  if (!catId) { toast('Kategori seçin', 'error'); return; }
+  if (!amt || amt <= 0) { toast('Geçerli bir tutar girin', 'error'); return; }
+  const date = S.muhasebe?.date || new Date().toISOString().slice(0,10);
+  await api('POST', `/api/sites/${S.site.id}/muhasebe/entries`,
+    { category_id: catId, description: desc, amount: amt, date });
+  closeModal('modalMuhasebeEntry');
+  S.muhasebe = await api('GET', `/api/sites/${S.site.id}/muhasebe?date=${date}`);
+  renderMuhasebeTab();
+  toast('Gider eklendi');
+}
+
+async function deleteMuhasebeEntry(eid) {
+  if (!confirm('Bu gider kaydı silinsin mi?')) return;
+  const date = S.muhasebe?.date || new Date().toISOString().slice(0,10);
+  await api('DELETE', `/api/sites/${S.site.id}/muhasebe/entries/${eid}`);
+  S.muhasebe = await api('GET', `/api/sites/${S.site.id}/muhasebe?date=${date}`);
+  renderMuhasebeTab();
+  toast('Gider silindi');
+}
+
+function openMuhasebeCategories() {
+  renderMuhCatList();
+  openModal('modalMuhasebeCategories');
+}
+
+function renderMuhCatList() {
+  const cats = S.muhasebe?.categories || [];
+  document.getElementById('muhCatList').innerHTML = cats.length
+    ? cats.map(c => `
+        <div class="puan-cat-item">
+          <span class="puan-cat-item-name">${c.name}</span>
+          <button class="fpayment-del" onclick="deleteMuhasebeCategory(${c.id})">✕</button>
+        </div>`).join('')
+    : `<div style="color:var(--muted);font-size:0.8rem;padding:6px 0">Kategori yok</div>`;
+}
+
+async function addMuhasebeCategory() {
+  const inp  = document.getElementById('muhCatNewName');
+  const name = inp.value.trim();
+  if (!name) return;
+  await api('POST', `/api/sites/${S.site.id}/muhasebe/categories`, { name });
+  inp.value = '';
+  const date = S.muhasebe?.date || new Date().toISOString().slice(0,10);
+  S.muhasebe = await api('GET', `/api/sites/${S.site.id}/muhasebe?date=${date}`);
+  renderMuhCatList();
+  renderMuhasebeTab();
+  toast('Kategori eklendi');
+}
+
+async function deleteMuhasebeCategory(cid) {
+  const cat = (S.muhasebe?.categories || []).find(c => c.id === cid);
+  if (!confirm(`"${cat?.name || 'Bu kategori'}" silinsin mi?\nBağlı gider kayıtları da silinir.`)) return;
+  await api('DELETE', `/api/sites/${S.site.id}/muhasebe/categories/${cid}`);
+  const date = S.muhasebe?.date || new Date().toISOString().slice(0,10);
+  S.muhasebe = await api('GET', `/api/sites/${S.site.id}/muhasebe?date=${date}`);
+  renderMuhCatList();
+  renderMuhasebeTab();
+  toast('Kategori silindi');
+}
+
+function finansFmtMoney(v, c) {
+  const s = (c === 'TRY') ? '₺' : (c === 'EUR' ? '€' : '$');
+  if (!v && v !== 0) return '—';
+  return s + Math.round(v).toLocaleString('tr-TR');
+}
+function finansFmtDate(d) {
+  if (!d) return '';
+  const [y,m,day] = d.split('-');
+  return `${day}.${m}.${y}`;
+}
+function finansPayRows(list, type, c) {
+  if (!list.length) return `<div class="finans-empty">Henüz ödeme kaydı yok</div>`;
+  return list.map(p => `
+    <div class="fpayment-row">
+      <span class="fpayment-date">${finansFmtDate(p.date)}</span>
+      <span class="fpayment-amount ${type}">${finansFmtMoney(p.amount, c)}</span>
+      <span class="fpayment-note">${p.notes || ''}</span>
+      <button class="fpayment-del" onclick="deleteFinansPayment(${p.id})" title="Sil">✕</button>
+    </div>`).join('');
+}
+
+function renderFinansTab() {
+  const f   = S.finance || {};
+  const cap = f.capacity_mw || 0;
+  const cur = f.currency || 'USD';
+  const sym = cur === 'TRY' ? '₺' : (cur === 'EUR' ? '€' : '$');
+
+  const clientRate  = f.client_rate  || 0;
+  const clientTotal = f.client_total || 0;
+  const subTotal    = f.sub_total    || 0;
+  const margin      = clientTotal - subTotal;
+  const marginPct   = clientTotal > 0 ? (margin / clientTotal * 100) : 0;
+
+  const receivedTotal = f.received_total || 0;
+  const receivedLeft  = Math.max(0, clientTotal - receivedTotal);
+  const receivedPct   = clientTotal > 0 ? Math.min(100, receivedTotal / clientTotal * 100) : 0;
+
+  const pays     = f.payments || [];
+  const received = pays.filter(p => p.payment_type === 'received');
+  const subs     = f.subcontractors || [];
+
+  function subCard(s) {
+    const sPct  = s.total > 0 ? Math.min(100, s.paid / s.total * 100) : 0;
+    const sCur  = s.currency || cur;
+    const rateLabel = s.price_type === 'per_mwp'
+      ? `${finansFmtMoney(s.rate, sCur)}/MWp × ${fmt(cap,3)} MWp`
+      : `${(s.total_qty||0).toLocaleString('tr-TR')} ${s.unit} × ${finansFmtMoney(s.rate, sCur)}/${s.unit}`;
+    return `
+      <div class="fsub-card">
+        <div class="fsub-header" onclick="toggleFsub(${s.id})">
+          <span class="fsub-name">${s.name}</span>
+          <span class="fsub-info">${rateLabel}</span>
+          <span class="fsub-total">${finansFmtMoney(s.total, sCur)}</span>
+          <span class="fsub-pct">%${fmt(sPct,0)}</span>
+          <span class="fsub-chevron" id="fsub_chev_${s.id}">›</span>
+        </div>
+        <div class="fsub-mini-bar"><div class="fsub-mini-fill" style="width:${sPct}%"></div></div>
+        <div class="fsub-body" id="fsub_body_${s.id}">
+          <div class="fpanel-stats" style="margin-bottom:12px">
+            <div class="fpanel-stat">
+              <div class="fpanel-stat-label">Ödenen</div>
+              <div class="fpanel-stat-value paid">${finansFmtMoney(s.paid, sCur)}</div>
+            </div>
+            <div class="fpanel-stat">
+              <div class="fpanel-stat-label">Kalan Borç</div>
+              <div class="fpanel-stat-value remaining">${finansFmtMoney(s.remaining, sCur)}</div>
+            </div>
+          </div>
+          <div class="fpanel-payments">${finansPayRows(s.payments||[], 'paid', sCur)}</div>
+          <div class="fsub-actions">
+            <button class="fpanel-add-btn" style="flex:1" onclick="openFinansPayment('paid',${s.id})">+ Ödeme Ekle</button>
+            <button class="btn-ghost btn-xs" onclick="openSubModal(${s.id})">✏</button>
+            <button class="fpayment-del" onclick="removeSubcontractor(${s.id})" title="Sil">✕</button>
+          </div>
+        </div>
+      </div>`;
+  }
+
+  document.getElementById('tabContent').innerHTML = `
+    <div class="finans-config-bar">
+      <span class="fcfg-item">Kapasite: <b>${fmt(cap,3)} MWp</b></span>
+      <div class="fcfg-sep"></div>
+      <span class="fcfg-item">EPC Fiyatı: <b>${clientRate ? sym+clientRate.toLocaleString('tr-TR')+'/MWp' : '—'}</b></span>
+      <div class="fcfg-sep"></div>
+      <span class="fcfg-item">Para Birimi: <b>${cur}</b></span>
+      <button class="btn-ghost btn-sm fcfg-edit" onclick="openFinansConfig()">⚙ Ayarlar</button>
+    </div>
+
+    ${!clientRate ? `
+      <div style="background:rgba(245,158,11,0.08);border:1px solid rgba(245,158,11,0.25);border-radius:var(--radius);padding:14px 18px;margin-bottom:20px;font-size:0.82rem;color:var(--warning)">
+        EPC sözleşme fiyatını girerek modülü aktif edin → <b>⚙ Ayarlar</b>
+      </div>` : ''}
+
+    <div class="finans-kpi-row">
+      <div class="finans-kpi">
+        <div class="finans-kpi-label">EPC Sözleşme Değeri</div>
+        <div class="finans-kpi-value client">${finansFmtMoney(clientTotal,cur)}</div>
+        <div class="finans-kpi-sub">${clientRate ? sym+clientRate.toLocaleString('tr-TR')+'/MWp × '+fmt(cap,3)+' MWp' : 'Fiyat girilmedi'}</div>
+      </div>
+      <div class="finans-kpi">
+        <div class="finans-kpi-label">Toplam Taşeron Bedeli</div>
+        <div class="finans-kpi-value sub">${finansFmtMoney(subTotal,cur)}</div>
+        <div class="finans-kpi-sub">${subs.length ? subs.length+' taşeron' : 'Henüz taşeron eklenmedi'}</div>
+      </div>
+      <div class="finans-kpi">
+        <div class="finans-kpi-label">Brüt Marj</div>
+        <div class="finans-kpi-value margin">${finansFmtMoney(margin,cur)}</div>
+        <div class="finans-kpi-sub">${clientTotal > 0 ? '%'+fmt(marginPct,1)+' marj' : 'Hesaplanamıyor'}</div>
+      </div>
+    </div>
+
+    <div class="finans-panels">
+      <div class="finans-panel">
+        <div class="fpanel-header">
+          <span class="fpanel-title received">Müşteriden Alınanlar</span>
+          <span style="font-size:0.72rem;color:var(--muted)">${received.length} ödeme</span>
+        </div>
+        <div class="fpanel-body">
+          <div class="fpanel-stats">
+            <div class="fpanel-stat">
+              <div class="fpanel-stat-label">Tahsil Edilen</div>
+              <div class="fpanel-stat-value received">${finansFmtMoney(receivedTotal,cur)}</div>
+            </div>
+            <div class="fpanel-stat">
+              <div class="fpanel-stat-label">Kalan Alacak</div>
+              <div class="fpanel-stat-value remaining">${finansFmtMoney(receivedLeft,cur)}</div>
+            </div>
+          </div>
+          <div class="fpanel-progress-wrap">
+            <div class="fpanel-progress-bg">
+              <div class="fpanel-progress-fill received" style="width:${receivedPct}%"></div>
+            </div>
+            <div class="fpanel-progress-label">%${fmt(receivedPct,1)} tahsil edildi</div>
+          </div>
+          <div class="fpanel-divider"></div>
+          <div class="fpanel-payments">${finansPayRows(received,'received',cur)}</div>
+          <button class="fpanel-add-btn" onclick="openFinansPayment('received')">+ Ödeme Ekle</button>
+        </div>
+      </div>
+
+      <div class="finans-panel">
+        <div class="fpanel-header">
+          <span class="fpanel-title paid">Taşeronlar</span>
+          <button class="btn-ghost btn-xs" onclick="openSubModal()">+ Taşeron Ekle</button>
+        </div>
+        <div class="fpanel-body" style="padding:12px">
+          ${subs.length
+            ? subs.map(s => subCard(s)).join('')
+            : `<div class="fsub-empty">Henüz taşeron eklenmedi.<br><br>
+               <button class="btn-ghost btn-sm" onclick="openSubModal()">+ İlk Taşeronu Ekle</button></div>`}
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+function toggleFsub(id) {
+  const body = document.getElementById(`fsub_body_${id}`);
+  const chev = document.getElementById(`fsub_chev_${id}`);
+  if (body) body.classList.toggle('open');
+  if (chev) chev.classList.toggle('open');
+}
+
+// ── FİNANS YARDIMCI FONKSİYONLAR ──────────────────────────────────────
+
+function openFinansConfig() {
+  const f = S.finance || {};
+  document.getElementById('fcClientRate').value       = f.client_rate || '';
+  document.getElementById('fcCurrency').value         = f.currency    || 'USD';
+  document.getElementById('fcCapDisplay').textContent = fmt(f.capacity_mw || 0, 3);
+  openModal('modalFinansConfig');
+}
+
+async function saveFinansConfig() {
+  const clientRate = parseFloat(document.getElementById('fcClientRate').value) || 0;
+  const currency   = document.getElementById('fcCurrency').value;
+  await api('POST', `/api/sites/${S.site.id}/finance/config`, { client_rate: clientRate, currency });
+  closeModal('modalFinansConfig');
+  S.finance = await api('GET', `/api/sites/${S.site.id}/finance`);
+  renderFinansTab();
+  toast('Sözleşme ayarları kaydedildi');
+}
+
+function openFinansPayment(type, subcontractorId) {
+  document.getElementById('fpType').value   = type;
+  document.getElementById('fpSubId').value  = subcontractorId || '';
+  document.getElementById('fpAmount').value = '';
+  document.getElementById('fpDate').value   = new Date().toISOString().slice(0,10);
+  document.getElementById('fpNotes').value  = '';
+  if (type === 'received') {
+    document.getElementById('fpModalTitle').textContent = 'Müşteri Ödemesi Ekle';
+  } else {
+    const sub = (S.finance?.subcontractors || []).find(s => s.id === subcontractorId);
+    document.getElementById('fpModalTitle').textContent = 'Ödeme — ' + (sub ? sub.name : '');
+  }
+  openModal('modalFinansPayment');
+}
+
+async function submitFinansPayment() {
+  const type   = document.getElementById('fpType').value;
+  const subId  = document.getElementById('fpSubId').value;
+  const amount = parseFloat(document.getElementById('fpAmount').value);
+  const date   = document.getElementById('fpDate').value;
+  const notes  = document.getElementById('fpNotes').value.trim();
+  if (!amount || amount <= 0) { toast('Geçerli bir tutar girin', 'error'); return; }
+  if (!date) { toast('Tarih seçin', 'error'); return; }
+  const payload = { type, amount, date, notes };
+  if (subId) payload.subcontractor_id = parseInt(subId);
+  await api('POST', `/api/sites/${S.site.id}/finance/payments`, payload);
+  closeModal('modalFinansPayment');
+  S.finance = await api('GET', `/api/sites/${S.site.id}/finance`);
+  renderFinansTab();
+  if (subId) toggleFsub(parseInt(subId));
+  toast('Ödeme kaydedildi');
+}
+
+async function deleteFinansPayment(pid) {
+  if (!confirm('Bu ödeme kaydı silinsin mi?')) return;
+  await api('DELETE', `/api/sites/${S.site.id}/finance/payments/${pid}`);
+  S.finance = await api('GET', `/api/sites/${S.site.id}/finance`);
+  renderFinansTab();
+  toast('Ödeme silindi');
+}
+
+// ── TAŞERON CRUD ───────────────────────────────────────────────────────
+
+function openSubModal(subId) {
+  const sub = subId ? (S.finance?.subcontractors || []).find(s => s.id === subId) : null;
+  document.getElementById('subEditId').value    = subId || '';
+  document.getElementById('subName').value      = sub ? sub.name       : '';
+  document.getElementById('subPriceType').value = sub ? sub.price_type : 'per_mwp';
+  document.getElementById('subUnit').value      = sub ? sub.unit       : '';
+  document.getElementById('subTotalQty').value  = sub && sub.total_qty ? sub.total_qty : '';
+  document.getElementById('subMwpRate').value   = (sub && sub.price_type === 'per_mwp'  && sub.rate) ? sub.rate : '';
+  document.getElementById('subCustomRate').value= (sub && sub.price_type === 'custom'   && sub.rate) ? sub.rate : '';
+  document.getElementById('subCurrency').value  = sub ? sub.currency : (S.finance?.currency || 'USD');
+  document.getElementById('subModalTitle').textContent = subId ? 'Taşeron Düzenle' : 'Taşeron Ekle';
+  toggleSubPriceFields();
+  openModal('modalSubcontractor');
+}
+
+function toggleSubPriceFields() {
+  const type = document.getElementById('subPriceType').value;
+  document.getElementById('subCustomFields').style.display = type === 'custom'  ? '' : 'none';
+  document.getElementById('subMwpFields').style.display    = type === 'per_mwp' ? '' : 'none';
+}
+
+async function submitSubModal() {
+  const subId     = document.getElementById('subEditId').value;
+  const name      = document.getElementById('subName').value.trim();
+  const priceType = document.getElementById('subPriceType').value;
+  const unit      = document.getElementById('subUnit').value.trim();
+  const totalQty  = parseFloat(document.getElementById('subTotalQty').value)   || 0;
+  const rate      = priceType === 'per_mwp'
+    ? parseFloat(document.getElementById('subMwpRate').value)    || 0
+    : parseFloat(document.getElementById('subCustomRate').value) || 0;
+  const currency  = document.getElementById('subCurrency').value;
+  if (!name) { toast('Taşeron adı zorunlu', 'error'); return; }
+  const payload = { name, price_type: priceType, unit, total_qty: totalQty, rate, currency };
+  if (subId) {
+    await api('PUT', `/api/sites/${S.site.id}/subcontractors/${subId}`, payload);
+  } else {
+    await api('POST', `/api/sites/${S.site.id}/subcontractors`, payload);
+  }
+  closeModal('modalSubcontractor');
+  S.finance = await api('GET', `/api/sites/${S.site.id}/finance`);
+  renderFinansTab();
+  toast(subId ? 'Taşeron güncellendi' : 'Taşeron eklendi');
+}
+
+async function removeSubcontractor(subId) {
+  const sub = (S.finance?.subcontractors || []).find(s => s.id === subId);
+  if (!confirm(`"${sub?.name || 'Bu taşeron'}" silinsin mi?\nBağlı ödeme kayıtları da silinir.`)) return;
+  await api('DELETE', `/api/sites/${S.site.id}/subcontractors/${subId}`);
+  S.finance = await api('GET', `/api/sites/${S.site.id}/finance`);
+  renderFinansTab();
+  toast('Taşeron silindi');
+}
+
+// ── TAB: BOM & SEVKİYAT ───────────────────────────────────────────────
+function renderBomTab() {
+  const bom   = S.bom;
+  const ships = S.shipments;
+
+  // Kategoriye göre grupla — sıra: Çelik Yapı önce, Bağlantı Elemanları sonra, diğerleri en sonda
+  const CAT_ORDER = ['Çelik Yapı', 'Bağlantı Elemanları'];
+  const catMap = {};
+  bom.forEach(item => {
+    const cat = item.category || 'Diğer';
+    if (!catMap[cat]) catMap[cat] = [];
+    catMap[cat].push(item);
+  });
+  const orderedCats = [
+    ...CAT_ORDER.filter(c => catMap[c]),
+    ...Object.keys(catMap).filter(c => !CAT_ORDER.includes(c))
+  ];
+
+  const CAT_ICONS = { 'Çelik Yapı': '🔩', 'Bağlantı Elemanları': '🔧' };
+
+  const bomHTML = !bom.length
+    ? `<div class="empty-state" style="padding:40px 20px">
+         <div class="empty-icon">📦</div>
+         <div class="empty-text">BOM listesi boş.<br>Yönetim panelinden Vergo BOM Excel'ini yükleyin.</div>
+       </div>`
+    : orderedCats.map(catName => {
+        const items = catMap[catName];
+        const totalPlan = items.reduce((a, i) => a + (i.planned_qty || 0), 0);
+        const totalShip = items.reduce((a, i) => a + (i.shipped    || 0), 0);
+        const catPct    = totalPlan > 0 ? Math.min(100, Math.round(totalShip / totalPlan * 100)) : 0;
+        const icon      = CAT_ICONS[catName] || '📋';
+
+        // Her kategoride part_code var mı?
+        const hasCode = items.some(i => i.part_code && i.part_code !== '—');
+
+        return `
+          <div class="bom-category">
+            <div class="bom-cat-header">
+              <span class="bom-cat-icon">${icon}</span>
+              <span class="bom-cat-title">${catName}</span>
+              <span class="bom-cat-meta">${items.length} kalem</span>
+              <span class="bom-cat-pct">%${catPct}</span>
+            </div>
+            <div class="bom-cat-bar"><div class="bom-cat-bar-fill" style="width:${catPct}%"></div></div>
+            <div class="bom-table-wrap">
+              <table>
+                <thead><tr>
+                  ${hasCode ? '<th>Parça Kodu</th>' : ''}
+                  <th>Parça Adı</th>
+                  <th style="text-align:right">Planlanan</th>
+                  <th style="text-align:right">Gelen</th>
+                  <th style="text-align:right">Kalan</th>
+                  <th>İlerleme</th>
+                </tr></thead>
+                <tbody>
+                  ${items.map(item => {
+                    const done = item.pct >= 100;
+                    const warn = item.pct >= 75 && !done;
+                    return `<tr class="bom-row-click" onclick="openItemDetail(${item.id})" title="Sevkiyat geçmişini gör">
+                      ${hasCode ? `<td>${item.part_code ? `<span class="part-code">${item.part_code}</span>` : '<span style="color:var(--muted)">—</span>'}</td>` : ''}
+                      <td style="font-weight:600;color:var(--text)">${item.material_name}</td>
+                      <td style="text-align:right">${fmt(item.planned_qty)}</td>
+                      <td style="text-align:right;color:var(--primary);font-weight:700">${fmt(item.shipped)}</td>
+                      <td style="text-align:right">${fmt(item.remaining)}</td>
+                      <td>
+                        <div class="bom-pct-cell">
+                          <div class="bom-mini-bar"><div class="bom-mini-fill ${done?'done':''}" style="width:${Math.min(100,item.pct)}%"></div></div>
+                          <span class="badge ${done?'badge-done':warn?'badge-warn':'badge-info'}">${item.pct}%</span>
+                        </div>
+                      </td>
+                    </tr>`;
+                  }).join('')}
+                </tbody>
+              </table>
+            </div>
+          </div>`;
+      }).join('');
+
+  document.getElementById('tabContent').innerHTML = `
+    <div class="bom-actions">
+      <button class="btn-primary btn-sm" onclick="openIrsaliyeModal()">🚚 İrsaliye Gir</button>
+      <button class="btn-ghost btn-sm" onclick="navigate('admin')">📋 BOM Excel Yükle</button>
+    </div>
+    ${bomHTML}
+    <div class="sub-section-title" style="margin-top:${bom.length?'20px':'0'}">
+      İrsaliye Geçmişi
+      <span style="color:var(--muted);font-weight:400;font-size:0.72rem">(${ships.length} kalem, ${groupShipments(ships).length} irsaliye)</span>
+    </div>
+    <div id="irsaliyeGroups">
+      ${!ships.length
+        ? `<div style="color:var(--muted);font-size:0.82rem;padding:8px 0">Henüz sevkiyat kaydı yok.</div>`
+        : groupShipments(ships).map((g, i) => {
+            const key = `g${i}`;
+            const totalQty = g.items.reduce((a, s) => a + s.quantity, 0);
+            return `
+              <div class="irs-group">
+                <div class="irs-group-header" onclick="toggleShipGroup('${key}')">
+                  <div class="irs-group-date">${fmtDate(g.date)}</div>
+                  <div class="irs-group-no ${g.irsNo ? '' : 'empty'}">
+                    ${g.irsNo ? '📋 ' + g.irsNo : 'İrsaliye no girilmemiş'}
+                  </div>
+                  <div class="irs-group-count">${g.items.length} kalem</div>
+                  <div class="irs-group-chevron" id="sgc_${key}">▶</div>
+                </div>
+                <div class="irs-group-body" id="sgb_${key}">
+                  ${g.items.map(sh => `
+                    <div class="irs-group-item">
+                      <div class="irs-item-name">
+                        ${sh.part_code ? `<span class="part-code" style="margin-right:5px">${sh.part_code}</span>` : ''}
+                        ${sh.material_name}
+                      </div>
+                      <div>
+                        <span class="irs-item-qty">${fmt(sh.quantity)}</span>
+                        <span class="irs-item-unit">${sh.unit}</span>
+                      </div>
+                      <button class="btn-danger btn-xs" onclick="event.stopPropagation();deleteShipment(${sh.id})">Sil</button>
+                    </div>`).join('')}
+                  ${g.note ? `<div class="irs-group-note">📝 ${g.note}</div>` : ''}
+                </div>
+              </div>`;
+          }).join('')}
+    </div>
+  `;
+}
+
+function openIrsaliyeModal() {
+  const bom = S.bom;
+  document.getElementById('irsDate').value    = today();
+  document.getElementById('irsWaybill').value = '';
+  document.getElementById('irsNote').value    = '';
+  document.getElementById('irsCounter').textContent = '0 kalem girildi';
+
+  // Kategoriye göre grupla
+  const CAT_ORDER = ['Çelik Yapı', 'Bağlantı Elemanları'];
+  const CAT_ICONS = { 'Çelik Yapı': '🔩', 'Bağlantı Elemanları': '🔧' };
+  const catMap = {};
+  bom.forEach(item => {
+    const cat = item.category || 'Diğer';
+    if (!catMap[cat]) catMap[cat] = [];
+    catMap[cat].push(item);
+  });
+  const cats = [
+    ...CAT_ORDER.filter(c => catMap[c]),
+    ...Object.keys(catMap).filter(c => !CAT_ORDER.includes(c))
+  ];
+
+  if (!bom.length) {
+    document.getElementById('irsItems').innerHTML =
+      '<div style="color:var(--muted);font-size:0.82rem;padding:12px 0">BOM listesi boş. Önce Excel yükleyin.</div>';
+    openModal('modalIrsaliye');
+    return;
+  }
+
+  let html = '';
+  cats.forEach(cat => {
+    html += `<div class="irsaliye-cat-header">${CAT_ICONS[cat] || '📋'} ${cat}</div>`;
+    catMap[cat].forEach(item => {
+      const done = item.remaining <= 0;
+      html += `
+        <div class="irsaliye-item ${done ? 'done' : ''}" id="irow_${item.id}">
+          <div class="irsaliye-item-name" title="${item.material_name}">
+            ${item.part_code ? `<span style="font-size:0.65rem;color:var(--muted);margin-right:5px">${item.part_code}</span>` : ''}
+            ${item.material_name}
+          </div>
+          <div class="irsaliye-remaining">Kalan: ${fmt(item.remaining)}</div>
+          <input class="irsaliye-qty-input"
+                 type="number" min="0" step="any" placeholder="—"
+                 id="irs_${item.id}"
+                 data-id="${item.id}"
+                 oninput="onIrsQtyInput(this)">
+        </div>`;
+    });
+  });
+
+  document.getElementById('irsItems').innerHTML = html;
+  openModal('modalIrsaliye');
+}
+
+function onIrsQtyInput(el) {
+  const val = parseFloat(el.value);
+  el.classList.toggle('has-val', !isNaN(val) && val > 0);
+  // Sayaç güncelle
+  const count = document.querySelectorAll('.irsaliye-qty-input.has-val').length;
+  document.getElementById('irsCounter').textContent = `${count} kalem girildi`;
+}
+
+async function submitIrsaliye() {
+  const date    = document.getElementById('irsDate').value;
+  const waybill = document.getElementById('irsWaybill').value.trim();
+  const notes   = document.getElementById('irsNote').value.trim();
+  if (!date) { toast('Tarih zorunlu', 'error'); return; }
+
+  // Tüm dolu inputları topla (has-val bağımsız, doğrudan değer kontrol)
+  const items = [];
+  document.querySelectorAll('.irsaliye-qty-input').forEach(el => {
+    const qty = parseFloat(el.value);
+    if (!isNaN(qty) && qty > 0) {
+      items.push({ bom_item_id: parseInt(el.dataset.id), quantity: qty });
+    }
+  });
+
+  if (!items.length) { toast('En az bir kalem miktarı giriniz', 'error'); return; }
+
+  // Kaydet butonunu devre dışı bırak (çift tık önle)
+  const btn = document.querySelector('#modalIrsaliye .btn-primary');
+  if (btn) { btn.disabled = true; btn.textContent = 'Kaydediliyor…'; }
+
+  const res = await api('POST', `/api/sites/${S.site.id}/shipments/bulk`,
+    { date, waybill_no: waybill, notes, items });
+
+  if (btn) { btn.disabled = false; btn.textContent = 'Kaydet'; }
+
+  if (res && res.ok) {
+    closeModal('modalIrsaliye');
+    // BOM + sevkiyat + özet yenile
+    await switchTab('bom');
+    // Özet sekmesi için de BOM'u güncelle (arka planda)
+    S.bom = await api('GET', `/api/sites/${S.site.id}/bom`);
+    toast(`✓ ${res.count} kalem kaydedildi`);
+  } else {
+    const errMsg = res && res.error ? res.error : 'Sunucu hatası';
+    toast(`Kayıt hatası: ${errMsg}`, 'error');
+    console.error('submitIrsaliye hata:', res);
+  }
+}
+
+// ── İRSALİYE GRUPLAMA ─────────────────────────────────────────────────
+function groupShipments(ships) {
+  const groups = {};
+  ships.forEach(s => {
+    // notes formatı: "İrsaliye: 2025/047 | not" veya sadece not
+    let irsNo = '';
+    let cleanNote = s.notes || '';
+    const m = s.notes && s.notes.match(/İrsaliye:\s*([^|]+?)(?:\s*\||$)/);
+    if (m) {
+      irsNo = m[1].trim();
+      cleanNote = s.notes.replace(/İrsaliye:\s*[^|]+\|?\s*/, '').trim();
+    }
+    const key = `${s.date}__${s.notes || ''}`;
+    if (!groups[key]) groups[key] = { date: s.date, irsNo, note: cleanNote, items: [] };
+    groups[key].items.push(s);
+  });
+  return Object.values(groups).sort((a, b) => b.date.localeCompare(a.date));
+}
+
+function toggleShipGroup(key) {
+  const body    = document.getElementById('sgb_' + key);
+  const chevron = document.getElementById('sgc_' + key);
+  if (!body) return;
+  const isOpen = body.classList.contains('open');
+  body.classList.toggle('open', !isOpen);
+  if (chevron) chevron.classList.toggle('open', !isOpen);
+}
+
+function openItemDetail(itemId) {
+  _lastItemDetailId = itemId;
+  const item = S.bom.find(b => b.id === itemId);
+  if (!item) return;
+
+  const itemShips = S.shipments
+    .filter(s => s.bom_item_id === itemId)
+    .sort((a, b) => b.date.localeCompare(a.date));
+
+  document.getElementById('itemDetailTitle').textContent = item.material_name;
+
+  const pct  = item.pct || 0;
+  const done = pct >= 100;
+
+  const histRows = itemShips.length
+    ? itemShips.map(s => {
+        let irsNo = '—';
+        const m = s.notes && s.notes.match(/İrsaliye:\s*([^|]+?)(?:\s*\||$)/);
+        if (m) irsNo = m[1].trim();
+        const encNotes = encodeURIComponent(s.notes || '').replace(/'/g, '%27');
+        const clickable = irsNo !== '—';
+        return `<div class="item-hist-row">
+          <div class="item-hist-date">${fmtDate(s.date)}</div>
+          <div class="item-hist-irs" ${clickable ? `onclick="openIrsaliyeDetail('${s.date}','${encNotes}')" style="cursor:pointer;text-decoration:underline;text-underline-offset:3px"` : ''}>
+            ${clickable ? '📋 ' + irsNo : '<span style="color:var(--muted)">—</span>'}
+          </div>
+          <div class="item-hist-qty">${fmt(s.quantity)} <span style="font-size:0.7rem;color:var(--muted)">${item.unit}</span></div>
+        </div>`;
+      }).join('')
+    : `<div style="color:var(--muted);font-size:0.82rem;padding:12px 0;text-align:center">Henüz sevkiyat yok.</div>`;
+
+  document.getElementById('itemDetailBody').innerHTML = `
+    ${item.part_code ? `<div style="font-size:0.72rem;color:var(--muted);margin-bottom:12px">
+      <span class="part-code">${item.part_code}</span>
+      ${item.category ? `<span style="margin-left:6px">${item.category}</span>` : ''}
+    </div>` : ''}
+    <div class="item-history-header">
+      <div class="item-hist-stat">
+        <div class="item-hist-val">${fmt(item.planned_qty)}</div>
+        <div class="item-hist-lbl">Planlanan</div>
+      </div>
+      <div class="item-hist-divider"></div>
+      <div class="item-hist-stat">
+        <div class="item-hist-val" style="color:${done?'var(--success)':'var(--primary)'}">${fmt(item.shipped)}</div>
+        <div class="item-hist-lbl">Gelen</div>
+      </div>
+      <div class="item-hist-divider"></div>
+      <div class="item-hist-stat">
+        <div class="item-hist-val" style="color:${done?'var(--success)':'var(--warning)'}">${fmt(item.remaining)}</div>
+        <div class="item-hist-lbl">Kalan</div>
+      </div>
+      <div class="item-hist-divider"></div>
+      <div class="item-hist-stat">
+        <div class="item-hist-val" style="color:${done?'var(--success)':'var(--primary)'}">${pct}%</div>
+        <div class="item-hist-lbl">Tamamlandı</div>
+      </div>
+    </div>
+    <div class="sub-section-title" style="margin-bottom:8px">
+      Sevkiyat Geçmişi
+      <span style="color:var(--muted);font-weight:400;font-size:0.72rem">(${itemShips.length} kayıt)</span>
+    </div>
+    <div style="max-height:280px;overflow-y:auto">${histRows}</div>
+  `;
+  openModal('modalItemDetail');
+}
+
+function backToItemDetail() {
+  closeModal('modalIrsaliyeView');
+  if (_lastItemDetailId != null) openItemDetail(_lastItemDetailId);
+}
+
+function openIrsaliyeDetail(date, encodedNotes) {
+  const notes = decodeURIComponent(encodedNotes);
+  const items = S.shipments.filter(s => s.date === date && (s.notes || '') === notes);
+  let irsNo = '';
+  const m = notes && notes.match(/İrsaliye:\s*([^|]+?)(?:\s*\||$)/);
+  if (m) irsNo = m[1].trim();
+  const cleanNote = notes.replace(/İrsaliye:\s*[^|]+\|?\s*/, '').trim();
+  document.getElementById('irsaliyeViewTitle').textContent = irsNo ? `📋 İrsaliye ${irsNo}` : `${fmtDate(date)} İrsaliyesi`;
+  const rows = items.map(s => `
+    <div style="display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid var(--border2)">
+      <div style="flex:1">
+        ${s.part_code ? `<div style="margin-bottom:2px"><span class="part-code">${s.part_code}</span></div>` : ''}
+        <div style="font-size:0.82rem;color:var(--text)">${s.material_name}</div>
+      </div>
+      <div style="font-size:0.88rem;font-weight:700;color:var(--primary)">${fmt(s.quantity)}
+        <span style="font-size:0.7rem;color:var(--muted);font-weight:400">${s.unit}</span>
+      </div>
+    </div>`).join('');
+  document.getElementById('irsaliyeViewBody').innerHTML = `
+    <div style="font-size:0.78rem;color:var(--muted);margin-bottom:12px">
+      ${fmtDate(date)} · ${items.length} kalem${cleanNote ? ' · ' + cleanNote : ''}
+    </div>
+    <div style="max-height:360px;overflow-y:auto">
+      ${rows || '<div style="color:var(--muted);text-align:center;padding:20px">Kalem bulunamadı.</div>'}
+    </div>`;
+  closeModal('modalItemDetail');
+  openModal('modalIrsaliyeView');
+}
+
+async function deleteShipment(id) {
+  if (!confirm('Bu sevkiyat silinsin mi?')) return;
+  await api('DELETE', `/api/sites/${S.site.id}/shipments/${id}`);
+  S.bom       = await api('GET', `/api/sites/${S.site.id}/bom`);
+  S.shipments = await api('GET', `/api/sites/${S.site.id}/shipments`);
+  renderBomTab();
+  toast('Sevkiyat silindi');
+}
+
+// ── TAB: GÜNLÜK RAPORLAR ──────────────────────────────────────────────
+function renderReportsTab() {
+  const reports = S.reports;
+  document.getElementById('tabContent').innerHTML = `
+    <div class="reports-header">
+      <div class="section-title" style="font-size:0.9rem">Günlük Raporlar <span class="section-count">(${reports.length})</span></div>
+      <div style="display:flex;gap:8px">
+        <a href="/api/sites/${S.site.id}/report/pdf" target="_blank" class="btn-ghost btn-sm">📄 Anlık Durum PDF</a>
+        <button class="btn-primary btn-sm" onclick="openReportModal()">+ Rapor Gir</button>
+      </div>
+    </div>
+    <div class="report-list">
+      ${!reports.length ? `<div style="color:var(--muted);font-size:0.85rem;padding:20px 0;text-align:center">Henüz rapor girilmedi.</div>` :
+        reports.map(r => `
+          <div class="report-card">
+            <div class="report-card-top">
+              <div class="report-date">${fmtDate(r.report_date)}</div>
+              <div class="report-actions">
+                <button class="btn-ghost btn-xs" onclick="openReportModal('${r.report_date}')">Düzenle</button>
+                <a href="/api/sites/${S.site.id}/report/pdf?date=${r.report_date}" target="_blank">
+                  <button class="btn-primary btn-xs">📄 PDF</button>
+                </a>
+              </div>
+            </div>
+            <div class="report-stats">
+              <div class="rstat"><div class="rstat-val">${r.footings}</div><div class="rstat-lbl">Ayak</div></div>
+              <div class="rstat"><div class="rstat-val">${fmt(r.ag_cable,0)}</div><div class="rstat-lbl">AG (m)</div></div>
+              <div class="rstat"><div class="rstat-val">${fmt(r.og_cable,0)}</div><div class="rstat-lbl">OG (m)</div></div>
+              <div class="rstat"><div class="rstat-val">${r.workers}</div><div class="rstat-lbl">İşçi</div></div>
+              <div class="rstat"><div class="rstat-val">${r.foremen}</div><div class="rstat-lbl">Formen</div></div>
+            </div>
+            ${r.materials.length ? `
+              <div class="report-mats">
+                ${r.materials.map(m => `<span class="mat-chip">${m.material_name}: ${fmt(m.quantity)} ${m.unit}</span>`).join('')}
+              </div>` : ''}
+          </div>
+        `).join('')}
+    </div>
+  `;
+}
+
+function openReportModal(prefillDate) {
+  const bom = S.bom;
+  document.getElementById('reportDate').value = prefillDate || today();
+
+  // Prefill from existing report if editing
+  const existing = prefillDate ? S.reports.find(r => r.report_date === prefillDate) : null;
+  document.getElementById('repFootings').value = existing ? existing.footings : '';
+  document.getElementById('repAG').value       = existing ? existing.ag_cable : '';
+  document.getElementById('repOG').value       = existing ? existing.og_cable : '';
+  document.getElementById('repWorkers').value  = existing ? existing.workers  : '';
+  document.getElementById('repForemen').value  = existing ? existing.foremen  : '';
+  document.getElementById('repNotes').value    = existing ? existing.notes    : '';
+
+  // BOM material rows
+  document.getElementById('reportMatRows').innerHTML = bom.map(item => {
+    const existMat = existing ? existing.materials.find(m => m.bom_item_id === item.id) : null;
+    return `
+      <div class="bom-mat-row">
+        <div class="bom-mat-name">${item.material_name}</div>
+        <div style="font-size:0.7rem;color:var(--muted)">${item.unit}</div>
+        <input class="bom-mat-qty-input" type="number" placeholder="0" step="any" min="0"
+               id="matQty_${item.id}" value="${existMat ? existMat.quantity : ''}">
+      </div>
+    `;
+  }).join('') || '<div style="color:var(--muted);font-size:0.8rem">BOM listesi yüklenmedi.</div>';
+
+  openModal('modalReport');
+}
+
+async function submitReport() {
+  const date     = document.getElementById('reportDate').value;
+  const footings = parseInt(document.getElementById('repFootings').value) || 0;
+  const ag_cable = parseFloat(document.getElementById('repAG').value)     || 0;
+  const og_cable = parseFloat(document.getElementById('repOG').value)     || 0;
+  const workers  = parseInt(document.getElementById('repWorkers').value)  || 0;
+  const foremen  = parseInt(document.getElementById('repForemen').value)  || 0;
+  const notes    = document.getElementById('repNotes').value;
+  if (!date) { toast('Tarih zorunlu', 'error'); return; }
+
+  const materials = S.bom.map(item => ({
+    bom_item_id: item.id,
+    quantity: parseFloat(document.getElementById('matQty_' + item.id)?.value) || 0
+  }));
+
+  await api('POST', `/api/sites/${S.site.id}/reports`,
+    { report_date: date, footings, ag_cable, og_cable, workers, foremen, notes, materials });
+  closeModal('modalReport');
+  S.reports = await api('GET', `/api/sites/${S.site.id}/reports`);
+  renderReportsTab();
+  toast('Rapor kaydedildi');
+}
+
+// ── ADMIN ─────────────────────────────────────────────────────────────
+async function loadAdmin() {
+  const sites = S.sites.length ? S.sites : await api('GET', '/api/sites');
+  S.sites = sites;
+  const bomSel = document.getElementById('bomSiteSelect');
+  bomSel.innerHTML = sites.map(s => `<option value="${s.id}">${s.name}</option>`).join('');
+  renderAdminList();
+}
+
+function renderAdminList() {
+  const list = document.getElementById('adminSiteList');
+  if (!S.sites.length) {
+    list.innerHTML = '<div style="color:var(--muted);font-size:0.85rem">Henüz saha yok.</div>';
+    return;
+  }
+  list.innerHTML = S.sites.map(s => `
+    <div class="admin-site-item">
+      <div>
+        <div class="admin-site-name">${s.name}</div>
+        <div class="admin-site-meta">${s.capacity_mw ? fmt(s.capacity_mw, 3) + ' MWp · ' : ''}${s.location || ''}</div>
+      </div>
+      <div style="display:flex;gap:8px;margin-left:auto">
+        <button class="btn-ghost btn-xs" onclick="openSiteModal(${s.id})">Düzenle</button>
+        <button class="btn-danger btn-xs" onclick="deleteSite(${s.id})">Sil</button>
+      </div>
+    </div>
+  `).join('');
+}
+
+// ── SITE MODAL ────────────────────────────────────────────────────────
+function openSiteModal(siteId) {
+  document.getElementById('siteEditId').value = siteId || '';
+  document.getElementById('modalSiteTitle').textContent = siteId ? 'Saha Düzenle' : 'Yeni Saha';
+  if (siteId) {
+    const s = S.sites.find(x => x.id === siteId);
+    if (s) {
+      document.getElementById('siteName').value    = s.name;
+      document.getElementById('siteCap').value     = s.capacity_mw || '';
+      document.getElementById('siteStart').value   = s.start_date  || '';
+      document.getElementById('siteLoc').value     = s.location    || '';
+      document.getElementById('siteCompany').value = s.company     || '';
+    }
+  } else {
+    ['siteName','siteCap','siteStart','siteLoc','siteCompany'].forEach(id => document.getElementById(id).value = '');
+  }
+  openModal('modalSite');
+}
+
+async function submitSite() {
+  const name    = document.getElementById('siteName').value.trim();
+  const cap     = parseFloat(document.getElementById('siteCap').value) || 0;
+  const start   = document.getElementById('siteStart').value;
+  const loc     = document.getElementById('siteLoc').value.trim();
+  const company = document.getElementById('siteCompany').value.trim();
+  const editId  = document.getElementById('siteEditId').value;
+  if (!name) { toast('Saha adı zorunlu', 'error'); return; }
+  const data = { name, capacity_mw: cap, start_date: start, location: loc, company };
+  if (editId) {
+    await api('PUT', `/api/sites/${editId}`, data);
+    toast('Saha güncellendi');
+  } else {
+    await api('POST', '/api/sites', data);
+    toast('Saha eklendi');
+  }
+  closeModal('modalSite');
+  S.sites = await api('GET', '/api/sites');
+  if (S.view === 'dashboard') renderDashboard();
+  if (S.view === 'admin')     renderAdminList();
+}
+
+async function deleteSite(id) {
+  if (!confirm('Bu saha ve tüm verileri silinecek. Emin misiniz?')) return;
+  await api('DELETE', `/api/sites/${id}`);
+  S.sites = await api('GET', '/api/sites');
+  renderAdminList();
+  toast('Saha silindi');
+}
+
+// ── BOM UPLOAD ────────────────────────────────────────────────────────
+async function uploadBOM() {
+  const file   = document.getElementById('bomFileInput').files[0];
+  const siteId = document.getElementById('bomSiteSelect').value;
+  if (!file || !siteId) return;
+  const el = document.getElementById('bomUploadResult');
+  el.textContent = '⏳ Yükleniyor…';
+  el.style.color = 'var(--muted)';
+  const fd = new FormData();
+  fd.append('file', file);
+  const res = await apiUpload(`/api/sites/${siteId}/bom/upload`, fd);
+  if (res.ok) {
+    const cats = res.categories || {};
+    const catStr = Object.entries(cats).map(([k,v]) => `${k}: ${v}`).join(' · ');
+    el.innerHTML = `✓ <strong>${res.count} malzeme</strong> yüklendi<br><span style="font-size:0.72rem;opacity:0.7">${catStr}</span>`;
+    el.style.color = 'var(--success)';
+    S.sites = await api('GET', '/api/sites');
+    toast(`BOM yüklendi — ${res.count} kalem`);
+  } else {
+    el.textContent = '✗ Hata: ' + res.error;
+    el.style.color = 'var(--danger)';
+    toast('Yükleme hatası', 'error');
+  }
+  document.getElementById('bomFileInput').value = '';
+}
+
+function downloadTemplate() {
+  // Create a simple CSV for template download
+  const csv = 'Malzeme Adı,Birim,Planlanan Miktar\nUzun Kiriş,adet,1200\nKısa Kiriş,adet,800\nAG Kablo,metre,4500\nOG Kablo,metre,1200\nPanel,adet,2400\n';
+  const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8' });
+  const url  = URL.createObjectURL(blob);
+  const a    = document.createElement('a');
+  a.href     = url;
+  a.download = 'bom_sablon.csv';
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+// ── INIT ─────────────────────────────────────────────────────────────
+loadDashboard();
+</script>
+</body>
+</html>
