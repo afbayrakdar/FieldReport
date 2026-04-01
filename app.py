@@ -10,6 +10,10 @@ app = Flask(__name__)
 CORS(app)
 
 DB_PATH = os.environ.get('DB_PATH', 'fieldreport.db')
+# Ensure the directory for the database file exists
+_db_dir = os.path.dirname(DB_PATH)
+if _db_dir:
+    os.makedirs(_db_dir, exist_ok=True)
 
 AVAILABLE_MODULES = ['puantaj', 'muhasebe', 'beton', 'makine', 'depo']
 
