@@ -189,6 +189,9 @@ button{cursor:pointer;font-family:inherit}
 .sum-sub-item{display:flex;justify-content:space-between;font-size:0.72rem}
 .sum-sub-item-name{color:var(--text2)}
 .sum-sub-item-val{color:var(--muted);font-weight:600}
+.sum-chk-badge{display:inline-flex;align-items:center;gap:3px;padding:2px 8px;border-radius:20px;font-size:0.65rem;font-weight:700;letter-spacing:0.02em}
+.sum-chk-badge.done{background:rgba(16,185,129,0.15);color:var(--success);border:1px solid rgba(16,185,129,0.3)}
+.sum-chk-badge.pending{background:rgba(255,255,255,0.05);color:var(--muted);border:1px solid rgba(255,255,255,0.1)}
 
 /* ── TASKS TAB ── */
 .tasks-toolbar{display:flex;gap:10px;margin-bottom:16px}
@@ -1821,7 +1824,9 @@ function renderSummaryTab() {
                 ${items.map(it => {
                   const pct = it.progress || 0;
                   const label = it.item_type === 'checkbox'
-                    ? (pct >= 100 ? '<i class="ph ph-check-circle"></i>' : '<i class="ph ph-circle"></i>')
+                    ? (pct >= 100
+                        ? `<span class="sum-chk-badge done"><i class="ph ph-check"></i> Tamam</span>`
+                        : `<span class="sum-chk-badge pending">Bekliyor</span>`)
                     : `${fmt(it.actual_qty)}/${fmt(it.planned_qty)}`;
                   return `<div class="sum-sub-item">
                     <span class="sum-sub-item-name">${it.item_name}</span>
@@ -3056,9 +3061,14 @@ async function muhasebeGoDate(date) {
   renderMuhasebeTab();
 }
 
-function openMuhasebeEntry() {
-  const cats = S.muhasebe?.categories || [];
-  const sel  = document.getElementById('mEntCat');
+async function openMuhasebeEntry() {
+  // Her zaman API'den taze çek — cached state boş olabilir
+  const cats = await api('GET', `/api/sites/${S.site.id}/muhasebe/categories`);
+  if (!cats || !cats.length) {
+    toast('Önce kategori ekleyin (<i class="ph ph-gear-six"></i> Kategoriler)', 'error');
+    return;
+  }
+  const sel = document.getElementById('mEntCat');
   sel.innerHTML = cats.map(c => `<option value="${c.id}">${c.name}</option>`).join('');
   document.getElementById('mEntDesc').value = '';
   document.getElementById('mEntAmt').value  = '';
