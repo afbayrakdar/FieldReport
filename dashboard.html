@@ -692,6 +692,50 @@ input:focus,select:focus,textarea:focus{
   .detail-top{flex-wrap:wrap}
 }
 
+/* ── GÖREV TAKİBİ — YENİ SÜTUNLAR ── */
+.wi-hdr{font-size:0.62rem;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:0.05em;padding-bottom:2px}
+.wi-hdr-c{text-align:center}
+.wi-today-cell{
+  text-align:center;font-family:'Space Grotesk',sans-serif;
+  font-weight:700;font-size:0.82rem;padding:5px 0;
+  color:var(--sky);
+}
+
+/* ── CHECKBOX → STATUS CHIP ── */
+.task-item-check{
+  display:grid;
+  grid-template-columns:1fr auto auto;
+  gap:12px;align-items:center;
+}
+.wi-status-btn{
+  display:inline-flex;align-items:center;gap:7px;
+  padding:5px 13px;border-radius:20px;cursor:pointer;
+  font-size:0.75rem;font-weight:700;letter-spacing:0.02em;
+  border:1px solid rgba(255,255,255,0.12);
+  background:rgba(255,255,255,0.05);
+  color:var(--muted);
+  transition:all 0.22s var(--ease);
+  flex-shrink:0;
+}
+.wi-status-btn:hover{border-color:rgba(59,130,246,0.4);color:var(--text)}
+.wi-status-dot{
+  width:7px;height:7px;border-radius:50%;
+  background:var(--muted);flex-shrink:0;
+  transition:all 0.22s var(--ease);
+  box-shadow:none;
+}
+/* done state */
+.wi-status-btn.done{
+  background:rgba(16,185,129,0.12);
+  border-color:rgba(16,185,129,0.40);
+  color:var(--success);
+  box-shadow:0 0 12px rgba(16,185,129,0.18);
+}
+.wi-status-btn.done .wi-status-dot{
+  background:var(--success);
+  box-shadow:0 0 6px rgba(16,185,129,0.6);
+}
+
 /* ── BUGÜN EKLENENLERr PANELİ ── */
 .today-panel{
   margin-top:20px;
@@ -1895,6 +1939,16 @@ function renderTasksTab() {
   const sid = S.site.id;
   if (!wi) { document.getElementById('tabContent').innerHTML = '<div class="loader">Yükleniyor…</div>'; return; }
 
+  // bugün bu oturumda eklenen miktarları item id'ye göre topla
+  const todayMap = {};
+  S.todayEntries.forEach(e => {
+    if (e.mode === 'delta') todayMap[e.id] = (todayMap[e.id] || 0) + e.value;
+  });
+
+  // grid tanımları
+  const HDR_GRID  = '1fr 72px 82px 88px 68px 44px 28px';
+  const ROW_GRID  = HDR_GRID;
+
   document.getElementById('tabContent').innerHTML = `
     <div class="tasks-toolbar">
       <button class="btn-primary btn-sm" onclick="openWorkEntryModal()"><i class="ph ph-chart-bar"></i> Veri Ekle</button>
@@ -1904,9 +1958,9 @@ function renderTasksTab() {
              onchange="uploadWorkItems(${sid}, this)">
     </div>
     ${WORK_SECTIONS.map(sec => {
-      const sd       = wi.sections[sec.id] || { items: [], progress: 0 };
-      const items    = sd.items || [];
-      const hasNum   = items.some(i => i.item_type !== 'checkbox');
+      const sd    = wi.sections[sec.id] || { items: [], progress: 0 };
+      const items = sd.items || [];
+      const hasNum = items.some(i => i.item_type !== 'checkbox');
       return `
         <div class="tasks-section" id="wsec_${sec.id}">
           <div class="tasks-section-header">
@@ -1918,39 +1972,44 @@ function renderTasksTab() {
           <div class="tasks-list-inner">
             ${!items.length
               ? `<div style="color:var(--muted);font-size:0.8rem;padding:4px 0">Henüz iş kalemi yok. "+ Ekle" ile başlayın.</div>`
-              : `${hasNum ? `<div style="display:grid;grid-template-columns:1fr 85px 80px 70px 48px 28px;gap:8px;padding:0 0 6px;border-bottom:1px solid var(--border2);margin-bottom:4px">
-                  <div style="font-size:0.63rem;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:0.05em">İş Kalemi</div>
-                  <div style="font-size:0.63rem;font-weight:700;color:var(--muted);text-transform:uppercase;text-align:center">Planlanan</div>
-                  <div style="font-size:0.63rem;font-weight:700;color:var(--muted);text-transform:uppercase;text-align:center">Yapılan</div>
-                  <div style="font-size:0.63rem;font-weight:700;color:var(--muted);text-transform:uppercase;text-align:center">Kalan</div>
-                  <div style="font-size:0.63rem;font-weight:700;color:var(--muted);text-transform:uppercase;text-align:center">%</div>
+              : `${hasNum ? `
+                <div style="display:grid;grid-template-columns:${HDR_GRID};gap:8px;padding:0 0 7px;border-bottom:1px solid rgba(255,255,255,0.07);margin-bottom:4px;align-items:end">
+                  <div class="wi-hdr">İş Kalemi</div>
+                  <div class="wi-hdr wi-hdr-c">Planlanan</div>
+                  <div class="wi-hdr wi-hdr-c" style="color:var(--primary)">Bugün</div>
+                  <div class="wi-hdr wi-hdr-c">Toplam Yapılan</div>
+                  <div class="wi-hdr wi-hdr-c">Kalan</div>
+                  <div class="wi-hdr wi-hdr-c">%</div>
                   <div></div>
                 </div>` : ''}
                 ${items.map(it => {
                   const isCheck = it.item_type === 'checkbox';
                   if (isCheck) {
                     const done = it.actual_qty >= 1;
-                    return `<div class="task-item" id="wi_${it.id}" style="display:grid;grid-template-columns:1fr auto auto;gap:10px;align-items:center">
+                    return `
+                    <div class="task-item task-item-check" id="wi_${it.id}">
                       <div class="task-item-name">${it.item_name}</div>
-                      <label style="display:flex;align-items:center;gap:6px;cursor:pointer">
-                        <input type="checkbox" id="wi_chk_${it.id}" ${done ? 'checked' : ''}
-                          onchange="saveWorkItemCheckbox(${it.id},this)">
-                        <span id="wi_chk_lbl_${it.id}" style="font-size:0.75rem;color:${done ? 'var(--success)' : 'var(--muted)'}">
-                          ${done ? 'Tamamlandı' : 'Bekliyor'}
-                        </span>
-                      </label>
+                      <button class="wi-status-btn ${done ? 'done' : ''}"
+                              id="wi_chk_${it.id}"
+                              onclick="saveWorkItemCheckbox(${it.id}, this)">
+                        <span class="wi-status-dot"></span>
+                        <span class="wi-status-lbl">${done ? 'Tamamlandı' : 'Bekliyor'}</span>
+                      </button>
                       <button class="fpayment-del" onclick="deleteWorkItem(${it.id})" title="Sil"><i class="ph ph-x"></i></button>
                     </div>`;
                   }
+                  const todayQty  = todayMap[it.id] || 0;
                   const remaining = Math.max(0, (it.planned_qty || 0) - (it.actual_qty || 0));
-                  const pct = it.progress || 0;
-                  return `<div class="task-item" id="wi_${it.id}" style="display:grid;grid-template-columns:1fr 85px 80px 70px 48px 28px;gap:8px;align-items:center">
+                  const pct       = it.progress || 0;
+                  return `
+                  <div class="task-item" id="wi_${it.id}" style="display:grid;grid-template-columns:${ROW_GRID};gap:8px;align-items:center">
                     <div class="task-item-name">${it.item_name}
                       <span style="font-size:0.62rem;color:var(--muted);margin-left:3px">[${it.item_type}]</span>
                     </div>
                     <input class="task-pct-input" style="width:100%;text-align:center;font-size:0.82rem" type="number"
                            id="wi_plan_${it.id}" value="${fmt(it.planned_qty,0)}" min="0" placeholder="0"
                            title="Planlanan miktarı düzenleyin, sonra Planı Kaydet">
+                    <div class="wi-today-cell">${todayQty > 0 ? `+${fmt(todayQty,0)}` : '—'}</div>
                     <div style="text-align:center;font-weight:700;color:var(--primary);font-size:0.88rem;padding:5px 0">${fmt(it.actual_qty,0)}</div>
                     <div style="text-align:center;color:var(--muted);font-size:0.82rem;padding:5px 0">${fmt(remaining,0)}</div>
                     <div style="text-align:center;font-size:0.78rem;font-weight:700;color:${pct>=100?'var(--success)':'var(--text2)'}">%${fmt(pct,0)}</div>
@@ -2029,14 +2088,14 @@ async function savePlannedQty() {
   toast('Plan kaydedildi <i class="ph ph-check"></i>');
 }
 
-async function saveWorkItemCheckbox(id, el) {
-  const val = el.checked ? 1 : 0;
-  const lbl = document.getElementById(`wi_chk_lbl_${id}`);
-  if (lbl) {
-    lbl.textContent = val ? 'Tamamlandı' : 'Bekliyor';
-    lbl.style.color = val ? 'var(--success)' : 'var(--muted)';
-  }
-  await api('PUT', `/api/sites/${S.site.id}/work-items/${id}`, { actual_qty: val });
+async function saveWorkItemCheckbox(id, btn) {
+  const isDone = btn.classList.contains('done');
+  const newVal = isDone ? 0 : 1;
+  // optimistik UI güncelle
+  btn.classList.toggle('done', !isDone);
+  const lbl = btn.querySelector('.wi-status-lbl');
+  if (lbl) lbl.textContent = newVal ? 'Tamamlandı' : 'Bekliyor';
+  await api('PUT', `/api/sites/${S.site.id}/work-items/${id}`, { actual_qty: newVal });
   S.workItems = await api('GET', `/api/sites/${S.site.id}/work-items`);
   S.site      = await api('GET', `/api/sites/${S.site.id}`);
   renderDetailHero();
@@ -2118,6 +2177,7 @@ async function submitWorkEntry() {
       const meta = logMap[item.id];
       if (!meta) return;
       S.todayEntries.push({
+        id: item.id,
         time: now,
         secLabel: meta.secLabel,
         secColor: meta.secColor,
