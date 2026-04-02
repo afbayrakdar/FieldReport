@@ -4,6 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>FieldReport</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><rect width='24' height='24' rx='6' fill='%233B82F6'/><polygon points='13 2 3 14 12 14 11 22 21 10 12 10 13 2' fill='white'/></svg>">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@phosphor-icons/web@2.1.1/src/regular/style.css">
@@ -690,6 +691,43 @@ input:focus,select:focus,textarea:focus{
   .form-row{grid-template-columns:1fr}
   .detail-top{flex-wrap:wrap}
 }
+
+/* ── BUGÜN EKLENENLERr PANELİ ── */
+.today-panel{
+  margin-top:20px;
+  background:var(--glass);
+  border:1px solid rgba(255,255,255,0.08);
+  border-radius:var(--radius);
+  overflow:hidden;
+  backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,0.05);
+  animation:fadeUp 0.3s var(--ease) both;
+}
+.today-panel-header{
+  display:flex;align-items:center;gap:8px;
+  padding:11px 16px;
+  border-bottom:1px solid rgba(255,255,255,0.07);
+  font-size:0.78rem;font-weight:700;color:var(--text2);
+  background:rgba(59,130,246,0.06);
+}
+.today-panel-header .ph{font-size:0.9rem;color:var(--primary);opacity:0.9}
+.today-panel-date{font-size:0.68rem;color:var(--muted);font-weight:400;margin-left:4px}
+.today-entry-list{padding:6px 0}
+.today-entry-row{
+  display:grid;
+  grid-template-columns:44px 8px 110px 1fr auto;
+  align-items:center;gap:10px;
+  padding:8px 16px;
+  border-bottom:1px solid rgba(255,255,255,0.04);
+  transition:background 0.12s;
+}
+.today-entry-row:last-child{border-bottom:none}
+.today-entry-row:hover{background:rgba(59,130,246,0.05)}
+.today-entry-time{font-size:0.68rem;color:var(--muted);font-family:'Space Grotesk',sans-serif;font-weight:600;text-align:right}
+.today-entry-dot{width:8px;height:8px;border-radius:50%;flex-shrink:0}
+.today-entry-sec{font-size:0.68rem;font-weight:700;text-transform:uppercase;letter-spacing:0.05em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.today-entry-name{font-size:0.82rem;color:var(--text2);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.today-entry-val{text-align:right;white-space:nowrap;flex-shrink:0}
 
 /* ── BACKDROP FALLBACK ── */
 @supports not (backdrop-filter:blur(1px)){
@@ -1453,7 +1491,8 @@ const S = {
   beton: null,
   makine: null,
   depo: null,
-  modules: {}
+  modules: {},
+  todayEntries: []   // bugün bu oturumda girilen veriler
 };
 
 let _lastItemDetailId = null;
@@ -1924,7 +1963,42 @@ function renderTasksTab() {
     <div class="save-bar">
       <button class="btn-primary" onclick="savePlannedQty()"><i class="ph ph-floppy-disk"></i> Planı Kaydet</button>
     </div>
+    ${renderTodayEntriesPanel()}
   `;
+}
+
+function renderTodayEntriesPanel() {
+  if (!S.todayEntries.length) return '';
+  const today = new Date().toLocaleDateString('tr-TR', { day:'numeric', month:'long', year:'numeric' });
+  const rows = S.todayEntries.map(e => {
+    let valText;
+    if (e.unit === null) {
+      valText = e.value === 1
+        ? `<span style="color:var(--success);font-weight:700">Tamamlandı</span>`
+        : `<span style="color:var(--muted);font-weight:700">Geri alındı</span>`;
+    } else {
+      valText = `<span style="font-family:'Space Grotesk',sans-serif;font-weight:700;color:var(--primary)">+${fmt(e.value,0)}</span>
+                 <span style="font-size:0.72rem;color:var(--muted);margin-left:2px">${e.unit}</span>`;
+    }
+    return `
+      <div class="today-entry-row">
+        <div class="today-entry-time">${e.time}</div>
+        <div class="today-entry-dot" style="background:${e.secColor}"></div>
+        <div class="today-entry-sec" style="color:${e.secColor}">${e.secLabel}</div>
+        <div class="today-entry-name">${e.name}</div>
+        <div class="today-entry-val">${valText}</div>
+      </div>`;
+  }).join('');
+  return `
+    <div class="today-panel">
+      <div class="today-panel-header">
+        <i class="ph ph-clock-clockwise"></i>
+        <span>Bugün Eklenenler</span>
+        <span class="today-panel-date">${today}</span>
+        <button class="fpayment-del" style="margin-left:auto" onclick="S.todayEntries=[];renderTasksTab()" title="Temizle"><i class="ph ph-x"></i></button>
+      </div>
+      <div class="today-entry-list">${rows}</div>
+    </div>`;
 }
 
 async function savePlannedQty() {
@@ -2011,10 +2085,13 @@ async function submitWorkEntry() {
   const wi  = S.workItems;
   const sid = S.site.id;
   const items = [];
+  // log için: hangi kalem, hangi seksiyon
+  const logMap = {};
   WORK_SECTIONS.forEach(sec => {
     const sd = wi.sections[sec.id];
     if (!sd) return;
     sd.items.forEach(it => {
+      logMap[it.id] = { name: it.item_name, unit: it.item_type, secLabel: sec.label, secColor: sec.color };
       const el = document.getElementById(`we_${it.id}`);
       if (!el) return;
       if (it.item_type === 'checkbox') {
@@ -2035,6 +2112,21 @@ async function submitWorkEntry() {
   if (btn) { btn.disabled = false; btn.textContent = 'Ekle'; }
   if (res && res.ok) {
     closeModal('modalWorkEntry');
+    // bugün girilen kalemleri oturum log'una ekle
+    const now = new Date().toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' });
+    items.forEach(item => {
+      const meta = logMap[item.id];
+      if (!meta) return;
+      S.todayEntries.push({
+        time: now,
+        secLabel: meta.secLabel,
+        secColor: meta.secColor,
+        name: meta.name,
+        unit: meta.unit === 'checkbox' ? null : meta.unit,
+        mode: item.mode,
+        value: item.value
+      });
+    });
     [S.workItems, S.site] = await Promise.all([
       api('GET', `/api/sites/${sid}/work-items`),
       api('GET', `/api/sites/${sid}`)
