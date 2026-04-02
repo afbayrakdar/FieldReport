@@ -6,6 +6,7 @@
 <title>FieldReport</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@phosphor-icons/web@2.1.1/src/regular/style.css">
 <style>
 :root {
   --bg:          #0B1929;
@@ -660,7 +661,7 @@ input:focus,select:focus,textarea:focus{
   background:rgba(255,255,255,0.13);
 }
 /* Dişli ikon */
-.tab-mod-btn::after{content:'⚙';font-size:0.8rem;opacity:0.65;order:-1}
+.tab-mod-btn::after{content:'';font-size:0.8rem;opacity:0.65;order:-1}
 .tab-mod-btn:hover{
   color:var(--text);
   background:rgba(255,255,255,0.06);
@@ -703,6 +704,12 @@ input:focus,select:focus,textarea:focus{
   body::before,body::after{animation:none}
   .site-card::after{display:none}
 }
+
+/* ── PHOSPHOR ICONS ── */
+.ph { vertical-align: -0.125em; line-height: 1; }
+.logo-icon .ph { font-size: 1.1rem; }
+.modal-title .ph { font-size: 1rem; margin-right: 6px; opacity: 0.85; }
+.upload-icon .ph { font-size: 2.2rem; opacity: 0.5; display: block; margin-bottom: 8px; }
 </style>
 </head>
 <body>
@@ -710,7 +717,7 @@ input:focus,select:focus,textarea:focus{
 <!-- ── HEADER ── -->
 <header class="header">
   <div class="logo">
-    <div class="logo-icon">⚡</div>
+    <div class="logo-icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg></div>
     <div>
       <div class="logo-name" id="appTitle">FieldReport</div>
       <div class="logo-sub">Saha Takip Sistemi</div>
@@ -743,7 +750,7 @@ input:focus,select:focus,textarea:focus{
   <!-- ── DETAIL VIEW ── -->
   <div id="viewDetail" style="display:none">
     <div style="margin-bottom:16px">
-      <button class="btn-ghost btn-sm" onclick="navigate('dashboard')">← Geri</button>
+      <button class="btn-ghost btn-sm" onclick="navigate('dashboard')"><i class="ph ph-arrow-left"></i> Geri</button>
     </div>
     <div class="detail-hero">
       <div class="detail-top">
@@ -777,13 +784,13 @@ input:focus,select:focus,textarea:focus{
           </div>
           <div class="upload-zone" onclick="document.getElementById('bomFileInput').click()">
             <input type="file" id="bomFileInput" accept=".xlsx,.xls" onchange="uploadBOM()">
-            <div class="upload-icon">📋</div>
+            <div class="upload-icon"><i class="ph ph-file-arrow-up" style="font-size:2rem;opacity:0.5"></i></div>
             <div class="upload-text">Excel dosyasını seç veya sürükle</div>
             <div class="upload-text" style="margin-top:4px;font-size:0.7rem">Sütunlar: Malzeme Adı | Birim | Planlanan Miktar</div>
           </div>
           <div id="bomUploadResult" style="margin-top:10px;font-size:0.8rem;color:var(--success)"></div>
           <div style="margin-top:16px">
-            <div class="upload-template" onclick="downloadTemplate()">⬇ BOM şablonunu indir</div>
+            <div class="upload-template" onclick="downloadTemplate()"><i class="ph ph-download-simple"></i> BOM şablonunu indir</div>
           </div>
         </div>
       </div>
@@ -805,7 +812,7 @@ input:focus,select:focus,textarea:focus{
   <div class="modal">
     <div class="modal-title">
       <span id="modalSiteTitle">Yeni Saha</span>
-      <button class="modal-close" onclick="closeModal('modalSite')">✕</button>
+      <button class="modal-close" onclick="closeModal('modalSite')"><i class="ph ph-x"></i></button>
     </div>
     <input type="hidden" id="siteEditId">
     <div class="form-group">
@@ -841,8 +848,8 @@ input:focus,select:focus,textarea:focus{
 <div class="modal-overlay" id="modalIrsaliye">
   <div class="modal modal-lg">
     <div class="modal-title">
-      🚚 İrsaliye Girişi
-      <button class="modal-close" onclick="closeModal('modalIrsaliye')">✕</button>
+      <i class="ph ph-truck"></i> İrsaliye Girişi
+      <button class="modal-close" onclick="closeModal('modalIrsaliye')"><i class="ph ph-x"></i></button>
     </div>
     <div class="form-row">
       <div class="form-group">
@@ -874,7 +881,7 @@ input:focus,select:focus,textarea:focus{
   <div class="modal modal-lg">
     <div class="modal-title">
       Günlük Rapor Gir
-      <button class="modal-close" onclick="closeModal('modalReport')">✕</button>
+      <button class="modal-close" onclick="closeModal('modalReport')"><i class="ph ph-x"></i></button>
     </div>
     <div class="form-group">
       <label>Tarih</label>
@@ -925,7 +932,7 @@ input:focus,select:focus,textarea:focus{
   <div class="modal">
     <div class="modal-title">
       <span>İş Kalemi Ekle — <span id="wiSecLabel" style="color:var(--primary)"></span></span>
-      <button class="modal-close" onclick="closeModal('modalAddWorkItem')">✕</button>
+      <button class="modal-close" onclick="closeModal('modalAddWorkItem')"><i class="ph ph-x"></i></button>
     </div>
     <input type="hidden" id="wiSecId">
     <div class="form-group">
@@ -959,7 +966,7 @@ input:focus,select:focus,textarea:focus{
   <div class="modal">
     <div class="modal-title">
       <span id="itemDetailTitle">Ürün Detayı</span>
-      <button class="modal-close" onclick="closeModal('modalItemDetail')">✕</button>
+      <button class="modal-close" onclick="closeModal('modalItemDetail')"><i class="ph ph-x"></i></button>
     </div>
     <div id="itemDetailBody"></div>
     <div class="modal-footer">
@@ -972,8 +979,8 @@ input:focus,select:focus,textarea:focus{
 <div class="modal-overlay" id="modalWorkEntry">
   <div class="modal modal-lg">
     <div class="modal-title">
-      📊 Gerçekleşen Veri Ekle
-      <button class="modal-close" onclick="closeModal('modalWorkEntry')">✕</button>
+      <i class="ph ph-chart-bar"></i> Gerçekleşen Veri Ekle
+      <button class="modal-close" onclick="closeModal('modalWorkEntry')"><i class="ph ph-x"></i></button>
     </div>
     <div style="font-size:0.78rem;color:var(--muted);margin-bottom:14px">
       Yapılan miktarları girin — mevcut toplama <strong>eklenir</strong>. Boş bırakılanlar değişmez.
@@ -991,11 +998,11 @@ input:focus,select:focus,textarea:focus{
   <div class="modal">
     <div class="modal-title">
       <span id="irsaliyeViewTitle">İrsaliye Detayı</span>
-      <button class="modal-close" onclick="closeModal('modalIrsaliyeView')">✕</button>
+      <button class="modal-close" onclick="closeModal('modalIrsaliyeView')"><i class="ph ph-x"></i></button>
     </div>
     <div id="irsaliyeViewBody"></div>
     <div class="modal-footer">
-      <button class="btn-ghost" onclick="backToItemDetail()">← Geri</button>
+      <button class="btn-ghost" onclick="backToItemDetail()"><i class="ph ph-arrow-left"></i> Geri</button>
       <button class="btn-ghost" onclick="closeModal('modalIrsaliyeView')">Kapat</button>
     </div>
   </div>
@@ -1005,8 +1012,8 @@ input:focus,select:focus,textarea:focus{
 <div class="modal-overlay" id="modalFinansConfig">
   <div class="modal">
     <div class="modal-title">
-      ⚙ EPC Sözleşme Ayarları
-      <button class="modal-close" onclick="closeModal('modalFinansConfig')">✕</button>
+      <i class="ph ph-gear-six"></i> EPC Sözleşme Ayarları
+      <button class="modal-close" onclick="closeModal('modalFinansConfig')"><i class="ph ph-x"></i></button>
     </div>
     <div class="form-group">
       <label>Para Birimi</label>
@@ -1035,7 +1042,7 @@ input:focus,select:focus,textarea:focus{
   <div class="modal">
     <div class="modal-title">
       <span id="subModalTitle">Taşeron Ekle</span>
-      <button class="modal-close" onclick="closeModal('modalSubcontractor')">✕</button>
+      <button class="modal-close" onclick="closeModal('modalSubcontractor')"><i class="ph ph-x"></i></button>
     </div>
     <input type="hidden" id="subEditId">
     <div class="form-group">
@@ -1093,7 +1100,7 @@ input:focus,select:focus,textarea:focus{
   <div class="modal">
     <div class="modal-title">
       <span id="fpModalTitle">Ödeme Ekle</span>
-      <button class="modal-close" onclick="closeModal('modalFinansPayment')">✕</button>
+      <button class="modal-close" onclick="closeModal('modalFinansPayment')"><i class="ph ph-x"></i></button>
     </div>
     <input type="hidden" id="fpType">
     <input type="hidden" id="fpSubId">
@@ -1123,7 +1130,7 @@ input:focus,select:focus,textarea:focus{
   <div class="modal">
     <div class="modal-title">
       Beton Teslimatı Ekle
-      <button class="modal-close" onclick="closeModal('modalBetonEntry')">✕</button>
+      <button class="modal-close" onclick="closeModal('modalBetonEntry')"><i class="ph ph-x"></i></button>
     </div>
     <div class="form-row">
       <div class="form-group">
@@ -1160,7 +1167,7 @@ input:focus,select:focus,textarea:focus{
   <div class="modal">
     <div class="modal-title">
       Makine Girişi Ekle
-      <button class="modal-close" onclick="closeModal('modalMakineEntry')">✕</button>
+      <button class="modal-close" onclick="closeModal('modalMakineEntry')"><i class="ph ph-x"></i></button>
     </div>
     <div class="form-group">
       <label>Makine Türü *</label>
@@ -1197,7 +1204,7 @@ input:focus,select:focus,textarea:focus{
   <div class="modal">
     <div class="modal-title">
       Makine Türleri
-      <button class="modal-close" onclick="closeModal('modalMakineCategories')">✕</button>
+      <button class="modal-close" onclick="closeModal('modalMakineCategories')"><i class="ph ph-x"></i></button>
     </div>
     <div id="makineCatList" style="margin-bottom:12px"></div>
     <div style="display:flex;gap:8px">
@@ -1215,7 +1222,7 @@ input:focus,select:focus,textarea:focus{
   <div class="modal">
     <div class="modal-title">
       Malzeme Ekle
-      <button class="modal-close" onclick="closeModal('modalDepoItem')">✕</button>
+      <button class="modal-close" onclick="closeModal('modalDepoItem')"><i class="ph ph-x"></i></button>
     </div>
     <div class="form-group">
       <label>Malzeme Adı *</label>
@@ -1285,7 +1292,7 @@ input:focus,select:focus,textarea:focus{
   <div class="modal" style="max-width:480px">
     <div class="modal-title">
       <span id="depoHistTitle">Hareket Geçmişi</span>
-      <button class="modal-close" onclick="closeModal('modalDepoHistory')">✕</button>
+      <button class="modal-close" onclick="closeModal('modalDepoHistory')"><i class="ph ph-x"></i></button>
     </div>
     <div id="depoHistList" style="max-height:360px;overflow-y:auto"></div>
     <div class="modal-footer">
@@ -1299,7 +1306,7 @@ input:focus,select:focus,textarea:focus{
   <div class="modal">
     <div class="modal-title">
       Gider Ekle
-      <button class="modal-close" onclick="closeModal('modalMuhasebeEntry')">✕</button>
+      <button class="modal-close" onclick="closeModal('modalMuhasebeEntry')"><i class="ph ph-x"></i></button>
     </div>
     <div class="form-group">
       <label>Kategori *</label>
@@ -1325,7 +1332,7 @@ input:focus,select:focus,textarea:focus{
   <div class="modal">
     <div class="modal-title">
       Gider Kategorileri
-      <button class="modal-close" onclick="closeModal('modalMuhasebeCategories')">✕</button>
+      <button class="modal-close" onclick="closeModal('modalMuhasebeCategories')"><i class="ph ph-x"></i></button>
     </div>
     <div id="muhCatList" style="margin-bottom:16px"></div>
     <div style="display:flex;gap:8px">
@@ -1344,7 +1351,7 @@ input:focus,select:focus,textarea:focus{
   <div class="modal">
     <div class="modal-title">
       İsteğe Bağlı Modüller
-      <button class="modal-close" onclick="closeModal('modalModules')">✕</button>
+      <button class="modal-close" onclick="closeModal('modalModules')"><i class="ph ph-x"></i></button>
     </div>
     <div style="font-size:0.78rem;color:var(--muted);margin-bottom:16px">
       Aktif ettiğiniz modüller sekme çubuğunda görünür.
@@ -1410,7 +1417,7 @@ input:focus,select:focus,textarea:focus{
   <div class="modal">
     <div class="modal-title">
       Personel Kategorileri
-      <button class="modal-close" onclick="closeModal('modalPuanCategories')">✕</button>
+      <button class="modal-close" onclick="closeModal('modalPuanCategories')"><i class="ph ph-x"></i></button>
     </div>
     <div id="puanCatList" style="margin-bottom:16px"></div>
     <div style="display:flex;gap:8px">
@@ -1452,9 +1459,9 @@ const S = {
 let _lastItemDetailId = null;
 
 const WORK_SECTIONS = [
-  { id: 'insaat',   label: 'İnşaat İşleri',  color: '#3B82F6', icon: '🏗️' },
-  { id: 'elektrik', label: 'Elektrik İşleri', color: '#8B5CF6', icon: '⚡' },
-  { id: 'scada',    label: 'SCADA ve Test',   color: '#10B981', icon: '🖥️' },
+  { id: 'insaat',   label: 'İnşaat İşleri',  color: '#3B82F6', icon: '<i class="ph ph-buildings"></i>' },
+  { id: 'elektrik', label: 'Elektrik İşleri', color: '#8B5CF6', icon: '<i class="ph ph-lightning"></i>' },
+  { id: 'scada',    label: 'SCADA ve Test',   color: '#10B981', icon: '<i class="ph ph-monitor"></i>' },
 ];
 
 // ── UTILS ─────────────────────────────────────────────────────────────
@@ -1482,7 +1489,7 @@ async function apiUpload(path, formData) {
 
 function toast(msg, type = 'success') {
   const el = document.getElementById('toast');
-  el.textContent = msg;
+  el.innerHTML = msg;
   el.className = 'toast ' + type;
   el.style.display = 'block';
   setTimeout(() => el.style.display = 'none', 3000);
@@ -1540,7 +1547,7 @@ function renderDashboard() {
 
   const grid = document.getElementById('sitesGrid');
   if (!sites.length) {
-    grid.innerHTML = `<div class="empty-state" style="grid-column:1/-1"><div class="empty-icon">🌞</div><div class="empty-text">Henüz saha eklenmedi.<br>Sağ üstten "Yeni Saha" ekleyin.</div></div>`;
+    grid.innerHTML = `<div class="empty-state" style="grid-column:1/-1"><div class="empty-icon"><i class="ph ph-sun"></i></div><div class="empty-text">Henüz saha eklenmedi.<br>Sağ üstten "Yeni Saha" ekleyin.</div></div>`;
     return;
   }
   const cardMetrics = (s) => [
@@ -1600,10 +1607,10 @@ function renderDetailHero() {
   document.getElementById('detailPct').textContent  = '%' + fmt(s.progress, 1);
   document.getElementById('detailMainBar').style.width = s.progress + '%';
   const metas = [
-    s.capacity_mw ? `⚡ ${fmt(s.capacity_mw, 3)} MWp` : null,
-    s.location    ? `📍 ${s.location}` : null,
-    s.start_date  ? `📅 ${fmtDate(s.start_date)}` : null,
-    s.company     ? `🏢 ${s.company}` : null
+    s.capacity_mw ? `<i class="ph ph-lightning"></i> ${fmt(s.capacity_mw, 3)} MWp` : null,
+    s.location    ? `<i class="ph ph-map-pin"></i> ${s.location}` : null,
+    s.start_date  ? `<i class="ph ph-calendar-blank"></i> ${fmtDate(s.start_date)}` : null,
+    s.company     ? `<i class="ph ph-buildings"></i> ${s.company}` : null
   ].filter(Boolean);
   document.getElementById('detailMetas').innerHTML = metas.map(m =>
     `<div class="detail-meta-item">${m}</div>`
@@ -1709,7 +1716,7 @@ function renderSummaryTab() {
   const kurulumCard = `
     <div class="sum-main-card">
       <div class="sum-main-card-header">
-        <span class="sum-main-icon">🏗️</span>
+        <span class="sum-main-icon"><i class="ph ph-crane"></i></span>
         <span class="sum-main-label">Kurulum &amp; Montaj</span>
         <span class="sum-main-pct" style="color:#3B82F6">%${fmt(workOverall,1)}</span>
       </div>
@@ -1731,7 +1738,7 @@ function renderSummaryTab() {
                 ${items.map(it => {
                   const pct = it.progress || 0;
                   const label = it.item_type === 'checkbox'
-                    ? (pct >= 100 ? '✓' : '○')
+                    ? (pct >= 100 ? '<i class="ph ph-check-circle"></i>' : '<i class="ph ph-circle"></i>')
                     : `${fmt(it.actual_qty)}/${fmt(it.planned_qty)}`;
                   return `<div class="sum-sub-item">
                     <span class="sum-sub-item-name">${it.item_name}</span>
@@ -1759,7 +1766,7 @@ function renderSummaryTab() {
   const sevkiyatCard = `
     <div class="sum-main-card">
       <div class="sum-main-card-header">
-        <span class="sum-main-icon">🚚</span>
+        <span class="sum-main-icon"><i class="ph ph-truck"></i></span>
         <span class="sum-main-label">Sevkiyat</span>
         <span class="sum-main-pct" style="color:#0EA5E9">%${fmt(bomPct,1)}</span>
       </div>
@@ -1793,7 +1800,7 @@ function renderSummaryTab() {
   const finansCard = fin.client_rate ? `
     <div class="sum-main-card">
       <div class="sum-main-card-header">
-        <span class="sum-main-icon">💰</span>
+        <span class="sum-main-icon"><i class="ph ph-coins"></i></span>
         <span class="sum-main-label">Finans</span>
         <span class="sum-main-pct" style="color:var(--success)">%${fmt(fRecPct,0)}</span>
       </div>
@@ -1824,7 +1831,7 @@ function renderSummaryTab() {
     </div>` : `
     <div class="sum-main-card" style="cursor:pointer" onclick="switchTab('finans')">
       <div class="sum-main-card-header">
-        <span class="sum-main-icon">💰</span>
+        <span class="sum-main-icon"><i class="ph ph-coins"></i></span>
         <span class="sum-main-label">Finans</span>
         <span class="sum-main-pct" style="color:var(--muted)">—</span>
       </div>
@@ -1851,9 +1858,9 @@ function renderTasksTab() {
 
   document.getElementById('tabContent').innerHTML = `
     <div class="tasks-toolbar">
-      <button class="btn-primary btn-sm" onclick="openWorkEntryModal()">📊 Veri Ekle</button>
-      <a href="/api/sites/${sid}/work-items/template" class="btn-ghost btn-sm" download>⬇ Şablon İndir</a>
-      <button class="btn-ghost btn-sm" onclick="document.getElementById('workItemsUpload').click()">⬆ Excel Yükle</button>
+      <button class="btn-primary btn-sm" onclick="openWorkEntryModal()"><i class="ph ph-chart-bar"></i> Veri Ekle</button>
+      <a href="/api/sites/${sid}/work-items/template" class="btn-ghost btn-sm" download><i class="ph ph-download-simple"></i> Şablon İndir</a>
+      <button class="btn-ghost btn-sm" onclick="document.getElementById('workItemsUpload').click()"><i class="ph ph-upload-simple"></i> Excel Yükle</button>
       <input type="file" id="workItemsUpload" accept=".xlsx,.xls" style="display:none"
              onchange="uploadWorkItems(${sid}, this)">
     </div>
@@ -1893,7 +1900,7 @@ function renderTasksTab() {
                           ${done ? 'Tamamlandı' : 'Bekliyor'}
                         </span>
                       </label>
-                      <button class="fpayment-del" onclick="deleteWorkItem(${it.id})" title="Sil">✕</button>
+                      <button class="fpayment-del" onclick="deleteWorkItem(${it.id})" title="Sil"><i class="ph ph-x"></i></button>
                     </div>`;
                   }
                   const remaining = Math.max(0, (it.planned_qty || 0) - (it.actual_qty || 0));
@@ -1908,14 +1915,14 @@ function renderTasksTab() {
                     <div style="text-align:center;font-weight:700;color:var(--primary);font-size:0.88rem;padding:5px 0">${fmt(it.actual_qty,0)}</div>
                     <div style="text-align:center;color:var(--muted);font-size:0.82rem;padding:5px 0">${fmt(remaining,0)}</div>
                     <div style="text-align:center;font-size:0.78rem;font-weight:700;color:${pct>=100?'var(--success)':'var(--text2)'}">%${fmt(pct,0)}</div>
-                    <button class="fpayment-del" onclick="deleteWorkItem(${it.id})" title="Sil">✕</button>
+                    <button class="fpayment-del" onclick="deleteWorkItem(${it.id})" title="Sil"><i class="ph ph-x"></i></button>
                   </div>`;
                 }).join('')}`}
           </div>
         </div>`;
     }).join('')}
     <div class="save-bar">
-      <button class="btn-primary" onclick="savePlannedQty()">💾 Planı Kaydet</button>
+      <button class="btn-primary" onclick="savePlannedQty()"><i class="ph ph-floppy-disk"></i> Planı Kaydet</button>
     </div>
   `;
 }
@@ -1945,7 +1952,7 @@ async function savePlannedQty() {
   ]);
   renderDetailHero();
   renderTasksTab();
-  toast('Plan kaydedildi ✓');
+  toast('Plan kaydedildi <i class="ph ph-check"></i>');
 }
 
 async function saveWorkItemCheckbox(id, el) {
@@ -2034,7 +2041,7 @@ async function submitWorkEntry() {
     ]);
     renderDetailHero();
     renderTasksTab();
-    toast('✓ Veriler eklendi');
+    toast('<i class="ph ph-check"></i> Veriler eklendi');
   } else {
     toast('Kayıt hatası', 'error');
   }
@@ -2054,7 +2061,7 @@ async function uploadWorkItems(sid, input) {
       S.site      = await api('GET', `/api/sites/${sid}`);
       renderDetailHero();
       renderTasksTab();
-      toast(`✓ ${res.updated} kalem güncellendi`);
+      toast(`<i class="ph ph-check"></i> ${res.updated} kalem güncellendi`);
     } else {
       toast('Yükleme hatası: ' + (res.error || '?'), 'error');
       console.error(res);
@@ -2095,7 +2102,7 @@ async function submitAddWorkItem() {
   closeModal('modalAddWorkItem');
   S.workItems = await api('GET', `/api/sites/${S.site.id}/work-items`);
   renderTasksTab();
-  toast('İş kalemi eklendi ✓');
+  toast('İş kalemi eklendi <i class="ph ph-check"></i>');
 }
 
 // ── TAB: PUANTAJ ──────────────────────────────────────────────────────
@@ -2138,22 +2145,22 @@ function renderPuantajTab() {
     <!-- Başlık çubuğu -->
     <div class="puan-header">
       <div class="puan-date-nav">
-        <button class="btn-ghost btn-sm" onclick="puantajShift(-1)">◄</button>
+        <button class="btn-ghost btn-sm" onclick="puantajShift(-1)"><i class="ph ph-caret-left"></i></button>
         <span class="puan-date-display">${fmtPuanDate(date)}</span>
-        <button class="btn-ghost btn-sm" onclick="puantajShift(1)">►</button>
+        <button class="btn-ghost btn-sm" onclick="puantajShift(1)"><i class="ph ph-caret-right"></i></button>
         <input type="date" id="puanDatePicker" value="${date}"
                onchange="puantajGoDate(this.value)"
                style="opacity:0;position:absolute;pointer-events:none;width:0;height:0">
         <button class="btn-ghost btn-sm" style="padding:5px 8px"
-                onclick="document.getElementById('puanDatePicker').showPicker?.() || document.getElementById('puanDatePicker').click()">📅</button>
+                onclick="document.getElementById('puanDatePicker').showPicker?.() || document.getElementById('puanDatePicker').click()"><i class="ph ph-calendar-blank"></i></button>
       </div>
       <div class="puan-grand-total">
         <span class="puan-gt-label">Toplam Personel</span>
         <span class="puan-gt-num" id="puanGT">${grandTotal}</span>
       </div>
       <div style="display:flex;gap:8px;margin-left:auto">
-        <button class="btn-ghost btn-sm" onclick="openPuanCategories()">⚙ Kategoriler</button>
-        <button class="btn-primary btn-sm" onclick="savePuantaj()">💾 Kaydet</button>
+        <button class="btn-ghost btn-sm" onclick="openPuanCategories()"><i class="ph ph-gear-six"></i> Kategoriler</button>
+        <button class="btn-primary btn-sm" onclick="savePuantaj()"><i class="ph ph-floppy-disk"></i> Kaydet</button>
       </div>
     </div>
 
@@ -2169,7 +2176,7 @@ function renderPuantajTab() {
     ${!cats.length ? `
       <div class="puan-empty">
         Henüz personel kategorisi tanımlanmamış.<br><br>
-        <button class="btn-primary btn-sm" onclick="openPuanCategories()">⚙ Kategorileri Ayarla</button>
+        <button class="btn-primary btn-sm" onclick="openPuanCategories()"><i class="ph ph-gear-six"></i> Kategorileri Ayarla</button>
       </div>` : `
     <!-- Matris tablo -->
     <div class="puan-table-wrap">
@@ -2186,7 +2193,7 @@ function renderPuantajTab() {
             <tr>
               <td class="puan-td-cat">
                 ${c.name}
-                <button class="puan-cat-del" onclick="deletePuanCategory(${c.id})" title="Sil">✕</button>
+                <button class="puan-cat-del" onclick="deletePuanCategory(${c.id})" title="Sil"><i class="ph ph-x"></i></button>
               </td>
               ${entities.map(e => `
                 <td class="puan-td-num">
@@ -2293,7 +2300,7 @@ function renderPuanCatList() {
     ? cats.map(c => `
         <div class="puan-cat-item">
           <span class="puan-cat-item-name">${c.name}</span>
-          <button class="fpayment-del" onclick="deletePuanCategory(${c.id})">✕</button>
+          <button class="fpayment-del" onclick="deletePuanCategory(${c.id})"><i class="ph ph-x"></i></button>
         </div>`).join('')
     : `<div style="color:var(--muted);font-size:0.8rem;padding:6px 0">Kategori yok</div>`;
 }
@@ -2367,7 +2374,7 @@ function renderBetonTab() {
   function entryCard(e) {
     const metaItems = [
       e.irsaliye_no ? `<span class="beton-meta-item"><span class="beton-meta-label">İRS:</span> <span class="beton-meta-val">${e.irsaliye_no}</span></span>` : '',
-      e.plaka       ? `<span class="beton-meta-item"><span class="beton-meta-label">🚛</span> <span class="beton-meta-val">${e.plaka}</span></span>` : '',
+      e.plaka       ? `<span class="beton-meta-item"><span class="beton-meta-label"><i class="ph ph-truck"></i></span> <span class="beton-meta-val">${e.plaka}</span></span>` : '',
       e.notes       ? `<span class="beton-meta-item"><span class="beton-meta-val" style="font-style:italic">${e.notes}</span></span>` : '',
     ].filter(Boolean).join('');
 
@@ -2382,21 +2389,21 @@ function renderBetonTab() {
           ${metaItems ? `<div class="beton-row-meta">${metaItems}</div>` : ''}
         </div>
         <div class="beton-row-time">${fmtTime(e.created_at)}</div>
-        <button class="fpayment-del" onclick="deleteBetonEntry(${e.id})" title="Sil">✕</button>
+        <button class="fpayment-del" onclick="deleteBetonEntry(${e.id})" title="Sil"><i class="ph ph-x"></i></button>
       </div>`;
   }
 
   document.getElementById('tabContent').innerHTML = `
     <div class="beton-header">
       <div class="puan-date-nav">
-        <button class="btn-ghost btn-sm" onclick="betonShift(-1)">◄</button>
+        <button class="btn-ghost btn-sm" onclick="betonShift(-1)"><i class="ph ph-caret-left"></i></button>
         <span class="puan-date-display">${fmtBetonDate(date)}</span>
-        <button class="btn-ghost btn-sm" onclick="betonShift(1)">►</button>
+        <button class="btn-ghost btn-sm" onclick="betonShift(1)"><i class="ph ph-caret-right"></i></button>
         <input type="date" id="betonDatePicker" value="${date}"
                onchange="betonGoDate(this.value)"
                style="opacity:0;position:absolute;pointer-events:none;width:0;height:0">
         <button class="btn-ghost btn-sm" style="padding:5px 8px"
-                onclick="document.getElementById('betonDatePicker').showPicker?.() || document.getElementById('betonDatePicker').click()">📅</button>
+                onclick="document.getElementById('betonDatePicker').showPicker?.() || document.getElementById('betonDatePicker').click()"><i class="ph ph-calendar-blank"></i></button>
       </div>
 
       <div class="beton-total-card">
@@ -2423,7 +2430,7 @@ function renderBetonTab() {
         <span class="beton-total-row-val">${fmtM3(totalM3)} m³ · ${count} sefer</span>
       </div>` : `
       <div class="beton-empty">
-        <div style="font-size:2.5rem;opacity:0.25;margin-bottom:12px">🚛</div>
+        <div style="font-size:2.5rem;opacity:0.25;margin-bottom:12px"><i class="ph ph-truck"></i></div>
         Bu gün için beton teslimat kaydı yok.<br><br>
         <button class="btn-primary btn-sm" onclick="openBetonEntry()">+ Teslimat Ekle</button>
       </div>`}
@@ -2534,10 +2541,10 @@ function renderMakineTab() {
         ${e.notes ? `<div class="mak-row-notes">${e.notes}</div>` : ''}
       </div>
       <div class="mak-row-time">${fmtTime(e.created_at)}</div>
-      <button class="fpayment-del" onclick="deleteMakineEntry(${e.id})" title="Sil">✕</button>
+      <button class="fpayment-del" onclick="deleteMakineEntry(${e.id})" title="Sil"><i class="ph ph-x"></i></button>
     </div>`).join('') : `
     <div class="mak-empty">
-      <div style="font-size:2.5rem;opacity:0.25;margin-bottom:12px">🚜</div>
+      <div style="font-size:2.5rem;opacity:0.25;margin-bottom:12px"><i class="ph ph-truck"></i></div>
       Bu gün için makine kaydı yok.<br><br>
       <button class="btn-primary btn-sm" onclick="openMakineEntry()">+ Makine Ekle</button>
     </div>`;
@@ -2545,14 +2552,14 @@ function renderMakineTab() {
   document.getElementById('tabContent').innerHTML = `
     <div class="mak-header">
       <div class="puan-date-nav">
-        <button class="btn-ghost btn-sm" onclick="makineShift(-1)">◄</button>
+        <button class="btn-ghost btn-sm" onclick="makineShift(-1)"><i class="ph ph-caret-left"></i></button>
         <span class="puan-date-display">${fmtDate(date)}</span>
-        <button class="btn-ghost btn-sm" onclick="makineShift(1)">►</button>
+        <button class="btn-ghost btn-sm" onclick="makineShift(1)"><i class="ph ph-caret-right"></i></button>
         <input type="date" id="makineDatePicker" value="${date}"
                onchange="makineGoDate(this.value)"
                style="opacity:0;position:absolute;pointer-events:none;width:0;height:0">
         <button class="btn-ghost btn-sm" style="padding:5px 8px"
-                onclick="document.getElementById('makineDatePicker').showPicker?.() || document.getElementById('makineDatePicker').click()">📅</button>
+                onclick="document.getElementById('makineDatePicker').showPicker?.() || document.getElementById('makineDatePicker').click()"><i class="ph ph-calendar-blank"></i></button>
       </div>
       <button class="btn-ghost btn-sm" onclick="openMakineCategories()">Makine Türleri</button>
       <button class="btn-primary btn-sm" style="margin-left:auto" onclick="openMakineEntry()">+ Ekle</button>
@@ -2626,7 +2633,7 @@ async function openMakineCategories() {
   document.getElementById('makineCatList').innerHTML = cats.map(c => `
     <div class="puan-cat-item">
       <span>${c.name}</span>
-      <button class="fpayment-del" onclick="deleteMakineCategory(${c.id})" title="Sil">✕</button>
+      <button class="fpayment-del" onclick="deleteMakineCategory(${c.id})" title="Sil"><i class="ph ph-x"></i></button>
     </div>`).join('') || '<p style="color:var(--muted);font-size:0.85rem">Henüz makine türü yok.</p>';
   document.getElementById('makineCatNew').value = '';
   openModal('modalMakineCategories');
@@ -2671,10 +2678,10 @@ function renderDepoTab() {
     const typeLabel  = it.item_type === 'site' ? 'Saha' : 'Genel';
     const typeClass  = it.item_type;
     const minWarn    = (it.min_stock > 0 && it.stock <= it.min_stock)
-      ? `<div class="depo-card-min">⚠ Min: ${it.min_stock} ${it.unit}</div>` : '';
+      ? `<div class="depo-card-min"><i class="ph ph-warning"></i> Min: ${it.min_stock} ${it.unit}</div>` : '';
     return `
       <div class="depo-card ${cardClass}">
-        <button class="depo-card-del" onclick="deleteDepoItem(${it.id})" title="Malzemeyi sil">✕</button>
+        <button class="depo-card-del" onclick="deleteDepoItem(${it.id})" title="Malzemeyi sil"><i class="ph ph-x"></i></button>
         <span class="depo-card-type ${typeClass}">${typeLabel}</span>
         <div class="depo-card-name" onclick="openDepoHistory(${it.id},'${it.name.replace(/'/g,"\\'")} ')" style="cursor:pointer" title="Geçmişi gör">${it.name}</div>
         <div class="depo-card-stock ${stockClass}">${fmt(it.stock,0)}</div>
@@ -2698,7 +2705,7 @@ function renderDepoTab() {
         ? section('Saha Malzemeleri', siteItems) + section('Genel Depo', generalItems)
         : `<div class="depo-grid">${filtered.map(card).join('')}</div>`)
     : `<div class="depo-empty">
-        <div style="font-size:2.5rem;opacity:0.25;margin-bottom:12px">📦</div>
+        <div style="font-size:2.5rem;opacity:0.25;margin-bottom:12px"><i class="ph ph-inbox"></i></div>
         Henüz malzeme eklenmedi.<br><br>
         <button class="btn-primary btn-sm" onclick="openDepoItem()">+ Malzeme Ekle</button>
        </div>`;
@@ -2838,21 +2845,21 @@ function renderMuhasebeTab() {
     <!-- Başlık çubuğu -->
     <div class="muh-header">
       <div class="puan-date-nav">
-        <button class="btn-ghost btn-sm" onclick="muhasebeShift(-1)">◄</button>
+        <button class="btn-ghost btn-sm" onclick="muhasebeShift(-1)"><i class="ph ph-caret-left"></i></button>
         <span class="puan-date-display">${fmtMuhDate(date)}</span>
-        <button class="btn-ghost btn-sm" onclick="muhasebeShift(1)">►</button>
+        <button class="btn-ghost btn-sm" onclick="muhasebeShift(1)"><i class="ph ph-caret-right"></i></button>
         <input type="date" id="muhDatePicker" value="${date}"
                onchange="muhasebeGoDate(this.value)"
                style="opacity:0;position:absolute;pointer-events:none;width:0;height:0">
         <button class="btn-ghost btn-sm" style="padding:5px 8px"
-                onclick="document.getElementById('muhDatePicker').showPicker?.() || document.getElementById('muhDatePicker').click()">📅</button>
+                onclick="document.getElementById('muhDatePicker').showPicker?.() || document.getElementById('muhDatePicker').click()"><i class="ph ph-calendar-blank"></i></button>
       </div>
       <div class="muh-total-badge">
         <span class="muh-total-label">Günlük Toplam</span>
         <span class="muh-total-num">${fmtAmt(total)}</span>
       </div>
       <div style="display:flex;gap:8px;margin-left:auto">
-        <button class="btn-ghost btn-sm" onclick="openMuhasebeCategories()">⚙ Kategoriler</button>
+        <button class="btn-ghost btn-sm" onclick="openMuhasebeCategories()"><i class="ph ph-gear-six"></i> Kategoriler</button>
         <button class="btn-primary btn-sm" onclick="openMuhasebeEntry()">+ Gider Ekle</button>
       </div>
     </div>
@@ -2876,7 +2883,7 @@ function renderMuhasebeTab() {
           <span class="muh-entry-desc">${e.description || '<span style="color:var(--muted);font-style:italic">—</span>'}</span>
           <span class="muh-entry-amt">${fmtAmt(e.amount)}</span>
           <span class="muh-entry-time">${fmtTime(e.created_at)}</span>
-          <button class="fpayment-del" onclick="deleteMuhasebeEntry(${e.id})" title="Sil">✕</button>
+          <button class="fpayment-del" onclick="deleteMuhasebeEntry(${e.id})" title="Sil"><i class="ph ph-x"></i></button>
         </div>`).join('')}
     </div>` : `
     <div class="muh-empty">
@@ -2942,7 +2949,7 @@ function renderMuhCatList() {
     ? cats.map(c => `
         <div class="puan-cat-item">
           <span class="puan-cat-item-name">${c.name}</span>
-          <button class="fpayment-del" onclick="deleteMuhasebeCategory(${c.id})">✕</button>
+          <button class="fpayment-del" onclick="deleteMuhasebeCategory(${c.id})"><i class="ph ph-x"></i></button>
         </div>`).join('')
     : `<div style="color:var(--muted);font-size:0.8rem;padding:6px 0">Kategori yok</div>`;
 }
@@ -2988,7 +2995,7 @@ function finansPayRows(list, type, c) {
       <span class="fpayment-date">${finansFmtDate(p.date)}</span>
       <span class="fpayment-amount ${type}">${finansFmtMoney(p.amount, c)}</span>
       <span class="fpayment-note">${p.notes || ''}</span>
-      <button class="fpayment-del" onclick="deleteFinansPayment(${p.id})" title="Sil">✕</button>
+      <button class="fpayment-del" onclick="deleteFinansPayment(${p.id})" title="Sil"><i class="ph ph-x"></i></button>
     </div>`).join('');
 }
 
@@ -3025,7 +3032,7 @@ function renderFinansTab() {
           <span class="fsub-info">${rateLabel}</span>
           <span class="fsub-total">${finansFmtMoney(s.total, sCur)}</span>
           <span class="fsub-pct">%${fmt(sPct,0)}</span>
-          <span class="fsub-chevron" id="fsub_chev_${s.id}">›</span>
+          <span class="fsub-chevron" id="fsub_chev_${s.id}"><i class="ph ph-caret-right"></i></span>
         </div>
         <div class="fsub-mini-bar"><div class="fsub-mini-fill" style="width:${sPct}%"></div></div>
         <div class="fsub-body" id="fsub_body_${s.id}">
@@ -3042,8 +3049,8 @@ function renderFinansTab() {
           <div class="fpanel-payments">${finansPayRows(s.payments||[], 'paid', sCur)}</div>
           <div class="fsub-actions">
             <button class="fpanel-add-btn" style="flex:1" onclick="openFinansPayment('paid',${s.id})">+ Ödeme Ekle</button>
-            <button class="btn-ghost btn-xs" onclick="openSubModal(${s.id})">✏</button>
-            <button class="fpayment-del" onclick="removeSubcontractor(${s.id})" title="Sil">✕</button>
+            <button class="btn-ghost btn-xs" onclick="openSubModal(${s.id})"><i class="ph ph-pencil-simple"></i></button>
+            <button class="fpayment-del" onclick="removeSubcontractor(${s.id})" title="Sil"><i class="ph ph-x"></i></button>
           </div>
         </div>
       </div>`;
@@ -3056,12 +3063,12 @@ function renderFinansTab() {
       <span class="fcfg-item">EPC Fiyatı: <b>${clientRate ? sym+clientRate.toLocaleString('tr-TR')+'/MWp' : '—'}</b></span>
       <div class="fcfg-sep"></div>
       <span class="fcfg-item">Para Birimi: <b>${cur}</b></span>
-      <button class="btn-ghost btn-sm fcfg-edit" onclick="openFinansConfig()">⚙ Ayarlar</button>
+      <button class="btn-ghost btn-sm fcfg-edit" onclick="openFinansConfig()"><i class="ph ph-gear-six"></i> Ayarlar</button>
     </div>
 
     ${!clientRate ? `
       <div style="background:rgba(245,158,11,0.08);border:1px solid rgba(245,158,11,0.25);border-radius:var(--radius);padding:14px 18px;margin-bottom:20px;font-size:0.82rem;color:var(--warning)">
-        EPC sözleşme fiyatını girerek modülü aktif edin → <b>⚙ Ayarlar</b>
+        EPC sözleşme fiyatını girerek modülü aktif edin → <b><i class="ph ph-gear-six"></i> Ayarlar</b>
       </div>` : ''}
 
     <div class="finans-kpi-row">
@@ -3268,11 +3275,11 @@ function renderBomTab() {
     ...Object.keys(catMap).filter(c => !CAT_ORDER.includes(c))
   ];
 
-  const CAT_ICONS = { 'Çelik Yapı': '🔩', 'Bağlantı Elemanları': '🔧' };
+  const CAT_ICONS = { 'Çelik Yapı': '<i class="ph ph-wrench"></i>', 'Bağlantı Elemanları': '<i class="ph ph-nut"></i>' };
 
   const bomHTML = !bom.length
     ? `<div class="empty-state" style="padding:40px 20px">
-         <div class="empty-icon">📦</div>
+         <div class="empty-icon"><i class="ph ph-inbox"></i></div>
          <div class="empty-text">BOM listesi boş.<br>Yönetim panelinden Vergo BOM Excel'ini yükleyin.</div>
        </div>`
     : orderedCats.map(catName => {
@@ -3280,7 +3287,7 @@ function renderBomTab() {
         const totalPlan = items.reduce((a, i) => a + (i.planned_qty || 0), 0);
         const totalShip = items.reduce((a, i) => a + (i.shipped    || 0), 0);
         const catPct    = totalPlan > 0 ? Math.min(100, Math.round(totalShip / totalPlan * 100)) : 0;
-        const icon      = CAT_ICONS[catName] || '📋';
+        const icon      = CAT_ICONS[catName] || '<i class="ph ph-tag"></i>';
 
         // Her kategoride part_code var mı?
         const hasCode = items.some(i => i.part_code && i.part_code !== '—');
@@ -3330,8 +3337,8 @@ function renderBomTab() {
 
   document.getElementById('tabContent').innerHTML = `
     <div class="bom-actions">
-      <button class="btn-primary btn-sm" onclick="openIrsaliyeModal()">🚚 İrsaliye Gir</button>
-      <button class="btn-ghost btn-sm" onclick="navigate('admin')">📋 BOM Excel Yükle</button>
+      <button class="btn-primary btn-sm" onclick="openIrsaliyeModal()"><i class="ph ph-truck"></i> İrsaliye Gir</button>
+      <button class="btn-ghost btn-sm" onclick="navigate('admin')"><i class="ph ph-file-arrow-up"></i> BOM Excel Yükle</button>
     </div>
     ${bomHTML}
     <div class="sub-section-title" style="margin-top:${bom.length?'20px':'0'}">
@@ -3349,10 +3356,10 @@ function renderBomTab() {
                 <div class="irs-group-header" onclick="toggleShipGroup('${key}')">
                   <div class="irs-group-date">${fmtDate(g.date)}</div>
                   <div class="irs-group-no ${g.irsNo ? '' : 'empty'}">
-                    ${g.irsNo ? '📋 ' + g.irsNo : 'İrsaliye no girilmemiş'}
+                    ${g.irsNo ? '<i class="ph ph-receipt"></i> ' + g.irsNo : 'İrsaliye no girilmemiş'}
                   </div>
                   <div class="irs-group-count">${g.items.length} kalem</div>
-                  <div class="irs-group-chevron" id="sgc_${key}">▶</div>
+                  <div class="irs-group-chevron" id="sgc_${key}"><i class="ph ph-caret-right"></i></div>
                 </div>
                 <div class="irs-group-body" id="sgb_${key}">
                   ${g.items.map(sh => `
@@ -3367,7 +3374,7 @@ function renderBomTab() {
                       </div>
                       <button class="btn-danger btn-xs" onclick="event.stopPropagation();deleteShipment(${sh.id})">Sil</button>
                     </div>`).join('')}
-                  ${g.note ? `<div class="irs-group-note">📝 ${g.note}</div>` : ''}
+                  ${g.note ? `<div class="irs-group-note">${g.note}</div>` : ''}
                 </div>
               </div>`;
           }).join('')}
@@ -3384,7 +3391,7 @@ function openIrsaliyeModal() {
 
   // Kategoriye göre grupla
   const CAT_ORDER = ['Çelik Yapı', 'Bağlantı Elemanları'];
-  const CAT_ICONS = { 'Çelik Yapı': '🔩', 'Bağlantı Elemanları': '🔧' };
+  const CAT_ICONS = { 'Çelik Yapı': '<i class="ph ph-wrench"></i>', 'Bağlantı Elemanları': '<i class="ph ph-nut"></i>' };
   const catMap = {};
   bom.forEach(item => {
     const cat = item.category || 'Diğer';
@@ -3405,7 +3412,7 @@ function openIrsaliyeModal() {
 
   let html = '';
   cats.forEach(cat => {
-    html += `<div class="irsaliye-cat-header">${CAT_ICONS[cat] || '📋'} ${cat}</div>`;
+    html += `<div class="irsaliye-cat-header">${CAT_ICONS[cat] || '<i class="ph ph-tag"></i>'} ${cat}</div>`;
     catMap[cat].forEach(item => {
       const done = item.remaining <= 0;
       html += `
@@ -3468,7 +3475,7 @@ async function submitIrsaliye() {
     await switchTab('bom');
     // Özet sekmesi için de BOM'u güncelle (arka planda)
     S.bom = await api('GET', `/api/sites/${S.site.id}/bom`);
-    toast(`✓ ${res.count} kalem kaydedildi`);
+    toast(`<i class="ph ph-check"></i> ${res.count} kalem kaydedildi`);
   } else {
     const errMsg = res && res.error ? res.error : 'Sunucu hatası';
     toast(`Kayıt hatası: ${errMsg}`, 'error');
@@ -3528,7 +3535,7 @@ function openItemDetail(itemId) {
         return `<div class="item-hist-row">
           <div class="item-hist-date">${fmtDate(s.date)}</div>
           <div class="item-hist-irs" ${clickable ? `onclick="openIrsaliyeDetail('${s.date}','${encNotes}')" style="cursor:pointer;text-decoration:underline;text-underline-offset:3px"` : ''}>
-            ${clickable ? '📋 ' + irsNo : '<span style="color:var(--muted)">—</span>'}
+            ${clickable ? '<i class="ph ph-receipt"></i> ' + irsNo : '<span style="color:var(--muted)">—</span>'}
           </div>
           <div class="item-hist-qty">${fmt(s.quantity)} <span style="font-size:0.7rem;color:var(--muted)">${item.unit}</span></div>
         </div>`;
@@ -3582,7 +3589,7 @@ function openIrsaliyeDetail(date, encodedNotes) {
   const m = notes && notes.match(/İrsaliye:\s*([^|]+?)(?:\s*\||$)/);
   if (m) irsNo = m[1].trim();
   const cleanNote = notes.replace(/İrsaliye:\s*[^|]+\|?\s*/, '').trim();
-  document.getElementById('irsaliyeViewTitle').textContent = irsNo ? `📋 İrsaliye ${irsNo}` : `${fmtDate(date)} İrsaliyesi`;
+  document.getElementById('irsaliyeViewTitle').innerHTML = irsNo ? `<i class="ph ph-receipt"></i> İrsaliye ${irsNo}` : `${fmtDate(date)} İrsaliyesi`;
   const rows = items.map(s => `
     <div style="display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid var(--border2)">
       <div style="flex:1">
@@ -3620,7 +3627,7 @@ function renderReportsTab() {
     <div class="reports-header">
       <div class="section-title" style="font-size:0.9rem">Günlük Raporlar <span class="section-count">(${reports.length})</span></div>
       <div style="display:flex;gap:8px">
-        <a href="/api/sites/${S.site.id}/report/pdf" target="_blank" class="btn-ghost btn-sm">📄 Anlık Durum PDF</a>
+        <a href="/api/sites/${S.site.id}/report/pdf" target="_blank" class="btn-ghost btn-sm"><i class="ph ph-file-pdf"></i> Anlık Durum PDF</a>
         <button class="btn-primary btn-sm" onclick="openReportModal()">+ Rapor Gir</button>
       </div>
     </div>
@@ -3633,7 +3640,7 @@ function renderReportsTab() {
               <div class="report-actions">
                 <button class="btn-ghost btn-xs" onclick="openReportModal('${r.report_date}')">Düzenle</button>
                 <a href="/api/sites/${S.site.id}/report/pdf?date=${r.report_date}" target="_blank">
-                  <button class="btn-primary btn-xs">📄 PDF</button>
+                  <button class="btn-primary btn-xs"><i class="ph ph-file-pdf"></i> PDF</button>
                 </a>
               </div>
             </div>
@@ -3798,12 +3805,12 @@ async function uploadBOM() {
   if (res.ok) {
     const cats = res.categories || {};
     const catStr = Object.entries(cats).map(([k,v]) => `${k}: ${v}`).join(' · ');
-    el.innerHTML = `✓ <strong>${res.count} malzeme</strong> yüklendi<br><span style="font-size:0.72rem;opacity:0.7">${catStr}</span>`;
+    el.innerHTML = `<i class="ph ph-check"></i> <strong>${res.count} malzeme</strong> yüklendi<br><span style="font-size:0.72rem;opacity:0.7">${catStr}</span>`;
     el.style.color = 'var(--success)';
     S.sites = await api('GET', '/api/sites');
     toast(`BOM yüklendi — ${res.count} kalem`);
   } else {
-    el.textContent = '✗ Hata: ' + res.error;
+    el.innerHTML = '<i class="ph ph-x-circle"></i> Hata: ' + res.error;
     el.style.color = 'var(--danger)';
     toast('Yükleme hatası', 'error');
   }
