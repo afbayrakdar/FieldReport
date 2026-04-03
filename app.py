@@ -1359,18 +1359,18 @@ def pdf_report(sid):
     pdf.set_font('Helvetica', 'B', 16)
     pdf.set_text_color(255, 255, 255)
     pdf.set_y(9)
-    pdf.cell(0, 8, tr(site['name']), align='C', new_x='LMARGIN', new_y='NEXT')
+    pdf.cell(0, 8, tr(site['name']), 0, 1, 'C')
     pdf.set_font('Helvetica', '', 9)
     d_parts = date.split('-')
     d_fmt = f"{d_parts[2]}.{d_parts[1]}.{d_parts[0]}" if len(d_parts) == 3 else date
-    pdf.cell(0, 5, f"Gunluk Rapor - {d_fmt}", align='C', new_x='LMARGIN', new_y='NEXT')
+    pdf.cell(0, 5, f"Gunluk Rapor - {d_fmt}", 0, 1, 'C')
     pdf.set_y(34)
 
     def sec_title_v2(title):
         pdf.set_font('Helvetica', 'B', 10)
         pdf.set_text_color(30, 64, 175)
         pdf.set_fill_color(239, 246, 255)
-        pdf.cell(0, 7, title, fill=True, new_x='LMARGIN', new_y='NEXT')
+        pdf.cell(0, 7, title, 0, 1, 'L', True)
         pdf.ln(1)
         pdf.set_text_color(50, 50, 50)
         pdf.set_font('Helvetica', '', 10)
@@ -1378,7 +1378,7 @@ def pdf_report(sid):
     def kv_v2(label, value):
         pdf.set_font('Helvetica', '', 10)
         pdf.set_text_color(90, 90, 90)
-        pdf.cell(55, 6, tr(label) + ':', new_x='RIGHT', new_y='LAST')
+        pdf.cell(55, 6, tr(label) + ':', 0, 0)
         pdf.set_font('Helvetica', 'B', 10)
         pdf.set_text_color(20, 20, 20)
         pdf.multi_cell(0, 6, tr(str(value)))
@@ -1404,7 +1404,7 @@ def pdf_report(sid):
     else:
         pdf.set_text_color(160, 160, 160)
         pdf.set_font('Helvetica', 'I', 10)
-        pdf.cell(0, 6, 'Bu tarih icin rapor girilmemis.', new_x='LMARGIN', new_y='NEXT')
+        pdf.cell(0, 6, 'Bu tarih icin rapor girilmemis.', 0, 1)
     pdf.ln(3)
 
     if module_summaries:
@@ -1420,7 +1420,7 @@ def pdf_report(sid):
     elif report:
         pdf.set_font('Helvetica', 'I', 9)
         pdf.set_text_color(110, 110, 110)
-        pdf.cell(0, 5, 'Bu rapor icin modul secilmemis.', new_x='LMARGIN', new_y='NEXT')
+        pdf.cell(0, 5, 'Bu rapor icin modul secilmemis.', 0, 1)
 
     pdf.ln(8)
     pdf.set_font('Helvetica', 'I', 8)
@@ -1428,7 +1428,8 @@ def pdf_report(sid):
     now_str = datetime.now().strftime('%d.%m.%Y %H:%M')
     pdf.cell(0, 5, f"Olusturulma: {now_str}", align='C')
 
-    pdf_bytes = bytes(pdf.output())
+    raw_pdf = pdf.output(dest='S')
+    pdf_bytes = raw_pdf.encode('latin-1') if isinstance(raw_pdf, str) else bytes(raw_pdf)
     safe_name = tr(site['name']).replace(' ', '_')
     download_name = f"rapor_{safe_name}_{date}.pdf"
     return send_file(io.BytesIO(pdf_bytes), mimetype='application/pdf',
