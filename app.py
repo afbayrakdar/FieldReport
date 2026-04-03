@@ -16,8 +16,12 @@ if _db_dir:
     os.makedirs(_db_dir, exist_ok=True)
 
 AVAILABLE_MODULES = ['puantaj', 'muhasebe', 'beton', 'makine', 'depo']
+REPORT_SUMMARY_OPTIONS = ['tasks', 'shipments', 'finance', 'puantaj', 'muhasebe', 'beton', 'makine', 'depo']
 
 REPORT_MODULE_LABELS = {
+    'tasks': 'Gorev Takibi',
+    'shipments': 'Sevkiyat',
+    'finance': 'Finans',
     'puantaj': 'Puantaj',
     'muhasebe': 'Muhasebe',
     'beton': 'Beton',
@@ -558,7 +562,7 @@ def parse_selected_modules(raw_value):
     seen = set()
     result = []
     for name in values:
-        if name in AVAILABLE_MODULES and name not in seen:
+        if name in REPORT_SUMMARY_OPTIONS and name not in seen:
             seen.add(name)
             result.append(name)
     return result
@@ -567,7 +571,7 @@ def sanitize_selected_modules(values):
     seen = set()
     result = []
     for name in values or []:
-        if name in AVAILABLE_MODULES and name not in seen:
+        if name in REPORT_SUMMARY_OPTIONS and name not in seen:
             seen.add(name)
             result.append(name)
     return result
@@ -600,8 +604,130 @@ def get_site_modules_map(conn, sid):
     data = {row['module_name']: bool(row['enabled']) for row in rows}
     return {name: data.get(name, False) for name in AVAILABLE_MODULES}
 
+def get_report_summary_options(conn, sid):
+    enabled_modules = get_site_modules_map(conn, sid)
+    options = [
+        {'id': 'tasks', 'label': REPORT_MODULE_LABELS['tasks']},
+        {'id': 'shipments', 'label': REPORT_MODULE_LABELS['shipments']},
+        {'id': 'finance', 'label': REPORT_MODULE_LABELS['finance']},
+    ]
+    options.extend(
+        {'id': name, 'label': REPORT_MODULE_LABELS.get(name, name.title())}
+        for name in AVAILABLE_MODULES if enabled_modules.get(name)
+    )
+    return options
+
 def summarize_report_module(conn, sid, module_name, date):
     label = REPORT_MODULE_LABELS.get(module_name, module_name.title())
+
+    if module_name == 'tasks':
+        daily_rows = conn.execute('''
+            SELECT item_name, item_type, planned_qty, actual_qty
+            FROM work_items
+            WHERE site_id=?
+            ORDER BY section_id, id
+        ''', (sid,)).fetchall()
+        total_planned = 0.0
+        total_actual = 0.0
+        done_count = 0
+        item_count = 0
+        highlights = []
+        for row in daily_rows:
+            item_count += 1
+            actual = row['actual_qty'] or 0
+            if row['item_type'] == 'checkbox':
+                total_planned += 1
+                total_actual += 1 if actual >= 1 else 0
+                if actual >= 1:
+                    done_count += 1
+                    if len(highlights) < 3:
+                        highlights.append(f"{tr(row['item_name'])}: tamam")
+            else:
+                planned = row['planned_qty'] or 0
+                total_planned += planned
+                total_actual += actual
+                if planned > 0 and actual >= planned:
+                    done_count += 1
+                if actual > 0 and len(highlights) < 3:
+                    highlights.append(f"{tr(row['item_name'])}: {fmt_report_number(actual, 0)}")
+        pct = round(min(100, total_actual * 100 / total_planned), 1) if total_planned > 0 else 0
+        return build_module_summary(
+            module_name, label,
+            f"%{fmt_report_number(pct, 1)}",
+            f"{done_count}/{item_count} kalem tamam" if item_count else 'Is kalemi yok',
+            f"{fmt_report_number(total_actual, 0)} / {fmt_report_number(total_planned, 0)}",
+            'Gerceklesen / planlanan toplam',
+            highlights or ['Bugun girilen ilerleme yok'],
+            [f"Tamamlanan kalem: {done_count}", f"Toplam kalem: {item_count}"],
+        )
+
+    if module_name == 'shipments':
+        daily = conn.execute('''
+            SELECT COUNT(*) AS cnt, COALESCE(SUM(quantity),0) AS qty
+            FROM shipments
+            WHERE site_id=? AND date=?
+        ''', (sid, date)).fetchone()
+        total = conn.execute('''
+            SELECT COUNT(*) AS cnt, COALESCE(SUM(quantity),0) AS qty
+            FROM shipments
+            WHERE site_id=? AND date<=?
+        ''', (sid, date)).fetchone()
+        daily_rows = conn.execute('''
+            SELECT b.material_name, SUM(s.quantity) AS total, b.unit
+            FROM shipments s
+            JOIN bom_items b ON b.id = s.bom_item_id
+            WHERE s.site_id=? AND s.date=?
+            GROUP BY s.bom_item_id, b.material_name, b.unit
+            ORDER BY total DESC, b.material_name ASC
+        ''', (sid, date)).fetchall()
+        total_rows = conn.execute('''
+            SELECT b.material_name, SUM(s.quantity) AS total, b.unit
+            FROM shipments s
+            JOIN bom_items b ON b.id = s.bom_item_id
+            WHERE s.site_id=? AND s.date<=?
+            GROUP BY s.bom_item_id, b.material_name, b.unit
+            ORDER BY total DESC, b.material_name ASC
+        ''', (sid, date)).fetchall()
+        return build_module_summary(
+            module_name, label,
+            f"{int(daily['cnt'])} sevkiyat",
+            f"{fmt_report_number(daily['qty'], 1)} toplam miktar" if daily['cnt'] else 'Bugun sevkiyat yok',
+            f"{int(total['cnt'])} sevkiyat",
+            f"{fmt_report_number(total['qty'], 1)} toplam miktar" if total['cnt'] else 'Toplam sevkiyat yok',
+            [f"{tr(r['material_name'])}: {fmt_report_number(r['total'], 1)} {tr(r['unit'])}" for r in daily_rows[:3]],
+            [f"{tr(r['material_name'])}: {fmt_report_number(r['total'], 1)} {tr(r['unit'])}" for r in total_rows[:3]],
+        )
+
+    if module_name == 'finance':
+        cfg = conn.execute('SELECT * FROM site_finance WHERE site_id=?', (sid,)).fetchone()
+        site = conn.execute('SELECT capacity_mw FROM sites WHERE id=?', (sid,)).fetchone()
+        pays_daily = conn.execute('''
+            SELECT payment_type, COALESCE(SUM(amount),0) AS total
+            FROM finance_payments
+            WHERE site_id=? AND date=?
+            GROUP BY payment_type
+            ORDER BY total DESC, payment_type ASC
+        ''', (sid, date)).fetchall()
+        pays_total = conn.execute('''
+            SELECT payment_type, COALESCE(SUM(amount),0) AS total
+            FROM finance_payments
+            WHERE site_id=? AND date<=?
+            GROUP BY payment_type
+            ORDER BY total DESC, payment_type ASC
+        ''', (sid, date)).fetchall()
+        daily_out = sum((r['total'] or 0) for r in pays_daily)
+        total_out = sum((r['total'] or 0) for r in pays_total)
+        projected = ((cfg['client_rate'] or 0) * ((site['capacity_mw'] or 0) if site else 0)) if cfg and site else 0
+        remaining = projected - total_out
+        return build_module_summary(
+            module_name, label,
+            fmt_report_currency(daily_out),
+            'Bugun odeme cikisi' if daily_out else 'Bugun finans hareketi yok',
+            fmt_report_currency(total_out),
+            f"Kalan hedef: {fmt_report_currency(remaining)}" if projected else 'Toplam odeme cikisi',
+            [f"{tr(r['payment_type'])}: {fmt_report_currency(r['total'])}" for r in pays_daily[:3]],
+            [f"{tr(r['payment_type'])}: {fmt_report_currency(r['total'])}" for r in pays_total[:3]],
+        )
 
     if module_name == 'puantaj':
         daily_rows = conn.execute('''
@@ -1264,7 +1390,7 @@ def delete_shipment(sid, ship_id):
 @app.route('/api/sites/<int:sid>/reports', methods=['GET'])
 def get_reports(sid):
     conn = get_db()
-    enabled_modules = get_site_modules_map(conn, sid)
+    report_options = get_report_summary_options(conn, sid)
     reports = conn.execute(
         'SELECT * FROM daily_reports WHERE site_id=? ORDER BY report_date DESC', (sid,)
     ).fetchall()
@@ -1285,10 +1411,7 @@ def get_reports(sid):
     conn.close()
     return jsonify({
         'reports': result,
-        'available_modules': [
-            {'id': name, 'label': REPORT_MODULE_LABELS.get(name, name.title())}
-            for name in AVAILABLE_MODULES if enabled_modules.get(name)
-        ]
+        'available_modules': report_options
     })
 
 @app.route('/api/sites/<int:sid>/reports', methods=['POST'])
@@ -1354,39 +1477,82 @@ def pdf_report(sid):
     pdf.set_auto_page_break(auto=True, margin=15)
     pdf.add_page()
 
-    pdf.set_fill_color(30, 64, 175)
-    pdf.rect(0, 0, 210, 30, 'F')
+    page_w = 210
+    content_w = 180
+    left = 15
+
+    pdf.set_fill_color(18, 52, 86)
+    pdf.rect(0, 0, page_w, 36, 'F')
+    pdf.set_fill_color(38, 122, 183)
+    pdf.rect(0, 36, page_w, 6, 'F')
     pdf.set_font('Helvetica', 'B', 16)
     pdf.set_text_color(255, 255, 255)
-    pdf.set_y(9)
-    pdf.cell(0, 8, tr(site['name']), 0, 1, 'C')
+    pdf.set_xy(left, 10)
+    pdf.cell(content_w, 8, tr(site['name']), 0, 1, 'L')
     pdf.set_font('Helvetica', '', 9)
     d_parts = date.split('-')
     d_fmt = f"{d_parts[2]}.{d_parts[1]}.{d_parts[0]}" if len(d_parts) == 3 else date
-    pdf.cell(0, 5, f"Gunluk Rapor - {d_fmt}", 0, 1, 'C')
-    pdf.set_y(34)
+    pdf.set_x(left)
+    pdf.cell(content_w, 5, f"Gunluk saha raporu  |  {d_fmt}", 0, 1, 'L')
+    pdf.set_y(50)
 
     def sec_title_v2(title):
         pdf.set_font('Helvetica', 'B', 10)
-        pdf.set_text_color(30, 64, 175)
-        pdf.set_fill_color(239, 246, 255)
-        pdf.cell(0, 7, title, 0, 1, 'L', True)
-        pdf.ln(1)
-        pdf.set_text_color(50, 50, 50)
+        pdf.set_text_color(18, 52, 86)
+        pdf.set_fill_color(231, 240, 248)
+        pdf.set_x(left)
+        pdf.cell(content_w, 8, title, 0, 1, 'L', True)
+        pdf.ln(2)
         pdf.set_font('Helvetica', '', 10)
 
     def kv_v2(label, value):
         label_w = 55
-        value_x = pdf.l_margin + label_w
-        value_w = pdf.w - pdf.r_margin - value_x
+        value_x = left + label_w
+        value_w = content_w - label_w
         y0 = pdf.get_y()
         pdf.set_font('Helvetica', '', 10)
-        pdf.set_text_color(90, 90, 90)
+        pdf.set_text_color(96, 103, 112)
+        pdf.set_x(left)
         pdf.cell(label_w, 6, tr(label) + ':', 0, 0)
         pdf.set_font('Helvetica', 'B', 10)
-        pdf.set_text_color(20, 20, 20)
+        pdf.set_text_color(20, 27, 35)
         pdf.set_xy(value_x, y0)
         pdf.multi_cell(value_w, 6, tr(str(value)))
+
+    def summary_box(title, headline, caption, lines, x, y, w):
+        line_h = 5
+        extra_lines = max(1, len(lines))
+        h = 24 + (extra_lines * line_h)
+        pdf.set_fill_color(248, 250, 252)
+        pdf.set_draw_color(221, 227, 235)
+        pdf.rect(x, y, w, h, 'DF')
+        pdf.set_xy(x + 4, y + 4)
+        pdf.set_font('Helvetica', '', 8)
+        pdf.set_text_color(96, 103, 112)
+        pdf.cell(w - 8, 4, tr(title.upper()), 0, 1, 'L')
+        pdf.set_x(x + 4)
+        pdf.set_font('Helvetica', 'B', 13)
+        pdf.set_text_color(20, 27, 35)
+        pdf.cell(w - 8, 7, tr(headline), 0, 1, 'L')
+        pdf.set_x(x + 4)
+        pdf.set_font('Helvetica', '', 8)
+        pdf.set_text_color(96, 103, 112)
+        pdf.multi_cell(w - 8, 4.5, tr(caption))
+        pdf.set_text_color(60, 66, 74)
+        for line in (lines or ['-'])[:4]:
+            pdf.set_x(x + 4)
+            pdf.cell(w - 8, line_h, f"- {tr(line)}", 0, 1, 'L')
+        return h
+
+    def module_panel(summary):
+        top_y = pdf.get_y()
+        sec_title_v2(tr(summary['label']).upper())
+        top_y = pdf.get_y()
+        col_gap = 6
+        col_w = (content_w - col_gap) / 2
+        left_h = summary_box('Bugun', summary['daily_headline'], summary['daily_caption'], summary.get('daily_lines', []), left, top_y, col_w)
+        right_h = summary_box('Toplam', summary['total_headline'], summary['total_caption'], summary.get('total_lines', []), left + col_w + col_gap, top_y, col_w)
+        pdf.set_y(top_y + max(left_h, right_h) + 6)
 
     sec_title_v2('SAHA OZETI')
     if report:
@@ -1414,14 +1580,7 @@ def pdf_report(sid):
 
     if module_summaries:
         for summary in module_summaries:
-            sec_title_v2(f"{tr(summary['label']).upper()} OZETI")
-            kv_v2('Bugun', f"{summary['daily_headline']} ({summary['daily_caption']})")
-            for line in summary.get('daily_lines', []):
-                kv_v2('Detay', line)
-            kv_v2('Toplam', f"{summary['total_headline']} ({summary['total_caption']})")
-            for line in summary.get('total_lines', []):
-                kv_v2('Detay', line)
-            pdf.ln(2)
+            module_panel(summary)
     elif report:
         pdf.set_font('Helvetica', 'I', 9)
         pdf.set_text_color(110, 110, 110)
