@@ -1316,7 +1316,7 @@ input:focus,select:focus,textarea:focus{
     </div>
     <div class="form-group">
       <label>Makine Türü *</label>
-      <select id="mEntCat"></select>
+      <select id="makEntCat"></select>
     </div>
     <div class="form-row">
       <div class="form-group">
@@ -2801,7 +2801,7 @@ function onMakineSaatFocus() {
 
 async function openMakineEntry() {
   const cats = S.makine?.categories || await api('GET', `/api/sites/${S.site.id}/makine/categories`);
-  const sel  = document.getElementById('mEntCat');
+  const sel  = document.getElementById('makEntCat');
   sel.innerHTML = cats.map(c => `<option value="${c.id}">${c.name}</option>`).join('');
   document.getElementById('mEntAdet').value      = '1';
   document.getElementById('mEntSaat').value      = '';
@@ -2817,7 +2817,7 @@ async function submitMakineEntry() {
   const saat   = tamGun ? null : document.getElementById('mEntSaat').value || null;
   const body   = {
     date:        S.makine?.date || new Date().toISOString().slice(0,10),
-    category_id: document.getElementById('mEntCat').value,
+    category_id: document.getElementById('makEntCat').value,
     adet:        parseInt(document.getElementById('mEntAdet').value) || 1,
     saat:        saat,
     notes:       document.getElementById('mEntNotes').value.trim(),
