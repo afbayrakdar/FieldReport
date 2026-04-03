@@ -66,7 +66,7 @@ body::after{
   55% {opacity:0.6;transform:translate(6%,-4%)  scale(0.9) }
   100%{opacity:0.85;transform:translate(-3%,-6%) scale(1.12)}
 }
-main,header,.modal-overlay{position:relative;z-index:1}
+main,header{position:relative;z-index:1}
 a{color:inherit;text-decoration:none}
 button{cursor:pointer;font-family:inherit}
 
@@ -683,15 +683,76 @@ input:focus,select:focus,textarea:focus{
 .tog-wrap input:checked + .tog-slider{background:var(--primary)}
 .tog-wrap input:checked + .tog-slider:before{transform:translateX(20px)}
 
-/* ── RESPONSIVE ── */
-@media(max-width:768px){
-  .main{padding:16px}
+/* ── TABS — WRAP ── */
+.tabs{flex-wrap:wrap}
+.tab{flex:1 0 auto;min-width:fit-content}
+.tab-mod-btn{flex-shrink:0}
+
+/* ── RESPONSIVE — TABLET ── */
+@media(max-width:900px){
   .stats-row{grid-template-columns:repeat(2,1fr)}
+  .summary-3col{grid-template-columns:1fr 1fr}
+  .finans-panels{grid-template-columns:1fr}
+  .finans-kpi-row{grid-template-columns:repeat(2,1fr)}
+}
+
+/* ── RESPONSIVE — MOBİL ── */
+@media(max-width:640px){
+  /* Genel */
+  .main{padding:12px 10px}
+  .header{padding:0 14px;height:52px}
+  .logo-name{font-size:0.95rem}
+  .logo-sub{display:none}
+
+  /* Butonlar */
+  .nav-btn{padding:5px 10px;font-size:0.75rem}
+  .btn-primary.header-new{display:none} /* "+ Yeni Saha" başlıkta gizle — admin'de var */
+
+  /* Stat kartlar: 2x2 */
+  .stats-row{grid-template-columns:repeat(2,1fr);gap:10px;margin-bottom:18px}
+  .stat-value{font-size:1.5rem}
+
+  /* Saha kartları */
+  .sites-grid{grid-template-columns:1fr;gap:12px}
+
+  /* Detay hero */
+  .detail-top{flex-wrap:wrap;gap:12px}
+  .detail-pct{font-size:2rem}
+  .detail-name{font-size:1.2rem}
+  .detail-metas{gap:10px}
+
+  /* Sekmeler — 2'li/3'lü satır */
+  .tabs{gap:2px;padding:3px}
+  .tab{flex:1 0 calc(33% - 4px);padding:7px 6px;font-size:0.72rem;border-radius:7px;text-align:center}
+  .tab-mod-btn{flex:0 0 auto;margin-left:0;font-size:0.7rem;padding:6px 8px}
+  .tab-mod-btn::before{display:none} /* ayraç çizgisi mobilde kaldırılıyor */
+
+  /* Özet 3-kolon → 1 kolon */
+  .summary-3col{grid-template-columns:1fr}
   .summary-grid{grid-template-columns:1fr}
+
+  /* Görev takibi grid — kalan/% gizle, dar ekranda sığmaz */
+  .wi-col-hide{display:none}
+
+  /* Admin */
   .admin-grid{grid-template-columns:1fr}
-  .report-stats{grid-template-columns:repeat(3,1fr)}
   .form-row{grid-template-columns:1fr}
-  .detail-top{flex-wrap:wrap}
+  .report-stats{grid-template-columns:repeat(2,1fr)}
+
+  /* Finans */
+  .finans-kpi-row{grid-template-columns:1fr}
+  .finans-panels{grid-template-columns:1fr}
+  .fpanel-stats{grid-template-columns:1fr 1fr}
+
+  /* Puantaj tablosu — yatay kaydırma */
+  .puan-table-wrap{overflow-x:auto}
+
+  /* Depo grid */
+  .depo-grid{grid-template-columns:repeat(2,1fr)}
+
+  /* Modal */
+  .modal{padding:18px 16px;border-radius:14px}
+  .modal-lg{max-width:100%}
 }
 
 /* ── GÖREV TAKİBİ — YENİ SÜTUNLAR ── */
@@ -809,7 +870,7 @@ input:focus,select:focus,textarea:focus{
   </div>
   <button class="nav-btn active" id="navDash"    onclick="navigate('dashboard')">Dashboard</button>
   <button class="nav-btn"        id="navAdmin"   onclick="navigate('admin')">Yönetim</button>
-  <button class="btn-primary"    onclick="openSiteModal()">+ Yeni Saha</button>
+  <button class="btn-primary header-new" onclick="openSiteModal()">+ Yeni Saha</button>
 </header>
 
 <!-- ── MAIN ── -->
@@ -1950,7 +2011,8 @@ function renderTasksTab() {
   });
 
   // grid tanımları
-  const HDR_GRID  = '1fr 72px 82px 88px 68px 44px 28px';
+  const isMobile  = window.innerWidth < 640;
+  const HDR_GRID  = isMobile ? '1fr 72px 80px 40px 28px' : '1fr 72px 82px 88px 68px 44px 28px';
   const ROW_GRID  = HDR_GRID;
 
   document.getElementById('tabContent').innerHTML = `
@@ -1979,10 +2041,10 @@ function renderTasksTab() {
               : `${hasNum ? `
                 <div style="display:grid;grid-template-columns:${HDR_GRID};gap:8px;padding:0 0 7px;border-bottom:1px solid rgba(255,255,255,0.07);margin-bottom:4px;align-items:end">
                   <div class="wi-hdr">İş Kalemi</div>
-                  <div class="wi-hdr wi-hdr-c">Planlanan</div>
-                  <div class="wi-hdr wi-hdr-c" style="color:var(--primary)">Bugün</div>
-                  <div class="wi-hdr wi-hdr-c">Toplam Yapılan</div>
-                  <div class="wi-hdr wi-hdr-c">Kalan</div>
+                  <div class="wi-hdr wi-hdr-c">Plan</div>
+                  ${!isMobile ? `<div class="wi-hdr wi-hdr-c" style="color:var(--sky)">Bugün</div>` : ''}
+                  <div class="wi-hdr wi-hdr-c">Yapılan</div>
+                  ${!isMobile ? `<div class="wi-hdr wi-hdr-c">Kalan</div>` : ''}
                   <div class="wi-hdr wi-hdr-c">%</div>
                   <div></div>
                 </div>` : ''}
@@ -2008,14 +2070,14 @@ function renderTasksTab() {
                   return `
                   <div class="task-item" id="wi_${it.id}" style="display:grid;grid-template-columns:${ROW_GRID};gap:8px;align-items:center">
                     <div class="task-item-name">${it.item_name}
-                      <span style="font-size:0.62rem;color:var(--muted);margin-left:3px">[${it.item_type}]</span>
+                      ${!isMobile ? `<span style="font-size:0.62rem;color:var(--muted);margin-left:3px">[${it.item_type}]</span>` : ''}
                     </div>
                     <input class="task-pct-input" style="width:100%;text-align:center;font-size:0.82rem" type="number"
                            id="wi_plan_${it.id}" value="${fmt(it.planned_qty,0)}" min="0" placeholder="0"
                            title="Planlanan miktarı düzenleyin, sonra Planı Kaydet">
-                    <div class="wi-today-cell">${todayQty > 0 ? `+${fmt(todayQty,0)}` : '—'}</div>
+                    ${!isMobile ? `<div class="wi-today-cell">${todayQty > 0 ? `+${fmt(todayQty,0)}` : '—'}</div>` : ''}
                     <div style="text-align:center;font-weight:700;color:var(--primary);font-size:0.88rem;padding:5px 0">${fmt(it.actual_qty,0)}</div>
-                    <div style="text-align:center;color:var(--muted);font-size:0.82rem;padding:5px 0">${fmt(remaining,0)}</div>
+                    ${!isMobile ? `<div style="text-align:center;color:var(--muted);font-size:0.82rem;padding:5px 0">${fmt(remaining,0)}</div>` : ''}
                     <div style="text-align:center;font-size:0.78rem;font-weight:700;color:${pct>=100?'var(--success)':'var(--text2)'}">%${fmt(pct,0)}</div>
                     <button class="fpayment-del" onclick="deleteWorkItem(${it.id})" title="Sil"><i class="ph ph-x"></i></button>
                   </div>`;
