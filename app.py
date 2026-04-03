@@ -809,6 +809,17 @@ def summarize_report_module(conn, sid, module_name, date):
 def build_report_module_summaries(conn, sid, date, selected_modules):
     return [summarize_report_module(conn, sid, name, date) for name in sanitize_selected_modules(selected_modules)]
 
+def safe_report_value(report, key, default=None):
+    if not report:
+        return default
+    try:
+        if key in report.keys():
+            value = report[key]
+            return default if value is None else value
+    except Exception:
+        pass
+    return default
+
 # ─── FRONTEND ──────────────────────────────────────────────────────────
 
 @app.route('/')
@@ -1335,7 +1346,7 @@ def pdf_report(sid):
         return jsonify({'error': 'Bulunamadı'}), 404
 
     report = conn.execute('SELECT * FROM daily_reports WHERE site_id=? AND report_date=?', (sid, date)).fetchone()
-    selected_modules = parse_selected_modules(report['selected_modules']) if report else []
+    selected_modules = parse_selected_modules(safe_report_value(report, 'selected_modules', '[]'))
     module_summaries = build_report_module_summaries(conn, sid, date, selected_modules)
     conn.close()
 
@@ -1374,19 +1385,22 @@ def pdf_report(sid):
 
     sec_title_v2('SAHA OZETI')
     if report:
-        kv_v2('Hava Durumu', report['weather'] or '-')
-        kv_v2('Calisma', 'Var' if report['worked'] else 'Yok')
-        if report['worked']:
+        kv_v2('Hava Durumu', safe_report_value(report, 'weather', '-'))
+        worked = bool(safe_report_value(report, 'worked', 1))
+        kv_v2('Calisma', 'Var' if worked else 'Yok')
+        if worked:
             saat_text = 'Belirtilmedi'
-            if report['work_start'] and report['work_end']:
-                saat_text = f"{report['work_start']} - {report['work_end']}"
-            elif report['work_start']:
-                saat_text = report['work_start']
-            elif report['work_end']:
-                saat_text = report['work_end']
+            work_start = safe_report_value(report, 'work_start', '')
+            work_end = safe_report_value(report, 'work_end', '')
+            if work_start and work_end:
+                saat_text = f"{work_start} - {work_end}"
+            elif work_start:
+                saat_text = work_start
+            elif work_end:
+                saat_text = work_end
             kv_v2('Calisma Saatleri', saat_text)
-        elif report['no_work_reason']:
-            kv_v2('Calisilmama Sebebi', report['no_work_reason'])
+        elif safe_report_value(report, 'no_work_reason', ''):
+            kv_v2('Calisilmama Sebebi', safe_report_value(report, 'no_work_reason', ''))
     else:
         pdf.set_text_color(160, 160, 160)
         pdf.set_font('Helvetica', 'I', 10)
@@ -1414,7 +1428,7 @@ def pdf_report(sid):
     now_str = datetime.now().strftime('%d.%m.%Y %H:%M')
     pdf.cell(0, 5, f"Olusturulma: {now_str}", align='C')
 
-    pdf_bytes = pdf.output()
+    pdf_bytes = bytes(pdf.output())
     safe_name = tr(site['name']).replace(' ', '_')
     download_name = f"rapor_{safe_name}_{date}.pdf"
     return send_file(io.BytesIO(pdf_bytes), mimetype='application/pdf',
