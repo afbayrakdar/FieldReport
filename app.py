@@ -1,6 +1,6 @@
 from flask import Flask, jsonify, request, send_file
 from flask_cors import CORS
-import sqlite3, os, io
+import sqlite3, os, io, json
 from datetime import datetime
 from fpdf import FPDF
 import openpyxl
@@ -16,6 +16,14 @@ if _db_dir:
     os.makedirs(_db_dir, exist_ok=True)
 
 AVAILABLE_MODULES = ['puantaj', 'muhasebe', 'beton', 'makine', 'depo']
+
+REPORT_MODULE_LABELS = {
+    'puantaj': 'Puantaj',
+    'muhasebe': 'Muhasebe',
+    'beton': 'Beton',
+    'makine': 'Makine',
+    'depo': 'Depo',
+}
 
 DEFAULT_PUANTAJ_CATEGORIES = [
     ('Beden İşçisi',   1),
@@ -165,6 +173,12 @@ def init_db():
             workers     INTEGER DEFAULT 0,
             foremen     INTEGER DEFAULT 0,
             notes       TEXT    DEFAULT '',
+            weather     TEXT    DEFAULT '',
+            worked      INTEGER DEFAULT 1,
+            no_work_reason TEXT DEFAULT '',
+            work_start  TEXT    DEFAULT '',
+            work_end    TEXT    DEFAULT '',
+            selected_modules TEXT DEFAULT '[]',
             FOREIGN KEY (site_id) REFERENCES sites(id) ON DELETE CASCADE
         );
         CREATE TABLE IF NOT EXISTS daily_materials (
@@ -361,6 +375,19 @@ def migrate_db():
                 FOREIGN KEY (site_id)     REFERENCES sites(id)           ON DELETE CASCADE,
                 FOREIGN KEY (category_id) REFERENCES makine_categories(id) ON DELETE CASCADE
             )''')
+    report_cols = [r[1] for r in conn.execute("PRAGMA table_info(daily_reports)").fetchall()]
+    if 'weather' not in report_cols:
+        conn.execute("ALTER TABLE daily_reports ADD COLUMN weather TEXT DEFAULT ''")
+    if 'worked' not in report_cols:
+        conn.execute("ALTER TABLE daily_reports ADD COLUMN worked INTEGER DEFAULT 1")
+    if 'no_work_reason' not in report_cols:
+        conn.execute("ALTER TABLE daily_reports ADD COLUMN no_work_reason TEXT DEFAULT ''")
+    if 'work_start' not in report_cols:
+        conn.execute("ALTER TABLE daily_reports ADD COLUMN work_start TEXT DEFAULT ''")
+    if 'work_end' not in report_cols:
+        conn.execute("ALTER TABLE daily_reports ADD COLUMN work_end TEXT DEFAULT ''")
+    if 'selected_modules' not in report_cols:
+        conn.execute("ALTER TABLE daily_reports ADD COLUMN selected_modules TEXT DEFAULT '[]'")
     conn.commit()
     conn.close()
 
@@ -518,6 +545,269 @@ def tr(text):
         text = text.replace(k, v)
     # Drop any remaining non-Latin-1 characters (instead of crashing)
     return text.encode('latin-1', errors='replace').decode('latin-1')
+
+def parse_selected_modules(raw_value):
+    if not raw_value:
+        return []
+    try:
+        values = json.loads(raw_value)
+    except Exception:
+        return []
+    if not isinstance(values, list):
+        return []
+    seen = set()
+    result = []
+    for name in values:
+        if name in AVAILABLE_MODULES and name not in seen:
+            seen.add(name)
+            result.append(name)
+    return result
+
+def sanitize_selected_modules(values):
+    seen = set()
+    result = []
+    for name in values or []:
+        if name in AVAILABLE_MODULES and name not in seen:
+            seen.add(name)
+            result.append(name)
+    return result
+
+def fmt_report_number(value, dec=0):
+    if value is None:
+        value = 0
+    value = float(value)
+    text = f"{value:,.{dec}f}"
+    return text.replace(',', 'X').replace('.', ',').replace('X', '.')
+
+def fmt_report_currency(value):
+    return f"₺{fmt_report_number(value, 2)}"
+
+def build_module_summary(module_name, label, daily_headline, daily_caption, total_headline, total_caption,
+                         daily_lines=None, total_lines=None):
+    return {
+        'module': module_name,
+        'label': label,
+        'daily_headline': daily_headline,
+        'daily_caption': daily_caption,
+        'daily_lines': daily_lines or [],
+        'total_headline': total_headline,
+        'total_caption': total_caption,
+        'total_lines': total_lines or [],
+    }
+
+def get_site_modules_map(conn, sid):
+    rows = conn.execute('SELECT module_name, enabled FROM site_modules WHERE site_id=?', (sid,)).fetchall()
+    data = {row['module_name']: bool(row['enabled']) for row in rows}
+    return {name: data.get(name, False) for name in AVAILABLE_MODULES}
+
+def summarize_report_module(conn, sid, module_name, date):
+    label = REPORT_MODULE_LABELS.get(module_name, module_name.title())
+
+    if module_name == 'puantaj':
+        daily_rows = conn.execute('''
+            SELECT c.name, SUM(e.count) AS total
+            FROM puantaj_entries e
+            JOIN puantaj_categories c ON c.id = e.category_id
+            WHERE e.site_id=? AND e.date=?
+            GROUP BY e.category_id, c.name
+            ORDER BY total DESC, c.name ASC
+        ''', (sid, date)).fetchall()
+        total_rows = conn.execute('''
+            SELECT c.name, SUM(e.count) AS total
+            FROM puantaj_entries e
+            JOIN puantaj_categories c ON c.id = e.category_id
+            WHERE e.site_id=? AND e.date<=?
+            GROUP BY e.category_id, c.name
+            ORDER BY total DESC, c.name ASC
+        ''', (sid, date)).fetchall()
+        daily_total = int(sum((row['total'] or 0) for row in daily_rows))
+        total_total = int(sum((row['total'] or 0) for row in total_rows))
+        return build_module_summary(
+            module_name, label,
+            f"{daily_total} kisi",
+            'Bugun personel girisi' if daily_total else 'Bugun personel kaydi yok',
+            f"{total_total} adam/gun",
+            'Baslangictan bugune birikimli' if total_total else 'Toplam personel kaydi yok',
+            [f"{tr(row['name'])}: {int(row['total'])}" for row in daily_rows[:3]],
+            [f"{tr(row['name'])}: {int(row['total'])}" for row in total_rows[:3]],
+        )
+
+    if module_name == 'muhasebe':
+        daily = conn.execute('''
+            SELECT COALESCE(SUM(amount),0) AS amount, COUNT(*) AS cnt
+            FROM muhasebe_entries
+            WHERE site_id=? AND date=?
+        ''', (sid, date)).fetchone()
+        total = conn.execute('''
+            SELECT COALESCE(SUM(amount),0) AS amount, COUNT(*) AS cnt
+            FROM muhasebe_entries
+            WHERE site_id=? AND date<=?
+        ''', (sid, date)).fetchone()
+        daily_rows = conn.execute('''
+            SELECT c.name, SUM(e.amount) AS total
+            FROM muhasebe_entries e
+            JOIN muhasebe_categories c ON c.id = e.category_id
+            WHERE e.site_id=? AND e.date=?
+            GROUP BY e.category_id, c.name
+            ORDER BY total DESC, c.name ASC
+        ''', (sid, date)).fetchall()
+        total_rows = conn.execute('''
+            SELECT c.name, SUM(e.amount) AS total
+            FROM muhasebe_entries e
+            JOIN muhasebe_categories c ON c.id = e.category_id
+            WHERE e.site_id=? AND e.date<=?
+            GROUP BY e.category_id, c.name
+            ORDER BY total DESC, c.name ASC
+        ''', (sid, date)).fetchall()
+        return build_module_summary(
+            module_name, label,
+            fmt_report_currency(daily['amount']),
+            f"{daily['cnt']} gider kaydi" if daily['cnt'] else 'Bugun gider yok',
+            fmt_report_currency(total['amount']),
+            f"{total['cnt']} gider kaydi" if total['cnt'] else 'Toplam gider yok',
+            [f"{tr(row['name'])}: {fmt_report_currency(row['total'])}" for row in daily_rows[:3]],
+            [f"{tr(row['name'])}: {fmt_report_currency(row['total'])}" for row in total_rows[:3]],
+        )
+
+    if module_name == 'beton':
+        daily = conn.execute('''
+            SELECT COALESCE(SUM(m3),0) AS total_m3, COUNT(*) AS cnt
+            FROM beton_entries
+            WHERE site_id=? AND date=?
+        ''', (sid, date)).fetchone()
+        total = conn.execute('''
+            SELECT COALESCE(SUM(m3),0) AS total_m3, COUNT(*) AS cnt
+            FROM beton_entries
+            WHERE site_id=? AND date<=?
+        ''', (sid, date)).fetchone()
+        daily_rows = conn.execute('''
+            SELECT kullanim, SUM(m3) AS total
+            FROM beton_entries
+            WHERE site_id=? AND date=? AND kullanim != ''
+            GROUP BY kullanim
+            ORDER BY total DESC, kullanim ASC
+        ''', (sid, date)).fetchall()
+        total_rows = conn.execute('''
+            SELECT kullanim, SUM(m3) AS total
+            FROM beton_entries
+            WHERE site_id=? AND date<=? AND kullanim != ''
+            GROUP BY kullanim
+            ORDER BY total DESC, kullanim ASC
+        ''', (sid, date)).fetchall()
+        return build_module_summary(
+            module_name, label,
+            f"{fmt_report_number(daily['total_m3'], 1)} m3",
+            f"{daily['cnt']} sevkiyat" if daily['cnt'] else 'Bugun beton girisi yok',
+            f"{fmt_report_number(total['total_m3'], 1)} m3",
+            f"{total['cnt']} sevkiyat" if total['cnt'] else 'Toplam beton yok',
+            [f"{tr(row['kullanim'])}: {fmt_report_number(row['total'], 1)} m3" for row in daily_rows[:3]],
+            [f"{tr(row['kullanim'])}: {fmt_report_number(row['total'], 1)} m3" for row in total_rows[:3]],
+        )
+
+    if module_name == 'makine':
+        daily = conn.execute('''
+            SELECT COALESCE(SUM(adet),0) AS total_adet,
+                   COALESCE(SUM(COALESCE(saat,0)),0) AS total_saat,
+                   COUNT(*) AS cnt
+            FROM makine_entries
+            WHERE site_id=? AND date=?
+        ''', (sid, date)).fetchone()
+        total = conn.execute('''
+            SELECT COALESCE(SUM(adet),0) AS total_adet,
+                   COALESCE(SUM(COALESCE(saat,0)),0) AS total_saat,
+                   COUNT(*) AS cnt
+            FROM makine_entries
+            WHERE site_id=? AND date<=?
+        ''', (sid, date)).fetchone()
+        daily_rows = conn.execute('''
+            SELECT c.name, SUM(e.adet) AS total
+            FROM makine_entries e
+            JOIN makine_categories c ON c.id = e.category_id
+            WHERE e.site_id=? AND e.date=?
+            GROUP BY e.category_id, c.name
+            ORDER BY total DESC, c.name ASC
+        ''', (sid, date)).fetchall()
+        total_rows = conn.execute('''
+            SELECT c.name, SUM(e.adet) AS total
+            FROM makine_entries e
+            JOIN makine_categories c ON c.id = e.category_id
+            WHERE e.site_id=? AND e.date<=?
+            GROUP BY e.category_id, c.name
+            ORDER BY total DESC, c.name ASC
+        ''', (sid, date)).fetchall()
+        daily_caption = f"{daily['cnt']} kayit"
+        if daily['total_saat']:
+            daily_caption += f" • {fmt_report_number(daily['total_saat'], 1)} saat"
+        total_caption = f"{total['cnt']} kayit"
+        if total['total_saat']:
+            total_caption += f" • {fmt_report_number(total['total_saat'], 1)} saat"
+        return build_module_summary(
+            module_name, label,
+            f"{int(daily['total_adet'])} adet",
+            daily_caption if daily['cnt'] else 'Bugun makine girisi yok',
+            f"{int(total['total_adet'])} adet",
+            total_caption if total['cnt'] else 'Toplam makine kaydi yok',
+            [f"{tr(row['name'])}: {int(row['total'])} adet" for row in daily_rows[:3]],
+            [f"{tr(row['name'])}: {int(row['total'])} adet" for row in total_rows[:3]],
+        )
+
+    if module_name == 'depo':
+        daily = conn.execute('''
+            SELECT COUNT(*) AS cnt,
+                   COALESCE(SUM(CASE WHEN quantity > 0 THEN quantity ELSE 0 END),0) AS qty_in,
+                   COALESCE(SUM(CASE WHEN quantity < 0 THEN -quantity ELSE 0 END),0) AS qty_out
+            FROM depo_transactions
+            WHERE site_id=? AND date=?
+        ''', (sid, date)).fetchone()
+        total = conn.execute('''
+            SELECT COUNT(*) AS cnt,
+                   COALESCE(SUM(CASE WHEN quantity > 0 THEN quantity ELSE 0 END),0) AS qty_in,
+                   COALESCE(SUM(CASE WHEN quantity < 0 THEN -quantity ELSE 0 END),0) AS qty_out
+            FROM depo_transactions
+            WHERE site_id=? AND date<=?
+        ''', (sid, date)).fetchone()
+        daily_rows = conn.execute('''
+            SELECT i.name, SUM(ABS(t.quantity)) AS total
+            FROM depo_transactions t
+            JOIN depo_items i ON i.id = t.item_id
+            WHERE t.site_id=? AND t.date=?
+            GROUP BY t.item_id, i.name
+            ORDER BY total DESC, i.name ASC
+        ''', (sid, date)).fetchall()
+        total_rows = conn.execute('''
+            SELECT i.name, SUM(ABS(t.quantity)) AS total
+            FROM depo_transactions t
+            JOIN depo_items i ON i.id = t.item_id
+            WHERE t.site_id=? AND t.date<=?
+            GROUP BY t.item_id, i.name
+            ORDER BY total DESC, i.name ASC
+        ''', (sid, date)).fetchall()
+        return build_module_summary(
+            module_name, label,
+            f"{daily['cnt']} hareket",
+            'Bugun stok akisi' if daily['cnt'] else 'Bugun depo hareketi yok',
+            f"{total['cnt']} hareket",
+            'Baslangictan bugune birikimli' if total['cnt'] else 'Toplam depo hareketi yok',
+            [
+                f"Giris: {fmt_report_number(daily['qty_in'], 1)}",
+                f"Cikis: {fmt_report_number(daily['qty_out'], 1)}",
+                *[f"{tr(row['name'])}: {fmt_report_number(row['total'], 1)}" for row in daily_rows[:2]],
+            ],
+            [
+                f"Giris: {fmt_report_number(total['qty_in'], 1)}",
+                f"Cikis: {fmt_report_number(total['qty_out'], 1)}",
+                *[f"{tr(row['name'])}: {fmt_report_number(row['total'], 1)}" for row in total_rows[:2]],
+            ],
+        )
+
+    return build_module_summary(
+        module_name, label,
+        '0', 'Bugun veri yok',
+        '0', 'Toplam veri yok',
+    )
+
+def build_report_module_summaries(conn, sid, date, selected_modules):
+    return [summarize_report_module(conn, sid, name, date) for name in sanitize_selected_modules(selected_modules)]
 
 # ─── FRONTEND ──────────────────────────────────────────────────────────
 
@@ -963,6 +1253,7 @@ def delete_shipment(sid, ship_id):
 @app.route('/api/sites/<int:sid>/reports', methods=['GET'])
 def get_reports(sid):
     conn = get_db()
+    enabled_modules = get_site_modules_map(conn, sid)
     reports = conn.execute(
         'SELECT * FROM daily_reports WHERE site_id=? ORDER BY report_date DESC', (sid,)
     ).fetchall()
@@ -976,31 +1267,53 @@ def get_reports(sid):
             WHERE dm.report_id=?
         ''', (r['id'],)).fetchall()
         rd['materials'] = [dict(m) for m in mats]
+        rd['worked'] = bool(rd.get('worked', 1))
+        rd['selected_modules'] = parse_selected_modules(rd.get('selected_modules'))
+        rd['module_summaries'] = build_report_module_summaries(conn, sid, r['report_date'], rd['selected_modules'])
         result.append(rd)
     conn.close()
-    return jsonify(result)
+    return jsonify({
+        'reports': result,
+        'available_modules': [
+            {'id': name, 'label': REPORT_MODULE_LABELS.get(name, name.title())}
+            for name in AVAILABLE_MODULES if enabled_modules.get(name)
+        ]
+    })
 
 @app.route('/api/sites/<int:sid>/reports', methods=['POST'])
 def add_report(sid):
-    d = request.json
+    d = request.json or {}
+    if not d.get('report_date'):
+        return jsonify({'error': 'report_date required'}), 400
+    selected_modules = sanitize_selected_modules(d.get('selected_modules', []))
+    worked = 1 if d.get('worked', True) else 0
+    no_work_reason = (d.get('no_work_reason') or '').strip()
+    work_start = (d.get('work_start') or '').strip() if worked else ''
+    work_end = (d.get('work_end') or '').strip() if worked else ''
     conn = get_db()
     c = conn.cursor()
     existing = c.execute('SELECT id FROM daily_reports WHERE site_id=? AND report_date=?',
                          (sid, d['report_date'])).fetchone()
     if existing:
         c.execute('''UPDATE daily_reports
-                     SET footings=?, ag_cable=?, og_cable=?, workers=?, foremen=?, notes=?
+                     SET footings=?, ag_cable=?, og_cable=?, workers=?, foremen=?, notes=?,
+                         weather=?, worked=?, no_work_reason=?, work_start=?, work_end=?, selected_modules=?
                      WHERE id=?''',
                   (d.get('footings', 0), d.get('ag_cable', 0), d.get('og_cable', 0),
-                   d.get('workers', 0), d.get('foremen', 0), d.get('notes', ''), existing['id']))
+                   d.get('workers', 0), d.get('foremen', 0), d.get('notes', ''),
+                   (d.get('weather') or '').strip(), worked, no_work_reason,
+                   work_start, work_end, json.dumps(selected_modules, ensure_ascii=False), existing['id']))
         report_id = existing['id']
         c.execute('DELETE FROM daily_materials WHERE report_id=?', (report_id,))
     else:
         c.execute('''INSERT INTO daily_reports
-                     (site_id, report_date, footings, ag_cable, og_cable, workers, foremen, notes)
-                     VALUES (?,?,?,?,?,?,?,?)''',
+                     (site_id, report_date, footings, ag_cable, og_cable, workers, foremen, notes,
+                      weather, worked, no_work_reason, work_start, work_end, selected_modules)
+                     VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)''',
                   (sid, d['report_date'], d.get('footings', 0), d.get('ag_cable', 0),
-                   d.get('og_cable', 0), d.get('workers', 0), d.get('foremen', 0), d.get('notes', '')))
+                   d.get('og_cable', 0), d.get('workers', 0), d.get('foremen', 0), d.get('notes', ''),
+                   (d.get('weather') or '').strip(), worked, no_work_reason,
+                   work_start, work_end, json.dumps(selected_modules, ensure_ascii=False)))
         report_id = c.lastrowid
     for mat in d.get('materials', []):
         if mat.get('quantity', 0) > 0:
@@ -1021,39 +1334,91 @@ def pdf_report(sid):
         conn.close()
         return jsonify({'error': 'Bulunamadı'}), 404
 
-    report    = conn.execute('SELECT * FROM daily_reports WHERE site_id=? AND report_date=?', (sid, date)).fetchone()
-    daily_mats = []
-    if report:
-        daily_mats = conn.execute('''
-            SELECT dm.quantity, b.material_name, b.unit
-            FROM daily_materials dm JOIN bom_items b ON dm.bom_item_id=b.id
-            WHERE dm.report_id=?
-        ''', (report['id'],)).fetchall()
-
-    cum = conn.execute('''
-        SELECT COALESCE(SUM(footings),0) as f,  COALESCE(SUM(ag_cable),0) as ag,
-               COALESCE(SUM(og_cable),0) as og, COALESCE(SUM(workers),0) as w,
-               COALESCE(SUM(foremen),0) as fr
-        FROM daily_reports WHERE site_id=? AND report_date<=?
-    ''', (sid, date)).fetchone()
-
-    bom      = conn.execute('SELECT * FROM bom_items WHERE site_id=?', (sid,)).fetchall()
-    bom_status = []
-    for item in bom:
-        shipped = conn.execute(
-            'SELECT COALESCE(SUM(quantity),0) as t FROM shipments WHERE bom_item_id=? AND date<=?',
-            (item['id'], date)
-        ).fetchone()['t']
-        bom_status.append({
-            'name': item['material_name'], 'unit': item['unit'],
-            'planned': item['planned_qty'],   'shipped': shipped,
-            'remaining': max(0, item['planned_qty'] - shipped),
-            'pct': round(shipped / item['planned_qty'] * 100 if item['planned_qty'] > 0 else 0, 1)
-        })
-    work_items_all = conn.execute(
-        'SELECT * FROM work_items WHERE site_id=? ORDER BY section_id, id', (sid,)
-    ).fetchall()
+    report = conn.execute('SELECT * FROM daily_reports WHERE site_id=? AND report_date=?', (sid, date)).fetchone()
+    selected_modules = parse_selected_modules(report['selected_modules']) if report else []
+    module_summaries = build_report_module_summaries(conn, sid, date, selected_modules)
     conn.close()
+
+    pdf = FPDF()
+    pdf.set_auto_page_break(auto=True, margin=15)
+    pdf.add_page()
+
+    pdf.set_fill_color(30, 64, 175)
+    pdf.rect(0, 0, 210, 30, 'F')
+    pdf.set_font('Helvetica', 'B', 16)
+    pdf.set_text_color(255, 255, 255)
+    pdf.set_y(9)
+    pdf.cell(0, 8, tr(site['name']), align='C', new_x='LMARGIN', new_y='NEXT')
+    pdf.set_font('Helvetica', '', 9)
+    d_parts = date.split('-')
+    d_fmt = f"{d_parts[2]}.{d_parts[1]}.{d_parts[0]}" if len(d_parts) == 3 else date
+    pdf.cell(0, 5, f"Gunluk Rapor - {d_fmt}", align='C', new_x='LMARGIN', new_y='NEXT')
+    pdf.set_y(34)
+
+    def sec_title_v2(title):
+        pdf.set_font('Helvetica', 'B', 10)
+        pdf.set_text_color(30, 64, 175)
+        pdf.set_fill_color(239, 246, 255)
+        pdf.cell(0, 7, title, fill=True, new_x='LMARGIN', new_y='NEXT')
+        pdf.ln(1)
+        pdf.set_text_color(50, 50, 50)
+        pdf.set_font('Helvetica', '', 10)
+
+    def kv_v2(label, value):
+        pdf.set_font('Helvetica', '', 10)
+        pdf.set_text_color(90, 90, 90)
+        pdf.cell(55, 6, tr(label) + ':', new_x='RIGHT', new_y='LAST')
+        pdf.set_font('Helvetica', 'B', 10)
+        pdf.set_text_color(20, 20, 20)
+        pdf.multi_cell(0, 6, tr(str(value)))
+
+    sec_title_v2('SAHA OZETI')
+    if report:
+        kv_v2('Hava Durumu', report['weather'] or '-')
+        kv_v2('Calisma', 'Var' if report['worked'] else 'Yok')
+        if report['worked']:
+            saat_text = 'Belirtilmedi'
+            if report['work_start'] and report['work_end']:
+                saat_text = f"{report['work_start']} - {report['work_end']}"
+            elif report['work_start']:
+                saat_text = report['work_start']
+            elif report['work_end']:
+                saat_text = report['work_end']
+            kv_v2('Calisma Saatleri', saat_text)
+        elif report['no_work_reason']:
+            kv_v2('Calisilmama Sebebi', report['no_work_reason'])
+    else:
+        pdf.set_text_color(160, 160, 160)
+        pdf.set_font('Helvetica', 'I', 10)
+        pdf.cell(0, 6, 'Bu tarih icin rapor girilmemis.', new_x='LMARGIN', new_y='NEXT')
+    pdf.ln(3)
+
+    if module_summaries:
+        for summary in module_summaries:
+            sec_title_v2(f"{tr(summary['label']).upper()} OZETI")
+            kv_v2('Bugun', f"{summary['daily_headline']} ({summary['daily_caption']})")
+            for line in summary.get('daily_lines', []):
+                kv_v2('Detay', line)
+            kv_v2('Toplam', f"{summary['total_headline']} ({summary['total_caption']})")
+            for line in summary.get('total_lines', []):
+                kv_v2('Detay', line)
+            pdf.ln(2)
+    elif report:
+        pdf.set_font('Helvetica', 'I', 9)
+        pdf.set_text_color(110, 110, 110)
+        pdf.cell(0, 5, 'Bu rapor icin modul secilmemis.', new_x='LMARGIN', new_y='NEXT')
+
+    pdf.ln(8)
+    pdf.set_font('Helvetica', 'I', 8)
+    pdf.set_text_color(160, 160, 160)
+    now_str = datetime.now().strftime('%d.%m.%Y %H:%M')
+    pdf.cell(0, 5, f"Olusturulma: {now_str}", align='C')
+
+    pdf_bytes = pdf.output()
+    safe_name = tr(site['name']).replace(' ', '_')
+    download_name = f"rapor_{safe_name}_{date}.pdf"
+    return send_file(io.BytesIO(pdf_bytes), mimetype='application/pdf',
+                     as_attachment=True, download_name=download_name)
 
     # ── Build PDF ──────────────────────────────────────────────────────
     pdf = FPDF()

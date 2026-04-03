@@ -300,16 +300,36 @@ tr:hover td{background:rgba(59,130,246,0.04)}
 /* ── REPORTS TAB ── */
 .reports-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:16px}
 .report-list{display:flex;flex-direction:column;gap:10px}
-.report-card{background:var(--surface);border:1px solid var(--border2);border-radius:var(--radius);padding:16px 20px}
-.report-card-top{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
+.report-card{background:linear-gradient(180deg, rgba(15,23,42,0.88), rgba(15,23,42,0.72));border:1px solid rgba(148,163,184,0.16);border-radius:var(--radius);padding:18px 20px;box-shadow:0 12px 28px rgba(2,6,23,0.18)}
+.report-card-top{display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:14px;gap:12px}
 .report-date{font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:0.95rem;color:var(--text)}
 .report-actions{display:flex;gap:8px}
-.report-stats{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin-bottom:10px}
-.rstat{text-align:center}
-.rstat-val{font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:1.1rem;color:var(--primary)}
-.rstat-lbl{font-size:0.65rem;color:var(--muted)}
-.report-mats{display:flex;flex-wrap:wrap;gap:6px}
-.mat-chip{background:var(--primary-dim);border:1px solid var(--primary-brd);border-radius:6px;padding:3px 10px;font-size:0.72rem;color:var(--primary)}
+.report-meta{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.report-pill{display:inline-flex;align-items:center;gap:6px;padding:6px 10px;border-radius:999px;border:1px solid rgba(148,163,184,0.16);background:rgba(15,23,42,0.46);font-size:0.72rem;color:var(--text2)}
+.report-pill strong{color:var(--text)}
+.report-modules{display:flex;flex-wrap:wrap;gap:6px;margin:14px 0 10px}
+.report-module-chip{background:rgba(59,130,246,0.14);border:1px solid rgba(59,130,246,0.25);border-radius:999px;padding:5px 10px;font-size:0.7rem;color:#93C5FD}
+.report-summary-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.report-summary-card{background:rgba(255,255,255,0.03);border:1px solid rgba(148,163,184,0.12);border-radius:16px;padding:14px}
+.report-summary-top{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px}
+.report-summary-name{font-size:0.82rem;font-weight:700;color:var(--text);letter-spacing:0.02em}
+.report-duo{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.report-duo-box{background:rgba(11,25,41,0.6);border:1px solid rgba(148,163,184,0.1);border-radius:12px;padding:12px}
+.report-duo-kicker{font-size:0.64rem;color:var(--muted);text-transform:uppercase;letter-spacing:0.06em;margin-bottom:4px}
+.report-duo-val{font-family:'Space Grotesk',sans-serif;font-size:1rem;font-weight:700;color:var(--text)}
+.report-duo-cap{font-size:0.72rem;color:var(--text2);margin-top:2px}
+.report-lines{display:flex;flex-direction:column;gap:4px;margin-top:8px}
+.report-line{font-size:0.72rem;color:var(--muted)}
+.report-empty{padding:28px 14px;text-align:center;color:var(--muted);font-size:0.84rem;border:1px dashed rgba(148,163,184,0.18);border-radius:var(--radius-sm)}
+.report-module-picker{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.report-module-option{display:flex;align-items:flex-start;gap:10px;padding:12px 14px;border-radius:14px;border:1px solid rgba(148,163,184,0.12);background:rgba(15,23,42,0.5);cursor:pointer;transition:border-color 0.15s, transform 0.15s, background 0.15s}
+.report-module-option:hover{border-color:rgba(59,130,246,0.35);transform:translateY(-1px)}
+.report-module-option input{margin-top:3px}
+.report-module-title{font-size:0.8rem;font-weight:700;color:var(--text)}
+.report-module-desc{font-size:0.7rem;color:var(--muted);margin-top:3px}
+.report-radio-row{display:flex;gap:10px;flex-wrap:wrap}
+.report-radio{display:flex;align-items:center;gap:8px;padding:10px 12px;border-radius:12px;border:1px solid rgba(148,163,184,0.12);background:rgba(15,23,42,0.44);cursor:pointer}
+.report-radio input{width:auto}
 
 /* ── ADMIN VIEW ── */
 .admin-grid{display:grid;grid-template-columns:1fr 2fr;gap:20px}
@@ -317,7 +337,7 @@ tr:hover td{background:rgba(59,130,246,0.04)}
 .form-title{font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:0.95rem;color:var(--text);margin-bottom:18px}
 .form-group{margin-bottom:14px}
 label{display:block;font-size:0.74rem;font-weight:600;color:var(--text2);margin-bottom:6px}
-input[type=text],input[type=number],input[type=date],select,textarea{
+input[type=text],input[type=number],input[type=date],input[type=time],select,textarea{
   width:100%;
   background:rgba(11,25,41,0.60);
   border:1px solid rgba(255,255,255,0.09);
@@ -737,7 +757,9 @@ input:focus,select:focus,textarea:focus{
   /* Admin */
   .admin-grid{grid-template-columns:1fr}
   .form-row{grid-template-columns:1fr}
-  .report-stats{grid-template-columns:repeat(2,1fr)}
+  .report-summary-grid{grid-template-columns:1fr}
+  .report-duo{grid-template-columns:1fr}
+  .report-module-picker{grid-template-columns:1fr}
 
   /* Finans */
   .finans-kpi-row{grid-template-columns:1fr}
@@ -1032,38 +1054,44 @@ input:focus,select:focus,textarea:focus{
       <label>Tarih</label>
       <input type="date" id="reportDate">
     </div>
-    <div class="divider"></div>
-    <div style="margin-bottom:12px;font-size:0.78rem;font-weight:700;color:var(--text2);text-transform:uppercase;letter-spacing:0.06em">İnşaat Verileri</div>
-    <div class="form-row">
-      <div class="form-group">
-        <label>Betonlanan Ayak (adet)</label>
-        <input type="number" id="repFootings" placeholder="0" min="0">
-      </div>
-      <div class="form-group">
-        <label>AG Kablo (metre)</label>
-        <input type="number" id="repAG" placeholder="0" step="any" min="0">
-      </div>
-    </div>
-    <div class="form-row">
-      <div class="form-group">
-        <label>OG Kablo (metre)</label>
-        <input type="number" id="repOG" placeholder="0" step="any" min="0">
-      </div>
-      <div class="form-group">
-        <label>Çalışan İşçi Sayısı</label>
-        <input type="number" id="repWorkers" placeholder="0" min="0">
-      </div>
-    </div>
-    <div class="form-group" style="max-width:200px">
-      <label>Çalışan Formen Sayısı</label>
-      <input type="number" id="repForemen" placeholder="0" min="0">
-    </div>
-    <div class="divider"></div>
-    <div style="margin-bottom:10px;font-size:0.78rem;font-weight:700;color:var(--text2);text-transform:uppercase;letter-spacing:0.06em">O Gün Gelen Malzemeler</div>
-    <div class="bom-mat-rows" id="reportMatRows"></div>
     <div class="form-group">
-      <label>Notlar</label>
-      <textarea id="repNotes" rows="2" placeholder="Günlük not…" style="resize:none"></textarea>
+      <label>Hava Durumu</label>
+      <input type="text" id="repWeather" placeholder="Açık, parçalı bulutlu, yağışlı…">
+    </div>
+    <div class="form-group">
+      <label>Çalışma Durumu</label>
+      <div class="report-radio-row">
+        <label class="report-radio">
+          <input type="radio" name="repWorked" value="yes" checked onchange="toggleReportWorkState()">
+          <span>Çalışma vardı</span>
+        </label>
+        <label class="report-radio">
+          <input type="radio" name="repWorked" value="no" onchange="toggleReportWorkState()">
+          <span>Çalışma olmadı</span>
+        </label>
+      </div>
+    </div>
+    <div id="reportWorkHoursWrap">
+      <div class="form-row">
+        <div class="form-group">
+          <label>Başlangıç Saati</label>
+          <input type="time" id="repWorkStart">
+        </div>
+        <div class="form-group">
+          <label>Bitiş Saati</label>
+          <input type="time" id="repWorkEnd">
+        </div>
+      </div>
+    </div>
+    <div class="form-group" id="reportNoWorkReasonWrap" style="display:none">
+      <label>Çalışılmadıysa Sebebi</label>
+      <textarea id="repNoWorkReason" rows="2" placeholder="Hava koşulları, bekleyen onay, saha erişimi…" style="resize:none"></textarea>
+    </div>
+    <div class="divider"></div>
+    <div style="margin-bottom:10px;font-size:0.78rem;font-weight:700;color:var(--text2);text-transform:uppercase;letter-spacing:0.06em">Raporda Gösterilecek Modüller</div>
+    <div id="reportModuleOptions" class="report-module-picker"></div>
+    <div style="font-size:0.74rem;color:var(--muted);margin-top:10px">
+      Seçtiğin modüller için raporda hem bugünkü kayıtlar hem de bugüne kadarki toplamlar gösterilir.
     </div>
     <div class="modal-footer">
       <button class="btn-ghost" onclick="closeModal('modalReport')">İptal</button>
@@ -1592,6 +1620,7 @@ const S = {
   bom: [],
   shipments: [],
   reports: [],
+  reportModuleOptions: [],
   finance: null,
   puantaj: null,
   muhasebe: null,
@@ -1734,7 +1763,7 @@ function renderDashboard() {
 
 // ── DETAIL ────────────────────────────────────────────────────────────
 async function loadDetail(siteId) {
-  S.workItems = null; S.bom = []; S.shipments = []; S.reports = []; S.puantaj = null;
+  S.workItems = null; S.bom = []; S.shipments = []; S.reports = []; S.reportModuleOptions = []; S.puantaj = null;
   [S.site, S.bom, S.workItems, S.modules] = await Promise.all([
     api('GET', `/api/sites/${siteId}`),
     api('GET', `/api/sites/${siteId}/bom`),
@@ -1847,7 +1876,9 @@ async function loadTabData(tab) {
   }
   if (tab === 'reports') {
     S.bom     = await api('GET', `/api/sites/${sid}/bom`);
-    S.reports = await api('GET', `/api/sites/${sid}/reports`);
+    const reportData = await api('GET', `/api/sites/${sid}/reports`);
+    S.reports = Array.isArray(reportData?.reports) ? reportData.reports : [];
+    S.reportModuleOptions = Array.isArray(reportData?.available_modules) ? reportData.available_modules : [];
     renderReportsTab();
   }
 }
@@ -3939,6 +3970,164 @@ async function submitReport() {
     { report_date: date, footings, ag_cable, og_cable, workers, foremen, notes, materials });
   closeModal('modalReport');
   S.reports = await api('GET', `/api/sites/${S.site.id}/reports`);
+  renderReportsTab();
+  toast('Rapor kaydedildi');
+}
+
+function getReportModuleLabel(id) {
+  const labels = {
+    puantaj: 'Puantaj',
+    muhasebe: 'Muhasebe',
+    beton: 'Beton',
+    makine: 'Makine',
+    depo: 'Depo',
+  };
+  return labels[id] || id;
+}
+
+function formatWorkHours(start, end) {
+  if (start && end) return `${start} - ${end}`;
+  return start || end || 'Belirtilmedi';
+}
+
+function toggleReportWorkState() {
+  const worked = document.querySelector('input[name="repWorked"]:checked')?.value !== 'no';
+  document.getElementById('reportWorkHoursWrap').style.display = worked ? '' : 'none';
+  document.getElementById('reportNoWorkReasonWrap').style.display = worked ? 'none' : '';
+}
+
+function renderReportsTab() {
+  const reports = S.reports || [];
+  document.getElementById('tabContent').innerHTML = `
+    <div class="reports-header">
+      <div class="section-title" style="font-size:0.9rem">Günlük Raporlar <span class="section-count">(${reports.length})</span></div>
+      <div style="display:flex;gap:8px">
+        <a href="/api/sites/${S.site.id}/report/pdf" target="_blank" class="btn-ghost btn-sm"><i class="ph ph-file-pdf"></i> Anlık Durum PDF</a>
+        <button class="btn-primary btn-sm" onclick="openReportModal()">+ Rapor Gir</button>
+      </div>
+    </div>
+    <div class="report-list">
+      ${!reports.length ? `<div class="report-empty">Henüz rapor girilmedi.</div>` :
+        reports.map(r => `
+          <div class="report-card">
+            <div class="report-card-top">
+              <div>
+                <div class="report-date">${fmtDate(r.report_date)}</div>
+                <div class="report-meta">
+                  <span class="report-pill"><strong>Hava</strong> ${r.weather || 'Belirtilmedi'}</span>
+                  <span class="report-pill"><strong>Durum</strong> ${r.worked ? 'Çalışma vardı' : 'Çalışma yok'}</span>
+                  ${r.worked
+                    ? `<span class="report-pill"><strong>Saat</strong> ${formatWorkHours(r.work_start, r.work_end)}</span>`
+                    : (r.no_work_reason ? `<span class="report-pill"><strong>Sebep</strong> ${r.no_work_reason}</span>` : '')}
+                </div>
+              </div>
+              <div class="report-actions">
+                <button class="btn-ghost btn-xs" onclick="openReportModal('${r.report_date}')">Düzenle</button>
+                <a href="/api/sites/${S.site.id}/report/pdf?date=${r.report_date}" target="_blank">
+                  <button class="btn-primary btn-xs"><i class="ph ph-file-pdf"></i> PDF</button>
+                </a>
+              </div>
+            </div>
+            ${(r.selected_modules || []).length ? `
+              <div class="report-modules">
+                ${(r.selected_modules || []).map(m => `<span class="report-module-chip">${getReportModuleLabel(m)}</span>`).join('')}
+              </div>` : ''}
+            <div class="report-summary-grid">
+              ${(r.module_summaries || []).length ? r.module_summaries.map(s => `
+                <div class="report-summary-card">
+                  <div class="report-summary-top">
+                    <div class="report-summary-name">${s.label}</div>
+                  </div>
+                  <div class="report-duo">
+                    <div class="report-duo-box">
+                      <div class="report-duo-kicker">Bugün</div>
+                      <div class="report-duo-val">${s.daily_headline}</div>
+                      <div class="report-duo-cap">${s.daily_caption}</div>
+                      <div class="report-lines">
+                        ${(s.daily_lines || []).map(line => `<div class="report-line">${line}</div>`).join('')}
+                      </div>
+                    </div>
+                    <div class="report-duo-box">
+                      <div class="report-duo-kicker">Toplam</div>
+                      <div class="report-duo-val">${s.total_headline}</div>
+                      <div class="report-duo-cap">${s.total_caption}</div>
+                      <div class="report-lines">
+                        ${(s.total_lines || []).map(line => `<div class="report-line">${line}</div>`).join('')}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              `).join('') : `<div class="report-empty">Bu raporda gösterilecek modül seçilmemiş.</div>`}
+            </div>
+          </div>
+        `).join('')}
+    </div>
+  `;
+}
+
+function openReportModal(prefillDate) {
+  document.getElementById('reportDate').value = prefillDate || today();
+
+  const existing = prefillDate ? S.reports.find(r => r.report_date === prefillDate) : null;
+  document.getElementById('repWeather').value      = existing?.weather || '';
+  document.getElementById('repWorkStart').value    = existing?.work_start || '';
+  document.getElementById('repWorkEnd').value      = existing?.work_end || '';
+  document.getElementById('repNoWorkReason').value = existing?.no_work_reason || '';
+
+  const worked = existing ? !!existing.worked : true;
+  document.querySelector(`input[name="repWorked"][value="${worked ? 'yes' : 'no'}"]`).checked = true;
+
+  const moduleOptions = S.reportModuleOptions.length
+    ? S.reportModuleOptions
+    : Object.entries(S.modules || {})
+        .filter(([, enabled]) => !!enabled)
+        .map(([id]) => ({ id, label: getReportModuleLabel(id) }));
+  const selected = new Set(existing?.selected_modules?.length ? existing.selected_modules : moduleOptions.map(m => m.id));
+
+  document.getElementById('reportModuleOptions').innerHTML = moduleOptions.length
+    ? moduleOptions.map(m => `
+      <label class="report-module-option">
+        <input type="checkbox" class="report-module-checkbox" value="${m.id}" ${selected.has(m.id) ? 'checked' : ''}>
+        <div>
+          <div class="report-module-title">${m.label}</div>
+          <div class="report-module-desc">Bugünkü kayıtlar ve bugüne kadarki toplam görünür.</div>
+        </div>
+      </label>
+    `).join('')
+    : `<div class="report-empty" style="grid-column:1/-1">Önce en az bir modülü aktif etmelisin.</div>`;
+
+  toggleReportWorkState();
+  openModal('modalReport');
+}
+
+async function submitReport() {
+  const date = document.getElementById('reportDate').value;
+  if (!date) { toast('Tarih zorunlu', 'error'); return; }
+
+  const worked = document.querySelector('input[name="repWorked"]:checked')?.value !== 'no';
+  const weather = document.getElementById('repWeather').value.trim();
+  const work_start = document.getElementById('repWorkStart').value;
+  const work_end = document.getElementById('repWorkEnd').value;
+  const no_work_reason = document.getElementById('repNoWorkReason').value.trim();
+  const selected_modules = Array.from(document.querySelectorAll('.report-module-checkbox:checked')).map(el => el.value);
+
+  if (!selected_modules.length) { toast('En az bir modül seçin', 'error'); return; }
+  if (!worked && !no_work_reason) { toast('Çalışma olmadıysa sebep girin', 'error'); return; }
+
+  await api('POST', `/api/sites/${S.site.id}/reports`, {
+    report_date: date,
+    weather,
+    worked,
+    no_work_reason,
+    work_start: worked ? work_start : '',
+    work_end: worked ? work_end : '',
+    selected_modules
+  });
+
+  closeModal('modalReport');
+  const reportData = await api('GET', `/api/sites/${S.site.id}/reports`);
+  S.reports = Array.isArray(reportData?.reports) ? reportData.reports : [];
+  S.reportModuleOptions = Array.isArray(reportData?.available_modules) ? reportData.available_modules : [];
   renderReportsTab();
   toast('Rapor kaydedildi');
 }
