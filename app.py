@@ -1376,12 +1376,17 @@ def pdf_report(sid):
         pdf.set_font('Helvetica', '', 10)
 
     def kv_v2(label, value):
+        label_w = 55
+        value_x = pdf.l_margin + label_w
+        value_w = pdf.w - pdf.r_margin - value_x
+        y0 = pdf.get_y()
         pdf.set_font('Helvetica', '', 10)
         pdf.set_text_color(90, 90, 90)
-        pdf.cell(55, 6, tr(label) + ':', 0, 0)
+        pdf.cell(label_w, 6, tr(label) + ':', 0, 0)
         pdf.set_font('Helvetica', 'B', 10)
         pdf.set_text_color(20, 20, 20)
-        pdf.multi_cell(0, 6, tr(str(value)))
+        pdf.set_xy(value_x, y0)
+        pdf.multi_cell(value_w, 6, tr(str(value)))
 
     sec_title_v2('SAHA OZETI')
     if report:
