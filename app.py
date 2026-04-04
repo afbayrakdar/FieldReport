@@ -1721,8 +1721,8 @@ def pdf_report(sid):
         }
         for k, meta in labels.items():
             if k in key:
-                code, label = meta
-                return (code, label if has_unicode else tr(label), meta[2])
+                code, label, kind = meta
+                return (code, label if has_unicode else tr(label), kind)
         return ('?', _t(w_str), 'unknown')
 
     def draw_weather_badge(x, y, kind):
