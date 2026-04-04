@@ -6,6 +6,33 @@ from fpdf import FPDF
 import urllib.request
 
 FONTS_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'fonts')
+WEATHER_ICONS_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'weather_icons')
+
+GOOGLE_WEATHER_ICON_BASES = {
+    'acik': 'https://maps.gstatic.com/weather/v1/sunny',
+    'parcali': 'https://maps.gstatic.com/weather/v1/partly_cloudy',
+    'bulutlu': 'https://maps.gstatic.com/weather/v1/cloudy',
+    'yagmurlu': 'https://maps.gstatic.com/weather/v1/showers',
+    'karli': 'https://maps.gstatic.com/weather/v1/snow_showers',
+    'ruzgarli': 'https://maps.gstatic.com/weather/v1/windy_breezy',
+    'sisli': 'https://maps.gstatic.com/weather/v1/fog',
+    'firtinali': 'https://maps.gstatic.com/weather/v1/strong_tstorms',
+}
+
+def get_google_weather_icon_path(kind):
+    base_uri = GOOGLE_WEATHER_ICON_BASES.get(kind)
+    if not base_uri:
+        return None
+    try:
+        os.makedirs(WEATHER_ICONS_DIR, exist_ok=True)
+        icon_path = os.path.join(WEATHER_ICONS_DIR, f'{kind}.png')
+        if os.path.exists(icon_path) and os.path.getsize(icon_path) > 0:
+            return icon_path
+        urllib.request.urlretrieve(base_uri + '.png', icon_path)
+        return icon_path if os.path.exists(icon_path) and os.path.getsize(icon_path) > 0 else None
+    except Exception as e:
+        print(f'[PDF] Weather icon fetch failed for {kind}: {e}', flush=True)
+        return None
 
 def _find_pdf_fonts():
     """Return (regular_path, bold_path) TTF pair, or (None, None) if unavailable."""
@@ -1726,82 +1753,33 @@ def pdf_report(sid):
         return ('?', _t(w_str), 'unknown')
 
     def draw_weather_badge(x, y, kind):
-        pdf.set_fill_color(59, 130, 246)
-        pdf.rect(x, y, 14, 8, 'F')
-        pdf.set_draw_color(255, 255, 255)
+        icon_path = get_google_weather_icon_path(kind)
+        if icon_path:
+            try:
+                pdf.image(icon_path, x=x, y=y, w=10, h=10)
+                return 12
+            except Exception as e:
+                print(f'[PDF] Weather icon render failed for {kind}: {e}', flush=True)
 
-        def cloud(cx, cy, s=1.0):
-            pdf.ellipse(cx, cy, 3.2 * s, 2.2 * s, 'D')
-            pdf.ellipse(cx + 2.0 * s, cy - 0.8 * s, 3.6 * s, 2.8 * s, 'D')
-            pdf.ellipse(cx + 4.6 * s, cy, 3.0 * s, 2.1 * s, 'D')
-            pdf.line(cx + 0.9 * s, cy + 1.7 * s, cx + 6.6 * s, cy + 1.7 * s)
-
-        def sun(cx, cy, r=1.2):
-            pdf.ellipse(cx - r, cy - r, r * 2, r * 2, 'D')
-            pdf.line(cx, cy - 2.5, cx, cy - 1.6)
-            pdf.line(cx, cy + 1.6, cx, cy + 2.5)
-            pdf.line(cx - 2.5, cy, cx - 1.6, cy)
-            pdf.line(cx + 1.6, cy, cx + 2.5, cy)
-            pdf.line(cx - 1.8, cy - 1.8, cx - 1.2, cy - 1.2)
-            pdf.line(cx + 1.8, cy - 1.8, cx + 1.2, cy - 1.2)
-            pdf.line(cx - 1.8, cy + 1.8, cx - 1.2, cy + 1.2)
-            pdf.line(cx + 1.8, cy + 1.8, cx + 1.2, cy + 1.2)
-
-        if kind == 'acik':
-            sun(x + 7, y + 4)
-            return
-        if kind == 'bulutlu':
-            cloud(x + 3.0, y + 3.2, 1.0)
-            return
-        if kind == 'parcali':
-            sun(x + 4.2, y + 3.1, 1.0)
-            cloud(x + 4.5, y + 3.6, 0.85)
-            return
-        if kind == 'yagmurlu':
-            cloud(x + 3.0, y + 2.7, 0.95)
-            pdf.line(x + 4.5, y + 5.8, x + 3.8, y + 7.0)
-            pdf.line(x + 7.0, y + 5.8, x + 6.3, y + 7.0)
-            pdf.line(x + 9.5, y + 5.8, x + 8.8, y + 7.0)
-            return
-        if kind == 'karli':
-            cloud(x + 3.0, y + 2.4, 0.95)
-            cx, cy = x + 7.0, y + 6.2
-            pdf.line(cx, cy - 1.4, cx, cy + 1.4)
-            pdf.line(cx - 1.4, cy, cx + 1.4, cy)
-            pdf.line(cx - 1.0, cy - 1.0, cx + 1.0, cy + 1.0)
-            pdf.line(cx - 1.0, cy + 1.0, cx + 1.0, cy - 1.0)
-            return
-        if kind == 'ruzgarli':
-            pdf.line(x + 2.2, y + 2.8, x + 10.6, y + 2.8)
-            pdf.line(x + 4.0, y + 4.4, x + 11.2, y + 4.4)
-            pdf.line(x + 2.8, y + 6.0, x + 9.8, y + 6.0)
-            return
-        if kind == 'sisli':
-            cloud(x + 3.3, y + 1.8, 0.8)
-            pdf.line(x + 2.2, y + 5.3, x + 11.2, y + 5.3)
-            pdf.line(x + 3.0, y + 6.6, x + 10.4, y + 6.6)
-            return
-        if kind == 'firtinali':
-            cloud(x + 3.0, y + 2.4, 0.95)
-            pdf.line(x + 7.2, y + 4.8, x + 5.8, y + 6.3)
-            pdf.line(x + 5.8, y + 6.3, x + 7.0, y + 6.3)
-            pdf.line(x + 7.0, y + 6.3, x + 5.8, y + 7.6)
-            return
-
+        pdf.set_fill_color(239, 244, 255)
+        pdf.set_draw_color(191, 219, 254)
+        pdf.rect(x, y + 1, 10, 8, 'DF')
         sf('B', 7)
-        pdf.set_text_color(255, 255, 255)
+        pdf.set_text_color(29, 78, 216)
         fallback = {
             'acik': 'G',
             'parcali': 'PB',
             'bulutlu': 'B',
             'yagmurlu': 'Y',
+            'karli': 'K',
             'ruzgarli': 'R',
             'sisli': 'S',
             'firtinali': 'F',
             'unknown': '?',
         }.get(kind, '?')
-        pdf.set_xy(x, y + 2)
-        pdf.cell(14, 3, fallback, 0, 0, 'C')
+        pdf.set_xy(x, y + 3)
+        pdf.cell(10, 2, fallback, 0, 0, 'C')
+        return 12
 
     def kv_weather(label, w_str, label_w=58):
         y0 = pdf.get_y()
@@ -1812,11 +1790,11 @@ def pdf_report(sid):
         _, text_val, kind = weather_meta(w_str)
         badge_x = left + label_w
         badge_y = y0 + 1
-        draw_weather_badge(badge_x, badge_y, kind)
+        badge_w = draw_weather_badge(badge_x, badge_y, kind)
         sf('B', 9)
         pdf.set_text_color(20, 30, 50)
-        pdf.set_xy(badge_x + 18, y0)
-        pdf.multi_cell(content_w - label_w - 18, 8, _t(text_val))
+        pdf.set_xy(badge_x + badge_w + 4, y0)
+        pdf.multi_cell(content_w - label_w - badge_w - 4, 8, _t(text_val))
 
     # ── Saha Ozeti ──────────────────────────────────────────────────────
     sec_title('SAHA ÖZETİ' if has_unicode else 'SAHA OZETI')
