@@ -1727,14 +1727,67 @@ def pdf_report(sid):
 
     def draw_weather_badge(x, y, kind):
         pdf.set_fill_color(59, 130, 246)
-        pdf.rect(x, y, 10, 6, 'F')
+        pdf.rect(x, y, 14, 8, 'F')
         pdf.set_draw_color(255, 255, 255)
-        if kind == 'karli':
-            pdf.line(x + 5, y + 1.1, x + 5, y + 4.9)
-            pdf.line(x + 2.3, y + 3, x + 7.7, y + 3)
-            pdf.line(x + 3, y + 1.6, x + 7, y + 4.4)
-            pdf.line(x + 3, y + 4.4, x + 7, y + 1.6)
+
+        def cloud(cx, cy, s=1.0):
+            pdf.ellipse(cx, cy, 3.2 * s, 2.2 * s, 'D')
+            pdf.ellipse(cx + 2.0 * s, cy - 0.8 * s, 3.6 * s, 2.8 * s, 'D')
+            pdf.ellipse(cx + 4.6 * s, cy, 3.0 * s, 2.1 * s, 'D')
+            pdf.line(cx + 0.9 * s, cy + 1.7 * s, cx + 6.6 * s, cy + 1.7 * s)
+
+        def sun(cx, cy, r=1.2):
+            pdf.ellipse(cx - r, cy - r, r * 2, r * 2, 'D')
+            pdf.line(cx, cy - 2.5, cx, cy - 1.6)
+            pdf.line(cx, cy + 1.6, cx, cy + 2.5)
+            pdf.line(cx - 2.5, cy, cx - 1.6, cy)
+            pdf.line(cx + 1.6, cy, cx + 2.5, cy)
+            pdf.line(cx - 1.8, cy - 1.8, cx - 1.2, cy - 1.2)
+            pdf.line(cx + 1.8, cy - 1.8, cx + 1.2, cy - 1.2)
+            pdf.line(cx - 1.8, cy + 1.8, cx - 1.2, cy + 1.2)
+            pdf.line(cx + 1.8, cy + 1.8, cx + 1.2, cy + 1.2)
+
+        if kind == 'acik':
+            sun(x + 7, y + 4)
             return
+        if kind == 'bulutlu':
+            cloud(x + 3.0, y + 3.2, 1.0)
+            return
+        if kind == 'parcali':
+            sun(x + 4.2, y + 3.1, 1.0)
+            cloud(x + 4.5, y + 3.6, 0.85)
+            return
+        if kind == 'yagmurlu':
+            cloud(x + 3.0, y + 2.7, 0.95)
+            pdf.line(x + 4.5, y + 5.8, x + 3.8, y + 7.0)
+            pdf.line(x + 7.0, y + 5.8, x + 6.3, y + 7.0)
+            pdf.line(x + 9.5, y + 5.8, x + 8.8, y + 7.0)
+            return
+        if kind == 'karli':
+            cloud(x + 3.0, y + 2.4, 0.95)
+            cx, cy = x + 7.0, y + 6.2
+            pdf.line(cx, cy - 1.4, cx, cy + 1.4)
+            pdf.line(cx - 1.4, cy, cx + 1.4, cy)
+            pdf.line(cx - 1.0, cy - 1.0, cx + 1.0, cy + 1.0)
+            pdf.line(cx - 1.0, cy + 1.0, cx + 1.0, cy - 1.0)
+            return
+        if kind == 'ruzgarli':
+            pdf.line(x + 2.2, y + 2.8, x + 10.6, y + 2.8)
+            pdf.line(x + 4.0, y + 4.4, x + 11.2, y + 4.4)
+            pdf.line(x + 2.8, y + 6.0, x + 9.8, y + 6.0)
+            return
+        if kind == 'sisli':
+            cloud(x + 3.3, y + 1.8, 0.8)
+            pdf.line(x + 2.2, y + 5.3, x + 11.2, y + 5.3)
+            pdf.line(x + 3.0, y + 6.6, x + 10.4, y + 6.6)
+            return
+        if kind == 'firtinali':
+            cloud(x + 3.0, y + 2.4, 0.95)
+            pdf.line(x + 7.2, y + 4.8, x + 5.8, y + 6.3)
+            pdf.line(x + 5.8, y + 6.3, x + 7.0, y + 6.3)
+            pdf.line(x + 7.0, y + 6.3, x + 5.8, y + 7.6)
+            return
+
         sf('B', 7)
         pdf.set_text_color(255, 255, 255)
         fallback = {
@@ -1747,8 +1800,8 @@ def pdf_report(sid):
             'firtinali': 'F',
             'unknown': '?',
         }.get(kind, '?')
-        pdf.set_xy(x, y + 1)
-        pdf.cell(10, 3, fallback, 0, 0, 'C')
+        pdf.set_xy(x, y + 2)
+        pdf.cell(14, 3, fallback, 0, 0, 'C')
 
     def kv_weather(label, w_str, label_w=58):
         y0 = pdf.get_y()
@@ -1762,8 +1815,8 @@ def pdf_report(sid):
         draw_weather_badge(badge_x, badge_y, kind)
         sf('B', 9)
         pdf.set_text_color(20, 30, 50)
-        pdf.set_xy(badge_x + 14, y0)
-        pdf.multi_cell(content_w - label_w - 14, 8, _t(text_val))
+        pdf.set_xy(badge_x + 18, y0)
+        pdf.multi_cell(content_w - label_w - 18, 8, _t(text_val))
 
     # ── Saha Ozeti ──────────────────────────────────────────────────────
     sec_title('SAHA ÖZETİ' if has_unicode else 'SAHA OZETI')
