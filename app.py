@@ -3,6 +3,40 @@ from flask_cors import CORS
 import sqlite3, os, io, json
 from datetime import datetime
 from fpdf import FPDF
+import urllib.request
+
+FONTS_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'fonts')
+
+def _find_pdf_fonts():
+    """Return (regular_path, bold_path) TTF pair, or (None, None) if unavailable."""
+    candidates = [
+        (r'C:\Windows\Fonts\arial.ttf',       r'C:\Windows\Fonts\arialbd.ttf'),
+        ('/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf',
+         '/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf'),
+        ('/usr/share/fonts/truetype/ttf-dejavu/DejaVuSans.ttf',
+         '/usr/share/fonts/truetype/ttf-dejavu/DejaVuSans-Bold.ttf'),
+    ]
+    for r, b in candidates:
+        if os.path.exists(r) and os.path.exists(b):
+            return r, b
+    r = os.path.join(FONTS_DIR, 'DejaVuSans.ttf')
+    b = os.path.join(FONTS_DIR, 'DejaVuSans-Bold.ttf')
+    if os.path.exists(r) and os.path.exists(b):
+        return r, b
+    try:
+        os.makedirs(FONTS_DIR, exist_ok=True)
+        base = 'https://github.com/dejavu-fonts/dejavu-fonts/raw/main/fonts/ttf/'
+        for name, path in [('DejaVuSans.ttf', r), ('DejaVuSans-Bold.ttf', b)]:
+            if not os.path.exists(path):
+                urllib.request.urlretrieve(base + name, path)
+                print(f'[PDF] Downloaded {name}', flush=True)
+        return r, b
+    except Exception as e:
+        print(f'[PDF] Font init failed: {e}', flush=True)
+        return None, None
+
+_PDF_FONT_REG, _PDF_FONT_BOLD = _find_pdf_fonts()
+
 import openpyxl
 import pandas as pd
 
@@ -543,6 +577,7 @@ def tr(text):
         '\u2014':'-', '\u2013':'-',  # em dash, en dash
         '\u2018':"'", '\u2019':"'",  # smart quotes
         '\u201c':'"', '\u201d':'"',
+        '₺': 'TL', '€': 'EUR',
     }
     text = str(text)
     for k, v in replacements.items():
@@ -1466,307 +1501,240 @@ def pdf_report(sid):
     site = conn.execute('SELECT * FROM sites WHERE id=?', (sid,)).fetchone()
     if not site:
         conn.close()
-        return jsonify({'error': 'Bulunamadı'}), 404
+        return jsonify({'error': 'Bulunamadi'}), 404
 
     report = conn.execute('SELECT * FROM daily_reports WHERE site_id=? AND report_date=?', (sid, date)).fetchone()
     selected_modules = parse_selected_modules(safe_report_value(report, 'selected_modules', '[]'))
     module_summaries = build_report_module_summaries(conn, sid, date, selected_modules)
     conn.close()
 
+    # ── Font setup ──────────────────────────────────────────────────────
     pdf = FPDF()
-    pdf.set_auto_page_break(auto=True, margin=15)
+    pdf.set_auto_page_break(auto=True, margin=18)
     pdf.add_page()
 
-    page_w = 210
-    content_w = 180
-    left = 15
+    has_unicode = bool(_PDF_FONT_REG and _PDF_FONT_BOLD)
+    if has_unicode:
+        pdf.add_font('F',  '',  _PDF_FONT_REG)
+        pdf.add_font('F',  'B', _PDF_FONT_BOLD)
+        pdf.add_font('F',  'I', _PDF_FONT_REG)
+        FN = 'F'
+        def _t(s): return str(s) if s else ''
+    else:
+        FN = 'Helvetica'
+        _t = tr
 
-    pdf.set_fill_color(18, 52, 86)
-    pdf.rect(0, 0, page_w, 36, 'F')
-    pdf.set_fill_color(38, 122, 183)
-    pdf.rect(0, 36, page_w, 6, 'F')
-    pdf.set_font('Helvetica', 'B', 16)
+    def sf(style='', size=10):
+        pdf.set_font(FN, style, size)
+
+    page_w   = 210
+    content_w = 176
+    left      = 17
+
+    # ── Header bar ──────────────────────────────────────────────────────
+    # Dark background
+    pdf.set_fill_color(15, 30, 55)
+    pdf.rect(0, 0, page_w, 38, 'F')
+    # Accent stripe
+    pdf.set_fill_color(59, 130, 246)
+    pdf.rect(0, 38, page_w, 4, 'F')
+
+    # Site name (left)
+    sf('B', 17)
     pdf.set_text_color(255, 255, 255)
-    pdf.set_xy(left, 10)
-    pdf.cell(content_w, 8, tr(site['name']), 0, 1, 'L')
-    pdf.set_font('Helvetica', '', 9)
+    pdf.set_xy(left, 9)
+    pdf.cell(130, 9, _t(site['name']), 0, 0, 'L')
+
+    # FieldReport branding (right)
+    sf('B', 9)
+    pdf.set_text_color(59, 130, 246)
+    pdf.set_xy(left + 130, 9)
+    pdf.cell(46, 9, 'FieldReport', 0, 0, 'R')
+    sf('', 7)
+    pdf.set_text_color(150, 180, 220)
+    pdf.set_xy(left + 130, 18)
+    pdf.cell(46, 5, 'by Vergo Enerji', 0, 0, 'R')
+
+    # Date subtitle (left)
     d_parts = date.split('-')
     d_fmt = f"{d_parts[2]}.{d_parts[1]}.{d_parts[0]}" if len(d_parts) == 3 else date
-    pdf.set_x(left)
-    pdf.cell(content_w, 5, f"Gunluk saha raporu  |  {d_fmt}", 0, 1, 'L')
-    pdf.set_y(50)
+    sf('', 8)
+    pdf.set_text_color(180, 210, 240)
+    pdf.set_xy(left, 20)
+    pdf.cell(content_w, 5, f"Gunluk Saha Raporu  |  {d_fmt}", 0, 0, 'L')
 
-    def sec_title_v2(title):
-        pdf.set_font('Helvetica', 'B', 10)
-        pdf.set_text_color(18, 52, 86)
-        pdf.set_fill_color(231, 240, 248)
+    pdf.set_y(48)
+
+    # ── Site info strip ─────────────────────────────────────────────────
+    infos = []
+    if site['capacity_mw']:
+        infos.append(f"Kapasite: {site['capacity_mw']:.3f} MWp")
+    if site['location']:
+        infos.append(_t(f"Konum: {site['location']}"))
+    if site['company']:
+        infos.append(_t(f"Firma: {site['company']}"))
+    if site['start_date']:
+        sp = site['start_date'].split('-')
+        infos.append(f"Baslangic: {sp[2]}.{sp[1]}.{sp[0]}" if len(sp)==3 else site['start_date'])
+    if infos:
+        sf('', 8)
+        pdf.set_text_color(80, 100, 130)
         pdf.set_x(left)
-        pdf.cell(content_w, 8, title, 0, 1, 'L', True)
-        pdf.ln(2)
-        pdf.set_font('Helvetica', '', 10)
+        pdf.cell(content_w, 5, '  |  '.join(infos), 0, 1, 'L')
+        pdf.ln(3)
 
-    def kv_v2(label, value):
-        label_w = 55
-        value_x = left + label_w
-        value_w = content_w - label_w
+    # ── Helpers ─────────────────────────────────────────────────────────
+    def sec_title(title):
+        pdf.set_fill_color(227, 237, 250)
+        pdf.set_draw_color(200, 218, 240)
+        sf('B', 10)
+        pdf.set_text_color(15, 40, 90)
+        pdf.set_x(left)
+        pdf.cell(content_w, 8, _t(title), border='B', fill=True, new_x='LMARGIN', new_y='NEXT')
+        pdf.ln(3)
+        sf('', 10)
+        pdf.set_text_color(30, 40, 55)
+
+    def kv(label, value, label_w=58):
         y0 = pdf.get_y()
-        pdf.set_font('Helvetica', '', 10)
-        pdf.set_text_color(96, 103, 112)
+        sf('', 9)
+        pdf.set_text_color(100, 115, 135)
         pdf.set_x(left)
-        pdf.cell(label_w, 6, tr(label) + ':', 0, 0)
-        pdf.set_font('Helvetica', 'B', 10)
-        pdf.set_text_color(20, 27, 35)
-        pdf.set_xy(value_x, y0)
-        pdf.multi_cell(value_w, 6, tr(str(value)))
+        pdf.cell(label_w, 6, _t(label) + ':', 0, 0)
+        sf('B', 9)
+        pdf.set_text_color(20, 30, 50)
+        pdf.set_xy(left + label_w, y0)
+        pdf.multi_cell(content_w - label_w, 6, _t(str(value)))
 
-    def summary_box(title, headline, caption, lines, x, y, w):
-        line_h = 5
-        extra_lines = max(1, len(lines))
-        h = 24 + (extra_lines * line_h)
-        pdf.set_fill_color(248, 250, 252)
-        pdf.set_draw_color(221, 227, 235)
+    def progress_bar(x, y, w, h, pct, color=(59, 130, 246)):
+        # Background
+        pdf.set_fill_color(220, 228, 240)
+        pdf.rect(x, y, w, h, 'F')
+        # Fill
+        fill_w = max(0, min(w, w * pct / 100))
+        if fill_w > 0:
+            pdf.set_fill_color(*color)
+            pdf.rect(x, y, fill_w, h, 'F')
+
+    def summary_card(title, headline, caption, lines, x, y, w):
+        line_h  = 5
+        n_lines = max(1, len(lines))
+        h       = 28 + n_lines * line_h
+
+        pdf.set_fill_color(245, 248, 253)
+        pdf.set_draw_color(210, 222, 238)
         pdf.rect(x, y, w, h, 'DF')
+
+        # Title kicker
+        sf('', 7)
+        pdf.set_text_color(110, 130, 155)
         pdf.set_xy(x + 4, y + 4)
-        pdf.set_font('Helvetica', '', 8)
-        pdf.set_text_color(96, 103, 112)
-        pdf.cell(w - 8, 4, tr(title.upper()), 0, 1, 'L')
+        pdf.cell(w - 8, 4, _t(title.upper()), 0, 1, 'L')
+
+        # Headline value
+        sf('B', 14)
+        pdf.set_text_color(15, 30, 60)
         pdf.set_x(x + 4)
-        pdf.set_font('Helvetica', 'B', 13)
-        pdf.set_text_color(20, 27, 35)
-        pdf.cell(w - 8, 7, tr(headline), 0, 1, 'L')
+        pdf.cell(w - 8, 8, _t(headline), 0, 1, 'L')
+
+        # Progress bar if headline looks like a percentage
+        try:
+            pct_val = float(headline.replace('%', '').replace(',', '.').strip())
+            progress_bar(x + 4, pdf.get_y(), w - 8, 2.5, pct_val)
+            pdf.ln(4)
+        except (ValueError, AttributeError):
+            pass
+
+        # Caption
+        sf('', 7.5)
+        pdf.set_text_color(100, 115, 135)
         pdf.set_x(x + 4)
-        pdf.set_font('Helvetica', '', 8)
-        pdf.set_text_color(96, 103, 112)
-        pdf.multi_cell(w - 8, 4.5, tr(caption))
-        pdf.set_text_color(60, 66, 74)
-        for line in (lines or ['-'])[:4]:
+        pdf.multi_cell(w - 8, 4, _t(caption))
+
+        # Detail lines
+        pdf.set_text_color(65, 80, 100)
+        for line in (lines or [])[:4]:
             pdf.set_x(x + 4)
-            pdf.cell(w - 8, line_h, f"- {tr(line)}", 0, 1, 'L')
+            pdf.cell(w - 8, line_h, '- ' + _t(line), 0, 1, 'L')
+
         return h
 
     def module_panel(summary):
-        top_y = pdf.get_y()
-        sec_title_v2(tr(summary['label']).upper())
-        top_y = pdf.get_y()
+        sec_title(_t(summary['label']).upper())
+        top_y   = pdf.get_y()
         col_gap = 6
-        col_w = (content_w - col_gap) / 2
-        left_h = summary_box('Bugun', summary['daily_headline'], summary['daily_caption'], summary.get('daily_lines', []), left, top_y, col_w)
-        right_h = summary_box('Toplam', summary['total_headline'], summary['total_caption'], summary.get('total_lines', []), left + col_w + col_gap, top_y, col_w)
-        pdf.set_y(top_y + max(left_h, right_h) + 6)
+        col_w   = (content_w - col_gap) / 2
+        lh = summary_card('Bugun',  summary['daily_headline'], summary['daily_caption'],
+                          summary.get('daily_lines', []), left, top_y, col_w)
+        rh = summary_card('Toplam', summary['total_headline'], summary['total_caption'],
+                          summary.get('total_lines', []), left + col_w + col_gap, top_y, col_w)
+        pdf.set_y(top_y + max(lh, rh) + 8)
 
-    sec_title_v2('SAHA OZETI')
+    # ── Weather icon helper ──────────────────────────────────────────────
+    WEATHER_ICON = {
+        'acik': '[Acik]', 'parcali': '[Parcali Bulutlu]', 'bulutlu': '[Bulutlu]',
+        'yagmurlu': '[Yagmurlu]', 'karli': '[Karli]',
+        'ruzgarli': '[Ruzgarli]', 'sisli': '[Sisli]', 'firtinali': '[Firtinali]',
+    }
+    def weather_label(w_str):
+        if not w_str:
+            return 'Belirtilmedi'
+        key = tr(w_str.lower().replace(' ', ''))
+        for k, v in WEATHER_ICON.items():
+            if k in key:
+                return f"{v} {_t(w_str)}"
+        return _t(w_str)
+
+    # ── Saha Ozeti ──────────────────────────────────────────────────────
+    sec_title('SAHA OZETI')
     if report:
-        kv_v2('Hava Durumu', safe_report_value(report, 'weather', '-'))
+        w_str = safe_report_value(report, 'weather', '')
+        kv('Hava Durumu', weather_label(w_str))
         worked = bool(safe_report_value(report, 'worked', 1))
-        kv_v2('Calisma', 'Var' if worked else 'Yok')
+        kv('Calisma', 'Var' if worked else 'Yok')
         if worked:
-            saat_text = 'Belirtilmedi'
-            work_start = safe_report_value(report, 'work_start', '')
-            work_end = safe_report_value(report, 'work_end', '')
-            if work_start and work_end:
-                saat_text = f"{work_start} - {work_end}"
-            elif work_start:
-                saat_text = work_start
-            elif work_end:
-                saat_text = work_end
-            kv_v2('Calisma Saatleri', saat_text)
-        elif safe_report_value(report, 'no_work_reason', ''):
-            kv_v2('Calisilmama Sebebi', safe_report_value(report, 'no_work_reason', ''))
+            ws = safe_report_value(report, 'work_start', '')
+            we = safe_report_value(report, 'work_end', '')
+            saat = f"{ws} - {we}" if ws and we else (ws or we or 'Belirtilmedi')
+            kv('Calisma Saatleri', saat)
+        else:
+            reason = safe_report_value(report, 'no_work_reason', '')
+            if reason:
+                kv('Sebep', reason)
     else:
-        pdf.set_text_color(160, 160, 160)
-        pdf.set_font('Helvetica', 'I', 10)
-        pdf.cell(0, 6, 'Bu tarih icin rapor girilmemis.', 0, 1)
-    pdf.ln(3)
+        sf('I', 9)
+        pdf.set_text_color(160, 170, 185)
+        pdf.set_x(left)
+        pdf.cell(content_w, 6, 'Bu tarih icin rapor girilmemis.', 0, 1)
+    pdf.ln(4)
 
+    # ── Module summaries ────────────────────────────────────────────────
     if module_summaries:
         for summary in module_summaries:
             module_panel(summary)
     elif report:
-        pdf.set_font('Helvetica', 'I', 9)
-        pdf.set_text_color(110, 110, 110)
-        pdf.cell(0, 5, 'Bu rapor icin modul secilmemis.', 0, 1)
+        sf('I', 9)
+        pdf.set_text_color(160, 170, 185)
+        pdf.set_x(left)
+        pdf.cell(content_w, 5, 'Bu rapor icin modul secilmemis.', 0, 1)
 
-    pdf.ln(8)
-    pdf.set_font('Helvetica', 'I', 8)
-    pdf.set_text_color(160, 160, 160)
+    # ── Footer ──────────────────────────────────────────────────────────
+    pdf.ln(10)
+    pdf.set_draw_color(200, 215, 235)
+    pdf.set_x(left)
+    pdf.line(left, pdf.get_y(), left + content_w, pdf.get_y())
+    pdf.ln(3)
+    sf('I', 7.5)
+    pdf.set_text_color(150, 165, 185)
     now_str = datetime.now().strftime('%d.%m.%Y %H:%M')
-    pdf.cell(0, 5, f"Olusturulma: {now_str}", align='C')
+    pdf.set_x(left)
+    pdf.cell(content_w / 2, 5, f"Olusturulma: {now_str}")
+    pdf.cell(content_w / 2, 5, 'fieldreport.up.railway.app', 0, 0, 'R')
 
-    raw_pdf = pdf.output(dest='S')
-    pdf_bytes = raw_pdf.encode('latin-1') if isinstance(raw_pdf, str) else bytes(raw_pdf)
+    pdf_bytes = bytes(pdf.output())
     safe_name = tr(site['name']).replace(' ', '_')
-    download_name = f"rapor_{safe_name}_{date}.pdf"
     return send_file(io.BytesIO(pdf_bytes), mimetype='application/pdf',
-                     as_attachment=True, download_name=download_name)
-
-    # ── Build PDF ──────────────────────────────────────────────────────
-    pdf = FPDF()
-    pdf.set_auto_page_break(auto=True, margin=15)
-    pdf.add_page()
-
-    # Header bar
-    pdf.set_fill_color(30, 64, 175)
-    pdf.rect(0, 0, 210, 30, 'F')
-    pdf.set_font('Helvetica', 'B', 16)
-    pdf.set_text_color(255, 255, 255)
-    pdf.set_y(9)
-    pdf.cell(0, 8, tr(site['name']), align='C', new_x='LMARGIN', new_y='NEXT')
-    pdf.set_font('Helvetica', '', 9)
-    d_parts = date.split('-')
-    d_fmt   = f"{d_parts[2]}.{d_parts[1]}.{d_parts[0]}" if len(d_parts) == 3 else date
-    pdf.cell(0, 5, f"Gunluk Rapor - {d_fmt}", align='C', new_x='LMARGIN', new_y='NEXT')
-    pdf.set_y(34)
-
-    def sec_title(title):
-        pdf.set_font('Helvetica', 'B', 10)
-        pdf.set_text_color(30, 64, 175)
-        pdf.set_fill_color(239, 246, 255)
-        pdf.cell(0, 7, title, fill=True, new_x='LMARGIN', new_y='NEXT')
-        pdf.ln(1)
-        pdf.set_text_color(50, 50, 50)
-        pdf.set_font('Helvetica', '', 10)
-
-    def kv(label, value):
-        pdf.set_font('Helvetica', '', 10)
-        pdf.set_text_color(90, 90, 90)
-        pdf.cell(75, 6, label + ':', new_x='RIGHT', new_y='LAST')
-        pdf.set_font('Helvetica', 'B', 10)
-        pdf.set_text_color(20, 20, 20)
-        pdf.cell(0, 6, str(value), new_x='LMARGIN', new_y='NEXT')
-
-    # Günlük veriler
-    sec_title('GUNLUK VERILER')
-    if report:
-        kv('Betonlanan Ayak', f"{report['footings']} adet")
-        kv('AG Kablo',        f"{report['ag_cable']:.1f} m")
-        kv('OG Kablo',        f"{report['og_cable']:.1f} m")
-        kv('Calisan Isci',    f"{report['workers']} kisi")
-        kv('Calisan Formen',  f"{report['foremen']} kisi")
-        if report['notes']:
-            pdf.set_font('Helvetica', 'I', 9)
-            pdf.set_text_color(110, 110, 110)
-            pdf.cell(0, 5, f"Not: {tr(report['notes'])}", new_x='LMARGIN', new_y='NEXT')
-    else:
-        pdf.set_text_color(160, 160, 160)
-        pdf.set_font('Helvetica', 'I', 10)
-        pdf.cell(0, 6, 'Bu tarih icin rapor girilmemis.', new_x='LMARGIN', new_y='NEXT')
-    pdf.ln(3)
-
-    # Günlük malzeme
-    if daily_mats:
-        sec_title('GUNLUK GELEN MALZEMELER')
-        for mat in daily_mats:
-            kv(tr(mat['material_name']), f"{mat['quantity']} {tr(mat['unit'])}")
-        pdf.ln(3)
-
-    # Kümülatif
-    sec_title(f"KUMULATIF TOPLAMLAR (Baslangictan {d_fmt})")
-    kv('Toplam Betonlanan Ayak', f"{int(cum['f'])} adet")
-    kv('Toplam AG Kablo',        f"{cum['ag']:.1f} m")
-    kv('Toplam OG Kablo',        f"{cum['og']:.1f} m")
-    kv('Toplam Isci-Gun',        str(int(cum['w'])))
-    kv('Toplam Formen-Gun',      str(int(cum['fr'])))
-    pdf.ln(3)
-
-    # Malzeme tablosu
-    if bom_status:
-        sec_title('MALZEME DURUMU')
-        cw = [60, 18, 25, 22, 22, 15, 23]
-        hdrs = ['Malzeme', 'Birim', 'Planlanan', 'Gelen', 'Kalan', '%', 'Durum']
-        pdf.set_font('Helvetica', 'B', 8)
-        pdf.set_fill_color(219, 234, 254)
-        pdf.set_text_color(30, 64, 175)
-        for i, h in enumerate(hdrs):
-            pdf.cell(cw[i], 7, h, border=1, fill=True, align='L' if i == 0 else 'C')
-        pdf.ln()
-        pdf.set_font('Helvetica', '', 8)
-        for item in bom_status:
-            done = item['pct'] >= 100
-            if done:
-                pdf.set_fill_color(209, 250, 229)
-                pdf.set_text_color(5, 100, 60)
-            else:
-                pdf.set_fill_color(255, 255, 255)
-                pdf.set_text_color(40, 40, 40)
-            pdf.cell(cw[0], 6, tr(item['name'])[:28],  border=1, fill=done)
-            pdf.cell(cw[1], 6, tr(item['unit']),        border=1, align='C', fill=done)
-            pdf.cell(cw[2], 6, str(item['planned']),    border=1, align='C', fill=done)
-            pdf.cell(cw[3], 6, str(item['shipped']),    border=1, align='C', fill=done)
-            pdf.cell(cw[4], 6, str(item['remaining']),  border=1, align='C', fill=done)
-            pdf.cell(cw[5], 6, f"{item['pct']}%",       border=1, align='C', fill=done)
-            pdf.cell(cw[6], 6, 'Tamam' if done else 'Devam', border=1, align='C', fill=done)
-            pdf.ln()
-
-    # İş Kalemleri tablosu
-    if work_items_all:
-        pdf.ln(4)
-        # Bölüme göre grupla
-        by_section = {}
-        for it in work_items_all:
-            s = it['section_id']
-            if s not in by_section:
-                by_section[s] = []
-            by_section[s].append(it)
-
-        for sec in WORK_SECTIONS:
-            items_in_sec = by_section.get(sec['id'], [])
-            if not items_in_sec:
-                continue
-            sec_title(f"IS KALEMLERI - {tr(sec['label']).upper()}")
-            cw2 = [70, 20, 25, 22, 22, 19]
-            hdrs2 = ['Is Kalemi', 'Tur', 'Planlanan', 'Yapilan', 'Kalan', '%']
-            pdf.set_font('Helvetica', 'B', 8)
-            pdf.set_fill_color(219, 234, 254)
-            pdf.set_text_color(30, 64, 175)
-            for i, h in enumerate(hdrs2):
-                pdf.cell(cw2[i], 7, h, border=1, fill=True, align='L' if i == 0 else 'C')
-            pdf.ln()
-            pdf.set_font('Helvetica', '', 8)
-            for it in items_in_sec:
-                is_check = it['item_type'] == 'checkbox'
-                actual   = it['actual_qty'] or 0
-                if is_check:
-                    done   = actual >= 1
-                    plan_s = '-'
-                    act_s  = 'Tamam' if done else 'Bekliyor'
-                    rem_s  = '-'
-                    pct_s  = '100%' if done else '0%'
-                else:
-                    plan  = it['planned_qty'] or 0
-                    rem   = max(0, plan - actual)
-                    pct   = round(min(100, actual / plan * 100) if plan > 0 else 0)
-                    plan_s = str(int(plan))  if plan  == int(plan)  else str(plan)
-                    act_s  = str(int(actual)) if actual == int(actual) else str(actual)
-                    rem_s  = str(int(rem))   if rem   == int(rem)   else str(rem)
-                    pct_s  = f"{int(pct)}%"
-                    done   = pct >= 100
-                if done:
-                    pdf.set_fill_color(209, 250, 229)
-                    pdf.set_text_color(5, 100, 60)
-                else:
-                    pdf.set_fill_color(255, 255, 255)
-                    pdf.set_text_color(40, 40, 40)
-                pdf.cell(cw2[0], 6, tr(it['item_name'])[:32], border=1, fill=done)
-                pdf.cell(cw2[1], 6, tr(it['item_type']),      border=1, align='C', fill=done)
-                pdf.cell(cw2[2], 6, plan_s, border=1, align='C', fill=done)
-                pdf.cell(cw2[3], 6, act_s,  border=1, align='C', fill=done)
-                pdf.cell(cw2[4], 6, rem_s,  border=1, align='C', fill=done)
-                pdf.cell(cw2[5], 6, pct_s,  border=1, align='C', fill=done)
-                pdf.ln()
-            pdf.ln(3)
-
-    # Footer
-    pdf.ln(8)
-    pdf.set_font('Helvetica', 'I', 8)
-    pdf.set_text_color(160, 160, 160)
-    now_str = datetime.now().strftime('%d.%m.%Y %H:%M')
-    pdf.cell(0, 5, f"Olusturulma: {now_str}", align='C')
-
-    pdf_bytes    = pdf.output()
-    safe_name    = tr(site['name']).replace(' ', '_')
-    download_name = f"rapor_{safe_name}_{date}.pdf"
-    return send_file(io.BytesIO(pdf_bytes), mimetype='application/pdf',
-                     as_attachment=True, download_name=download_name)
+                     as_attachment=True, download_name=f"rapor_{safe_name}_{date}.pdf")
 
 # ─── FİNANS ────────────────────────────────────────────────────────────
 

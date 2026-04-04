@@ -554,10 +554,10 @@ input:focus,select:focus,textarea:focus{
 .puan-input{width:64px;background:var(--surface2);border:1px solid var(--border);color:var(--text);padding:5px 4px;border-radius:6px;font-size:0.88rem;font-weight:600;text-align:center;outline:none;transition:border 0.15s}
 .puan-input:focus{border-color:var(--primary);background:var(--surface)}
 .puan-td-row{padding:8px 12px;text-align:center;font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:0.88rem;color:var(--text);border-bottom:1px solid var(--border2)}
-.puan-tfoot td{background:var(--surface2);padding:10px 12px;font-family:'Space Grotesk',sans-serif;font-weight:700}
-.puan-tfoot .puan-td-cat{font-size:0.82rem;color:var(--text)}
-.puan-tfoot .puan-td-col{text-align:center;font-size:0.95rem;color:var(--warning)}
-.puan-tfoot .puan-td-grand{text-align:center;font-size:1.05rem;color:var(--primary)}
+.puan-tfoot td{background:var(--surface2);padding:10px 12px;font-family:'Space Grotesk',sans-serif;font-weight:700;vertical-align:middle}
+.puan-tfoot .puan-td-cat{font-size:0.82rem;color:var(--text);vertical-align:middle}
+.puan-tfoot .puan-td-col{text-align:center;font-size:0.95rem;color:var(--warning);vertical-align:middle}
+.puan-tfoot .puan-td-grand{text-align:center;font-size:1.05rem;color:var(--primary);vertical-align:middle}
 .puan-empty{text-align:center;padding:40px;color:var(--muted);font-size:0.85rem}
 /* ── MUHASEBE TAB ── */
 .muh-header{display:flex;align-items:center;gap:12px;margin-bottom:16px;flex-wrap:wrap}
@@ -1056,7 +1056,17 @@ input:focus,select:focus,textarea:focus{
     </div>
     <div class="form-group">
       <label>Hava Durumu</label>
-      <input type="text" id="repWeather" placeholder="Açık, parçalı bulutlu, yağışlı…">
+      <select id="repWeather">
+        <option value="">— Seç —</option>
+        <option value="Açık">☀ Açık</option>
+        <option value="Parçalı Bulutlu">⛅ Parçalı Bulutlu</option>
+        <option value="Bulutlu">☁ Bulutlu</option>
+        <option value="Yağmurlu">🌧 Yağmurlu</option>
+        <option value="Karlı">❄ Karlı</option>
+        <option value="Rüzgarlı">💨 Rüzgarlı</option>
+        <option value="Sisli">🌫 Sisli</option>
+        <option value="Fırtınalı">⛈ Fırtınalı</option>
+      </select>
     </div>
     <div class="form-group">
       <label>Çalışma Durumu</label>
@@ -3874,6 +3884,16 @@ async function deleteShipment(id) {
 }
 
 // ── TAB: GÜNLÜK RAPORLAR ──────────────────────────────────────────────
+function weatherEmoji(w) {
+  if (!w) return 'Belirtilmedi';
+  const map = {
+    'Açık': '☀', 'Parçalı Bulutlu': '⛅', 'Bulutlu': '☁',
+    'Yağmurlu': '🌧', 'Karlı': '❄', 'Rüzgarlı': '💨',
+    'Sisli': '🌫', 'Fırtınalı': '⛈'
+  };
+  return (map[w] ? map[w] + ' ' : '') + w;
+}
+
 function getReportModuleLabel(id) {
   const labels = {
     tasks: 'Görev Takibi',
@@ -3917,7 +3937,7 @@ function renderReportsTab() {
               <div>
                 <div class="report-date">${fmtDate(r.report_date)}</div>
                 <div class="report-meta">
-                  <span class="report-pill"><strong>Hava</strong> ${r.weather || 'Belirtilmedi'}</span>
+                  <span class="report-pill"><strong>Hava</strong> ${weatherEmoji(r.weather)}</span>
                   <span class="report-pill"><strong>Durum</strong> ${r.worked ? 'Çalışma vardı' : 'Çalışma yok'}</span>
                   ${r.worked
                     ? `<span class="report-pill"><strong>Saat</strong> ${formatWorkHours(r.work_start, r.work_end)}</span>`
