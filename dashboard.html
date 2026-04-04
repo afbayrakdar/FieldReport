@@ -1831,51 +1831,41 @@ async function loadTabData(tab) {
   if (tab === 'summary') {
     [S.workItems, S.finance] = await Promise.all([
       S.workItems ? Promise.resolve(S.workItems) : api('GET', `/api/sites/${sid}/work-items`),
-      api('GET', `/api/sites/${sid}/finance`)
+      S.finance   ? Promise.resolve(S.finance)   : api('GET', `/api/sites/${sid}/finance`)
     ]);
     renderSummaryTab();
-  }
-  if (tab === 'tasks') {
-    S.workItems = await api('GET', `/api/sites/${sid}/work-items`);
+  } else if (tab === 'tasks') {
+    if (!S.workItems) S.workItems = await api('GET', `/api/sites/${sid}/work-items`);
     renderTasksTab();
-  }
-  if (tab === 'bom') {
+  } else if (tab === 'bom') {
     [S.bom, S.shipments] = await Promise.all([
       api('GET', `/api/sites/${sid}/bom`),
       api('GET', `/api/sites/${sid}/shipments`)
     ]);
     renderBomTab();
-  }
-  if (tab === 'finans') {
+  } else if (tab === 'finans') {
     S.finance = await api('GET', `/api/sites/${sid}/finance`);
     renderFinansTab();
-  }
-  if (tab === 'puantaj') {
+  } else if (tab === 'puantaj') {
     const date = S.puantaj?.date || new Date().toISOString().slice(0,10);
     S.puantaj = await api('GET', `/api/sites/${sid}/puantaj?date=${date}`);
     renderPuantajTab();
-  }
-  if (tab === 'muhasebe') {
+  } else if (tab === 'muhasebe') {
     const date = S.muhasebe?.date || new Date().toISOString().slice(0,10);
     S.muhasebe = await api('GET', `/api/sites/${sid}/muhasebe?date=${date}`);
     renderMuhasebeTab();
-  }
-  if (tab === 'beton') {
+  } else if (tab === 'beton') {
     const date = S.beton?.date || new Date().toISOString().slice(0,10);
     S.beton = await api('GET', `/api/sites/${sid}/beton?date=${date}`);
     renderBetonTab();
-  }
-  if (tab === 'makine') {
+  } else if (tab === 'makine') {
     const date = S.makine?.date || new Date().toISOString().slice(0,10);
     S.makine = await api('GET', `/api/sites/${sid}/makine?date=${date}`);
     renderMakineTab();
-  }
-  if (tab === 'depo') {
-    S.depo = await api('GET', `/api/sites/${sid}/depo`);
+  } else if (tab === 'depo') {
+    if (!S.depo) S.depo = await api('GET', `/api/sites/${sid}/depo`);
     renderDepoTab();
-  }
-  if (tab === 'reports') {
-    S.bom     = await api('GET', `/api/sites/${sid}/bom`);
+  } else if (tab === 'reports') {
     const reportData = await api('GET', `/api/sites/${sid}/reports`);
     S.reports = Array.isArray(reportData?.reports) ? reportData.reports : [];
     S.reportModuleOptions = Array.isArray(reportData?.available_modules) ? reportData.available_modules : [];
@@ -3882,98 +3872,6 @@ async function deleteShipment(id) {
 }
 
 // ── TAB: GÜNLÜK RAPORLAR ──────────────────────────────────────────────
-function renderReportsTab() {
-  const reports = S.reports;
-  document.getElementById('tabContent').innerHTML = `
-    <div class="reports-header">
-      <div class="section-title" style="font-size:0.9rem">Günlük Raporlar <span class="section-count">(${reports.length})</span></div>
-      <div style="display:flex;gap:8px">
-        <a href="/api/sites/${S.site.id}/report/pdf" target="_blank" class="btn-ghost btn-sm"><i class="ph ph-file-pdf"></i> Anlık Durum PDF</a>
-        <button class="btn-primary btn-sm" onclick="openReportModal()">+ Rapor Gir</button>
-      </div>
-    </div>
-    <div class="report-list">
-      ${!reports.length ? `<div style="color:var(--muted);font-size:0.85rem;padding:20px 0;text-align:center">Henüz rapor girilmedi.</div>` :
-        reports.map(r => `
-          <div class="report-card">
-            <div class="report-card-top">
-              <div class="report-date">${fmtDate(r.report_date)}</div>
-              <div class="report-actions">
-                <button class="btn-ghost btn-xs" onclick="openReportModal('${r.report_date}')">Düzenle</button>
-                <a href="/api/sites/${S.site.id}/report/pdf?date=${r.report_date}" target="_blank">
-                  <button class="btn-primary btn-xs"><i class="ph ph-file-pdf"></i> PDF</button>
-                </a>
-              </div>
-            </div>
-            <div class="report-stats">
-              <div class="rstat"><div class="rstat-val">${r.footings}</div><div class="rstat-lbl">Ayak</div></div>
-              <div class="rstat"><div class="rstat-val">${fmt(r.ag_cable,0)}</div><div class="rstat-lbl">AG (m)</div></div>
-              <div class="rstat"><div class="rstat-val">${fmt(r.og_cable,0)}</div><div class="rstat-lbl">OG (m)</div></div>
-              <div class="rstat"><div class="rstat-val">${r.workers}</div><div class="rstat-lbl">İşçi</div></div>
-              <div class="rstat"><div class="rstat-val">${r.foremen}</div><div class="rstat-lbl">Formen</div></div>
-            </div>
-            ${r.materials.length ? `
-              <div class="report-mats">
-                ${r.materials.map(m => `<span class="mat-chip">${m.material_name}: ${fmt(m.quantity)} ${m.unit}</span>`).join('')}
-              </div>` : ''}
-          </div>
-        `).join('')}
-    </div>
-  `;
-}
-
-function openReportModal(prefillDate) {
-  const bom = S.bom;
-  document.getElementById('reportDate').value = prefillDate || today();
-
-  // Prefill from existing report if editing
-  const existing = prefillDate ? S.reports.find(r => r.report_date === prefillDate) : null;
-  document.getElementById('repFootings').value = existing ? existing.footings : '';
-  document.getElementById('repAG').value       = existing ? existing.ag_cable : '';
-  document.getElementById('repOG').value       = existing ? existing.og_cable : '';
-  document.getElementById('repWorkers').value  = existing ? existing.workers  : '';
-  document.getElementById('repForemen').value  = existing ? existing.foremen  : '';
-  document.getElementById('repNotes').value    = existing ? existing.notes    : '';
-
-  // BOM material rows
-  document.getElementById('reportMatRows').innerHTML = bom.map(item => {
-    const existMat = existing ? existing.materials.find(m => m.bom_item_id === item.id) : null;
-    return `
-      <div class="bom-mat-row">
-        <div class="bom-mat-name">${item.material_name}</div>
-        <div style="font-size:0.7rem;color:var(--muted)">${item.unit}</div>
-        <input class="bom-mat-qty-input" type="number" placeholder="0" step="any" min="0"
-               id="matQty_${item.id}" value="${existMat ? existMat.quantity : ''}">
-      </div>
-    `;
-  }).join('') || '<div style="color:var(--muted);font-size:0.8rem">BOM listesi yüklenmedi.</div>';
-
-  openModal('modalReport');
-}
-
-async function submitReport() {
-  const date     = document.getElementById('reportDate').value;
-  const footings = parseInt(document.getElementById('repFootings').value) || 0;
-  const ag_cable = parseFloat(document.getElementById('repAG').value)     || 0;
-  const og_cable = parseFloat(document.getElementById('repOG').value)     || 0;
-  const workers  = parseInt(document.getElementById('repWorkers').value)  || 0;
-  const foremen  = parseInt(document.getElementById('repForemen').value)  || 0;
-  const notes    = document.getElementById('repNotes').value;
-  if (!date) { toast('Tarih zorunlu', 'error'); return; }
-
-  const materials = S.bom.map(item => ({
-    bom_item_id: item.id,
-    quantity: parseFloat(document.getElementById('matQty_' + item.id)?.value) || 0
-  }));
-
-  await api('POST', `/api/sites/${S.site.id}/reports`,
-    { report_date: date, footings, ag_cable, og_cable, workers, foremen, notes, materials });
-  closeModal('modalReport');
-  S.reports = await api('GET', `/api/sites/${S.site.id}/reports`);
-  renderReportsTab();
-  toast('Rapor kaydedildi');
-}
-
 function getReportModuleLabel(id) {
   const labels = {
     tasks: 'Görev Takibi',
