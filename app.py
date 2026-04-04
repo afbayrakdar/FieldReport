@@ -625,6 +625,9 @@ def fmt_report_currency(value, currency='TRY'):
 def tr_upper(text):
     return str(text or '').replace('i', 'İ').replace('ı', 'I').upper()
 
+def norm_tr(text):
+    return tr(str(text or '').lower()).replace(' ', '')
+
 def build_module_summary(module_name, label, daily_headline, daily_caption, total_headline, total_caption,
                          daily_lines=None, total_lines=None):
     return {
@@ -754,18 +757,29 @@ def summarize_report_module(conn, sid, module_name, date):
             GROUP BY payment_type
             ORDER BY total DESC, payment_type ASC
         ''', (sid, date)).fetchall()
-        daily_out = sum((r['total'] or 0) for r in pays_daily)
-        total_out = sum((r['total'] or 0) for r in pays_total)
+        daily_received = sum((r['total'] or 0) for r in pays_daily if r['payment_type'] == 'received')
+        daily_paid = sum((r['total'] or 0) for r in pays_daily if r['payment_type'] == 'paid')
+        total_received = sum((r['total'] or 0) for r in pays_total if r['payment_type'] == 'received')
+        total_paid = sum((r['total'] or 0) for r in pays_total if r['payment_type'] == 'paid')
+        daily_net = daily_received - daily_paid
+        total_net = total_received - total_paid
         projected = ((cfg['client_rate'] or 0) * ((site['capacity_mw'] or 0) if site else 0)) if cfg and site else 0
-        remaining = projected - total_out
+        remaining = projected - total_received
         return build_module_summary(
             module_name, label,
-            fmt_report_currency(daily_out, 'USD'),
-            'Bugun odeme cikisi' if daily_out else 'Bugun finans hareketi yok',
-            fmt_report_currency(total_out, 'USD'),
-            f"Kalan hedef: {fmt_report_currency(remaining, 'USD')}" if projected else 'Toplam odeme cikisi',
-            [f"{tr(r['payment_type'])}: {fmt_report_currency(r['total'], 'USD')}" for r in pays_daily[:3]],
-            [f"{tr(r['payment_type'])}: {fmt_report_currency(r['total'], 'USD')}" for r in pays_total[:3]],
+            fmt_report_currency(daily_net, 'USD'),
+            'Bugünkü net nakit akışı' if (daily_received or daily_paid) else 'Bugün finans hareketi yok',
+            fmt_report_currency(total_net, 'USD'),
+            'Toplam net nakit akışı',
+            [
+                f"Tahsilat: {fmt_report_currency(daily_received, 'USD')}",
+                f"Ödeme: {fmt_report_currency(daily_paid, 'USD')}",
+            ],
+            [
+                f"Toplam tahsilat: {fmt_report_currency(total_received, 'USD')}",
+                f"Toplam ödeme: {fmt_report_currency(total_paid, 'USD')}",
+                f"Kalan alacak: {fmt_report_currency(remaining, 'USD')}" if projected else f"Net bakiye: {fmt_report_currency(total_net, 'USD')}",
+            ],
         )
 
     if module_name == 'puantaj':
@@ -1622,10 +1636,19 @@ def pdf_report(sid):
             pdf.set_fill_color(*color)
             pdf.rect(x, y, fill_w, h, 'F')
 
+    def estimate_card_height(lines):
+        return 26 + max(1, len(lines or [])) * 5
+
+    def ensure_room(needed_h):
+        if pdf.get_y() + needed_h <= 270:
+            return
+        pdf.add_page()
+        pdf.set_y(18)
+
     def summary_card(title, headline, caption, lines, x, y, w):
         line_h  = 5
         n_lines = max(1, len(lines))
-        h       = 28 + n_lines * line_h
+        h       = estimate_card_height(lines)
 
         pdf.set_fill_color(245, 248, 253)
         pdf.set_draw_color(210, 222, 238)
@@ -1666,29 +1689,39 @@ def pdf_report(sid):
         return h
 
     def module_panel(summary):
+        title_h = 11
+        first_h = estimate_card_height(summary.get('daily_lines', []))
+        second_h = estimate_card_height(summary.get('total_lines', []))
+        ensure_room(title_h + first_h + second_h + 18)
         sec_title(tr_upper(summary['label']))
-        top_y   = pdf.get_y()
-        col_gap = 6
-        col_w   = (content_w - col_gap) / 2
-        lh = summary_card('Bugün' if has_unicode else 'Bugun',  summary['daily_headline'], summary['daily_caption'],
-                          summary.get('daily_lines', []), left, top_y, col_w)
-        rh = summary_card('Toplam', summary['total_headline'], summary['total_caption'],
-                          summary.get('total_lines', []), left + col_w + col_gap, top_y, col_w)
-        pdf.set_y(top_y + max(lh, rh) + 8)
+        top_y = pdf.get_y()
+        full_w = content_w
+        h1 = summary_card('Bugün' if has_unicode else 'Bugun', summary['daily_headline'], summary['daily_caption'],
+                          summary.get('daily_lines', []), left, top_y, full_w)
+        pdf.set_y(top_y + h1 + 6)
+        top_y = pdf.get_y()
+        h2 = summary_card('Toplam', summary['total_headline'], summary['total_caption'],
+                          summary.get('total_lines', []), left, top_y, full_w)
+        pdf.set_y(top_y + h2 + 8)
 
     # ── Weather icon helper ──────────────────────────────────────────────
-    WEATHER_ICON = {
-        'acik': '☀', 'parcali': '⛅', 'bulutlu': '☁',
-        'yagmurlu': '☂', 'karli': '❄',
-        'ruzgarli': '≋', 'sisli': '≈', 'firtinali': '☈',
-    }
     def weather_label(w_str):
         if not w_str:
             return 'Belirtilmedi'
-        key = tr(w_str.lower().replace(' ', ''))
-        for k, v in WEATHER_ICON.items():
+        key = norm_tr(w_str)
+        labels = {
+            'acik': 'Açık',
+            'parcalibulutlu': 'Parçalı Bulutlu',
+            'bulutlu': 'Bulutlu',
+            'yagmurlu': 'Yağmurlu',
+            'karli': 'Karlı',
+            'ruzgarli': 'Rüzgarlı',
+            'sisli': 'Sisli',
+            'firtinali': 'Fırtınalı',
+        }
+        for k, v in labels.items():
             if k in key:
-                return f"{v} {_t(w_str)}"
+                return v if has_unicode else tr(v)
         return _t(w_str)
 
     # ── Saha Ozeti ──────────────────────────────────────────────────────
@@ -1702,7 +1735,7 @@ def pdf_report(sid):
             ws = safe_report_value(report, 'work_start', '')
             we = safe_report_value(report, 'work_end', '')
             saat = f"{ws} - {we}" if ws and we else (ws or we or 'Belirtilmedi')
-            kv('Calisma Saatleri', saat)
+            kv('Çalışma Saatleri' if has_unicode else 'Calisma Saatleri', saat)
         else:
             reason = safe_report_value(report, 'no_work_reason', '')
             if reason:
@@ -1833,7 +1866,7 @@ def add_subcontractor(sid):
     conn.execute(
         'INSERT INTO subcontractors (site_id, name, price_type, unit, total_qty, rate, currency) VALUES (?,?,?,?,?,?,?)',
         (sid, d['name'], d.get('price_type','per_mwp'), d.get('unit',''),
-         float(d.get('total_qty', 0)), float(d.get('rate', 0)), d.get('currency','USD'))
+         float(d.get('total_qty', 0)), float(d.get('rate', 0)), 'USD')
     )
     conn.commit()
     conn.close()
@@ -1846,7 +1879,7 @@ def update_subcontractor(sid, sub_id):
     conn.execute(
         'UPDATE subcontractors SET name=?, price_type=?, unit=?, total_qty=?, rate=?, currency=? WHERE id=? AND site_id=?',
         (d['name'], d.get('price_type','per_mwp'), d.get('unit',''),
-         float(d.get('total_qty', 0)), float(d.get('rate', 0)), d.get('currency','USD'), sub_id, sid)
+         float(d.get('total_qty', 0)), float(d.get('rate', 0)), 'USD', sub_id, sid)
     )
     conn.commit()
     conn.close()
