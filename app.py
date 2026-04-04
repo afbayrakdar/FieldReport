@@ -1707,23 +1707,48 @@ def pdf_report(sid):
     # ── Weather icon helper ──────────────────────────────────────────────
     def weather_meta(w_str):
         if not w_str:
-            return ('?', 'Belirtilmedi')
+            return ('?', 'Belirtilmedi', 'unknown')
         key = norm_tr(w_str)
         labels = {
-            'acik': ('G', 'Açık'),
-            'parcalibulutlu': ('PB', 'Parçalı Bulutlu'),
-            'bulutlu': ('B', 'Bulutlu'),
-            'yagmurlu': ('Y', 'Yağmurlu'),
-            'karli': ('K', 'Karlı'),
-            'ruzgarli': ('R', 'Rüzgarlı'),
-            'sisli': ('S', 'Sisli'),
-            'firtinali': ('F', 'Fırtınalı'),
+            'acik': ('G', 'Açık', 'acik'),
+            'parcalibulutlu': ('PB', 'Parçalı Bulutlu', 'parcali'),
+            'bulutlu': ('B', 'Bulutlu', 'bulutlu'),
+            'yagmurlu': ('Y', 'Yağmurlu', 'yagmurlu'),
+            'karli': ('K', 'Karlı', 'karli'),
+            'ruzgarli': ('R', 'Rüzgarlı', 'ruzgarli'),
+            'sisli': ('S', 'Sisli', 'sisli'),
+            'firtinali': ('F', 'Fırtınalı', 'firtinali'),
         }
         for k, meta in labels.items():
             if k in key:
                 code, label = meta
-                return (code, label if has_unicode else tr(label))
-        return ('?', _t(w_str))
+                return (code, label if has_unicode else tr(label), meta[2])
+        return ('?', _t(w_str), 'unknown')
+
+    def draw_weather_badge(x, y, kind):
+        pdf.set_fill_color(59, 130, 246)
+        pdf.rect(x, y, 10, 6, 'F')
+        pdf.set_draw_color(255, 255, 255)
+        if kind == 'karli':
+            pdf.line(x + 5, y + 1.1, x + 5, y + 4.9)
+            pdf.line(x + 2.3, y + 3, x + 7.7, y + 3)
+            pdf.line(x + 3, y + 1.6, x + 7, y + 4.4)
+            pdf.line(x + 3, y + 4.4, x + 7, y + 1.6)
+            return
+        sf('B', 7)
+        pdf.set_text_color(255, 255, 255)
+        fallback = {
+            'acik': 'G',
+            'parcali': 'PB',
+            'bulutlu': 'B',
+            'yagmurlu': 'Y',
+            'ruzgarli': 'R',
+            'sisli': 'S',
+            'firtinali': 'F',
+            'unknown': '?',
+        }.get(kind, '?')
+        pdf.set_xy(x, y + 1)
+        pdf.cell(10, 3, fallback, 0, 0, 'C')
 
     def kv_weather(label, w_str, label_w=58):
         y0 = pdf.get_y()
@@ -1731,15 +1756,10 @@ def pdf_report(sid):
         pdf.set_text_color(100, 115, 135)
         pdf.set_x(left)
         pdf.cell(label_w, 8, _t(label) + ':', 0, 0)
-        code, text_val = weather_meta(w_str)
+        _, text_val, kind = weather_meta(w_str)
         badge_x = left + label_w
         badge_y = y0 + 1
-        pdf.set_fill_color(59, 130, 246)
-        pdf.rect(badge_x, badge_y, 10, 6, 'F')
-        sf('B', 7)
-        pdf.set_text_color(255, 255, 255)
-        pdf.set_xy(badge_x, badge_y + 1)
-        pdf.cell(10, 3, code, 0, 0, 'C')
+        draw_weather_badge(badge_x, badge_y, kind)
         sf('B', 9)
         pdf.set_text_color(20, 30, 50)
         pdf.set_xy(badge_x + 14, y0)
