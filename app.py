@@ -1705,30 +1705,51 @@ def pdf_report(sid):
         pdf.set_y(top_y + h2 + 8)
 
     # ── Weather icon helper ──────────────────────────────────────────────
-    def weather_label(w_str):
+    def weather_meta(w_str):
         if not w_str:
-            return 'Belirtilmedi'
+            return ('?', 'Belirtilmedi')
         key = norm_tr(w_str)
         labels = {
-            'acik': 'Açık',
-            'parcalibulutlu': 'Parçalı Bulutlu',
-            'bulutlu': 'Bulutlu',
-            'yagmurlu': 'Yağmurlu',
-            'karli': 'Karlı',
-            'ruzgarli': 'Rüzgarlı',
-            'sisli': 'Sisli',
-            'firtinali': 'Fırtınalı',
+            'acik': ('G', 'Açık'),
+            'parcalibulutlu': ('PB', 'Parçalı Bulutlu'),
+            'bulutlu': ('B', 'Bulutlu'),
+            'yagmurlu': ('Y', 'Yağmurlu'),
+            'karli': ('K', 'Karlı'),
+            'ruzgarli': ('R', 'Rüzgarlı'),
+            'sisli': ('S', 'Sisli'),
+            'firtinali': ('F', 'Fırtınalı'),
         }
-        for k, v in labels.items():
+        for k, meta in labels.items():
             if k in key:
-                return v if has_unicode else tr(v)
-        return _t(w_str)
+                code, label = meta
+                return (code, label if has_unicode else tr(label))
+        return ('?', _t(w_str))
+
+    def kv_weather(label, w_str, label_w=58):
+        y0 = pdf.get_y()
+        sf('', 9)
+        pdf.set_text_color(100, 115, 135)
+        pdf.set_x(left)
+        pdf.cell(label_w, 8, _t(label) + ':', 0, 0)
+        code, text_val = weather_meta(w_str)
+        badge_x = left + label_w
+        badge_y = y0 + 1
+        pdf.set_fill_color(59, 130, 246)
+        pdf.rect(badge_x, badge_y, 10, 6, 'F')
+        sf('B', 7)
+        pdf.set_text_color(255, 255, 255)
+        pdf.set_xy(badge_x, badge_y + 1)
+        pdf.cell(10, 3, code, 0, 0, 'C')
+        sf('B', 9)
+        pdf.set_text_color(20, 30, 50)
+        pdf.set_xy(badge_x + 14, y0)
+        pdf.multi_cell(content_w - label_w - 14, 8, _t(text_val))
 
     # ── Saha Ozeti ──────────────────────────────────────────────────────
     sec_title('SAHA ÖZETİ' if has_unicode else 'SAHA OZETI')
     if report:
         w_str = safe_report_value(report, 'weather', '')
-        kv('Hava Durumu', weather_label(w_str))
+        kv_weather('Hava Durumu', w_str)
         worked = bool(safe_report_value(report, 'worked', 1))
         kv('Çalışma' if has_unicode else 'Calisma', 'Var' if worked else 'Yok')
         if worked:
