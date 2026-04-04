@@ -1838,12 +1838,14 @@ async function loadTabData(tab) {
     if (!S.workItems) S.workItems = await api('GET', `/api/sites/${sid}/work-items`);
     renderTasksTab();
   } else if (tab === 'bom') {
+    if (S.shipments.length) renderBomTab();        // anında cache'den göster
     [S.bom, S.shipments] = await Promise.all([
       api('GET', `/api/sites/${sid}/bom`),
       api('GET', `/api/sites/${sid}/shipments`)
     ]);
     renderBomTab();
   } else if (tab === 'finans') {
+    if (S.finance) renderFinansTab();              // anında cache'den göster
     S.finance = await api('GET', `/api/sites/${sid}/finance`);
     renderFinansTab();
   } else if (tab === 'puantaj') {
