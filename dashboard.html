@@ -310,16 +310,16 @@ tr:hover td{background:rgba(59,130,246,0.04)}
 .report-modules{display:flex;flex-wrap:wrap;gap:6px;margin:14px 0 10px}
 .report-module-chip{background:rgba(59,130,246,0.14);border:1px solid rgba(59,130,246,0.25);border-radius:999px;padding:5px 10px;font-size:0.7rem;color:#93C5FD}
 .report-summary-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
-.report-summary-card{background:rgba(255,255,255,0.03);border:1px solid rgba(148,163,184,0.12);border-radius:16px;padding:14px}
+.report-summary-card{background:rgba(255,255,255,0.03);border:1px solid rgba(148,163,184,0.12);border-radius:16px;padding:14px;min-width:0}
 .report-summary-top{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px}
 .report-summary-name{font-size:0.82rem;font-weight:700;color:var(--text);letter-spacing:0.02em}
 .report-duo{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
-.report-duo-box{background:rgba(11,25,41,0.6);border:1px solid rgba(148,163,184,0.1);border-radius:12px;padding:12px}
+.report-duo-box{background:rgba(11,25,41,0.6);border:1px solid rgba(148,163,184,0.1);border-radius:12px;padding:12px;min-width:0}
 .report-duo-kicker{font-size:0.64rem;color:var(--muted);text-transform:uppercase;letter-spacing:0.06em;margin-bottom:4px}
-.report-duo-val{font-family:'Space Grotesk',sans-serif;font-size:1rem;font-weight:700;color:var(--text)}
+.report-duo-val{font-family:'Space Grotesk',sans-serif;font-size:1rem;font-weight:700;color:var(--text);overflow-wrap:anywhere}
 .report-duo-cap{font-size:0.72rem;color:var(--text2);margin-top:2px}
 .report-lines{display:flex;flex-direction:column;gap:4px;margin-top:8px}
-.report-line{font-size:0.72rem;color:var(--muted)}
+.report-line{font-size:0.72rem;color:var(--muted);overflow-wrap:anywhere}
 .report-empty{padding:28px 14px;text-align:center;color:var(--muted);font-size:0.84rem;border:1px dashed rgba(148,163,184,0.18);border-radius:var(--radius-sm)}
 .report-module-picker{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 .report-module-option{display:flex;align-items:flex-start;gap:10px;padding:12px 14px;border-radius:14px;border:1px solid rgba(148,163,184,0.12);background:rgba(15,23,42,0.5);cursor:pointer;transition:border-color 0.15s, transform 0.15s, background 0.15s}
@@ -1202,8 +1202,6 @@ input:focus,select:focus,textarea:focus{
       <label>Para Birimi</label>
       <select id="fcCurrency">
         <option value="USD">USD ($)</option>
-        <option value="EUR">EUR (€)</option>
-        <option value="TRY">TRY (₺)</option>
       </select>
     </div>
     <div class="form-group">
@@ -3242,7 +3240,7 @@ async function deleteMuhasebeCategory(cid) {
 }
 
 function finansFmtMoney(v, c) {
-  const s = (c === 'TRY') ? '₺' : (c === 'EUR' ? '€' : '$');
+  const s = '$';
   if (!v && v !== 0) return '—';
   return s + Math.round(v).toLocaleString('tr-TR');
 }
@@ -3265,8 +3263,8 @@ function finansPayRows(list, type, c) {
 function renderFinansTab() {
   const f   = S.finance || {};
   const cap = f.capacity_mw || 0;
-  const cur = f.currency || 'USD';
-  const sym = cur === 'TRY' ? '₺' : (cur === 'EUR' ? '€' : '$');
+  const cur = 'USD';
+  const sym = '$';
 
   const clientRate  = f.client_rate  || 0;
   const clientTotal = f.client_total || 0;
@@ -3336,19 +3334,19 @@ function renderFinansTab() {
 
     <div class="finans-kpi-row">
       <div class="finans-kpi">
-        <div class="finans-kpi-label">EPC Sözleşme Değeri</div>
+        <div class="finans-kpi-label">Toplam EPC Sözleşme Bedeli</div>
         <div class="finans-kpi-value client">${finansFmtMoney(clientTotal,cur)}</div>
-        <div class="finans-kpi-sub">${clientRate ? sym+clientRate.toLocaleString('tr-TR')+'/MWp × '+fmt(cap,3)+' MWp' : 'Fiyat girilmedi'}</div>
+        <div class="finans-kpi-sub">${clientRate ? `${sym}${clientRate.toLocaleString('tr-TR')}/MWp × ${fmt(cap,3)} MWp` : 'Birim EPC fiyatı girilmedi'}</div>
       </div>
       <div class="finans-kpi">
-        <div class="finans-kpi-label">Toplam Taşeron Bedeli</div>
+        <div class="finans-kpi-label">Planlanan Taşeron Maliyeti</div>
         <div class="finans-kpi-value sub">${finansFmtMoney(subTotal,cur)}</div>
         <div class="finans-kpi-sub">${subs.length ? subs.length+' taşeron' : 'Henüz taşeron eklenmedi'}</div>
       </div>
       <div class="finans-kpi">
-        <div class="finans-kpi-label">Brüt Marj</div>
+        <div class="finans-kpi-label">Beklenen Brüt Marj</div>
         <div class="finans-kpi-value margin">${finansFmtMoney(margin,cur)}</div>
-        <div class="finans-kpi-sub">${clientTotal > 0 ? '%'+fmt(marginPct,1)+' marj' : 'Hesaplanamıyor'}</div>
+        <div class="finans-kpi-sub">${clientTotal > 0 ? '%'+fmt(marginPct,1)+' marj' : 'Henüz hesaplanamıyor'}</div>
       </div>
     </div>
 
@@ -3887,9 +3885,14 @@ async function deleteShipment(id) {
 function weatherEmoji(w) {
   if (!w) return 'Belirtilmedi';
   const map = {
-    'Açık': '☀', 'Parçalı Bulutlu': '⛅', 'Bulutlu': '☁',
-    'Yağmurlu': '🌧', 'Karlı': '❄', 'Rüzgarlı': '💨',
-    'Sisli': '🌫', 'Fırtınalı': '⛈'
+    'Açık': '\u2600\uFE0F',
+    'Parçalı Bulutlu': '\u26C5',
+    'Bulutlu': '\u2601\uFE0F',
+    'Yağmurlu': '\uD83C\uDF27\uFE0F',
+    'Karlı': '\u2744\uFE0F',
+    'Rüzgarlı': '\uD83D\uDCA8',
+    'Sisli': '\uD83C\uDF2B\uFE0F',
+    'Fırtınalı': '\u26C8\uFE0F'
   };
   return (map[w] ? map[w] + ' ' : '') + w;
 }

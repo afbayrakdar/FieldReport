@@ -618,8 +618,12 @@ def fmt_report_number(value, dec=0):
     text = f"{value:,.{dec}f}"
     return text.replace(',', 'X').replace('.', ',').replace('X', '.')
 
-def fmt_report_currency(value):
-    return f"₺{fmt_report_number(value, 2)}"
+def fmt_report_currency(value, currency='TRY'):
+    symbol = '$' if currency == 'USD' else ('€' if currency == 'EUR' else '₺')
+    return f"{symbol}{fmt_report_number(value, 2)}"
+
+def tr_upper(text):
+    return str(text or '').replace('i', 'İ').replace('ı', 'I').upper()
 
 def build_module_summary(module_name, label, daily_headline, daily_caption, total_headline, total_caption,
                          daily_lines=None, total_lines=None):
@@ -756,12 +760,12 @@ def summarize_report_module(conn, sid, module_name, date):
         remaining = projected - total_out
         return build_module_summary(
             module_name, label,
-            fmt_report_currency(daily_out),
+            fmt_report_currency(daily_out, 'USD'),
             'Bugun odeme cikisi' if daily_out else 'Bugun finans hareketi yok',
-            fmt_report_currency(total_out),
-            f"Kalan hedef: {fmt_report_currency(remaining)}" if projected else 'Toplam odeme cikisi',
-            [f"{tr(r['payment_type'])}: {fmt_report_currency(r['total'])}" for r in pays_daily[:3]],
-            [f"{tr(r['payment_type'])}: {fmt_report_currency(r['total'])}" for r in pays_total[:3]],
+            fmt_report_currency(total_out, 'USD'),
+            f"Kalan hedef: {fmt_report_currency(remaining, 'USD')}" if projected else 'Toplam odeme cikisi',
+            [f"{tr(r['payment_type'])}: {fmt_report_currency(r['total'], 'USD')}" for r in pays_daily[:3]],
+            [f"{tr(r['payment_type'])}: {fmt_report_currency(r['total'], 'USD')}" for r in pays_total[:3]],
         )
 
     if module_name == 'puantaj':
@@ -1546,14 +1550,16 @@ def pdf_report(sid):
     pdf.cell(130, 9, _t(site['name']), 0, 0, 'L')
 
     # FieldReport branding (right)
+    pdf.set_fill_color(59, 130, 246)
+    pdf.rect(left + 146, 10, 12, 12, 'F')
+    sf('B', 8)
+    pdf.set_text_color(255, 255, 255)
+    pdf.set_xy(left + 146, 13)
+    pdf.cell(12, 4, 'FR', 0, 0, 'C')
     sf('B', 9)
-    pdf.set_text_color(59, 130, 246)
-    pdf.set_xy(left + 130, 9)
-    pdf.cell(46, 9, 'FieldReport', 0, 0, 'R')
-    sf('', 7)
-    pdf.set_text_color(150, 180, 220)
-    pdf.set_xy(left + 130, 18)
-    pdf.cell(46, 5, 'by Vergo Enerji', 0, 0, 'R')
+    pdf.set_text_color(190, 220, 255)
+    pdf.set_xy(left + 160, 11)
+    pdf.cell(16, 7, 'FieldReport', 0, 0, 'R')
 
     # Date subtitle (left)
     d_parts = date.split('-')
@@ -1561,7 +1567,7 @@ def pdf_report(sid):
     sf('', 8)
     pdf.set_text_color(180, 210, 240)
     pdf.set_xy(left, 20)
-    pdf.cell(content_w, 5, f"Gunluk Saha Raporu  |  {d_fmt}", 0, 0, 'L')
+    pdf.cell(content_w, 5, f"{'Günlük Saha Raporu' if has_unicode else 'Gunluk Saha Raporu'}  |  {d_fmt}", 0, 0, 'L')
 
     pdf.set_y(48)
 
@@ -1590,7 +1596,7 @@ def pdf_report(sid):
         sf('B', 10)
         pdf.set_text_color(15, 40, 90)
         pdf.set_x(left)
-        pdf.cell(content_w, 8, _t(title), border='B', fill=True, new_x='LMARGIN', new_y='NEXT')
+        pdf.cell(content_w, 8, _t(title), 0, 1, 'L', True)
         pdf.ln(3)
         sf('', 10)
         pdf.set_text_color(30, 40, 55)
@@ -1629,7 +1635,7 @@ def pdf_report(sid):
         sf('', 7)
         pdf.set_text_color(110, 130, 155)
         pdf.set_xy(x + 4, y + 4)
-        pdf.cell(w - 8, 4, _t(title.upper()), 0, 1, 'L')
+        pdf.cell(w - 8, 4, _t(tr_upper(title)), 0, 1, 'L')
 
         # Headline value
         sf('B', 14)
@@ -1660,11 +1666,11 @@ def pdf_report(sid):
         return h
 
     def module_panel(summary):
-        sec_title(_t(summary['label']).upper())
+        sec_title(tr_upper(summary['label']))
         top_y   = pdf.get_y()
         col_gap = 6
         col_w   = (content_w - col_gap) / 2
-        lh = summary_card('Bugun',  summary['daily_headline'], summary['daily_caption'],
+        lh = summary_card('Bugün' if has_unicode else 'Bugun',  summary['daily_headline'], summary['daily_caption'],
                           summary.get('daily_lines', []), left, top_y, col_w)
         rh = summary_card('Toplam', summary['total_headline'], summary['total_caption'],
                           summary.get('total_lines', []), left + col_w + col_gap, top_y, col_w)
@@ -1672,9 +1678,9 @@ def pdf_report(sid):
 
     # ── Weather icon helper ──────────────────────────────────────────────
     WEATHER_ICON = {
-        'acik': '[Acik]', 'parcali': '[Parcali Bulutlu]', 'bulutlu': '[Bulutlu]',
-        'yagmurlu': '[Yagmurlu]', 'karli': '[Karli]',
-        'ruzgarli': '[Ruzgarli]', 'sisli': '[Sisli]', 'firtinali': '[Firtinali]',
+        'acik': '☀', 'parcali': '⛅', 'bulutlu': '☁',
+        'yagmurlu': '☂', 'karli': '❄',
+        'ruzgarli': '≋', 'sisli': '≈', 'firtinali': '☈',
     }
     def weather_label(w_str):
         if not w_str:
@@ -1686,12 +1692,12 @@ def pdf_report(sid):
         return _t(w_str)
 
     # ── Saha Ozeti ──────────────────────────────────────────────────────
-    sec_title('SAHA OZETI')
+    sec_title('SAHA ÖZETİ' if has_unicode else 'SAHA OZETI')
     if report:
         w_str = safe_report_value(report, 'weather', '')
         kv('Hava Durumu', weather_label(w_str))
         worked = bool(safe_report_value(report, 'worked', 1))
-        kv('Calisma', 'Var' if worked else 'Yok')
+        kv('Çalışma' if has_unicode else 'Calisma', 'Var' if worked else 'Yok')
         if worked:
             ws = safe_report_value(report, 'work_start', '')
             we = safe_report_value(report, 'work_end', '')
@@ -1751,7 +1757,7 @@ def get_finance(sid):
 
     cap         = (site['capacity_mw'] or 0) if site else 0
     client_rate = (cfg['client_rate'] or 0)  if cfg  else 0
-    currency    = (cfg['currency']    or 'USD') if cfg else 'USD'
+    currency    = 'USD'
 
     pays_list      = [dict(p) for p in pays]
     received_total = sum(p['amount'] for p in pays_list if p['payment_type'] == 'received')
@@ -1794,12 +1800,12 @@ def save_finance_config(sid):
     if existing:
         conn.execute(
             'UPDATE site_finance SET client_rate=?, sub_rate=?, currency=? WHERE site_id=?',
-            (d.get('client_rate', 0), d.get('sub_rate', 0), d.get('currency', 'USD'), sid)
+            (d.get('client_rate', 0), d.get('sub_rate', 0), 'USD', sid)
         )
     else:
         conn.execute(
             'INSERT INTO site_finance (site_id, client_rate, sub_rate, currency) VALUES (?,?,?,?)',
-            (sid, d.get('client_rate', 0), d.get('sub_rate', 0), d.get('currency', 'USD'))
+            (sid, d.get('client_rate', 0), d.get('sub_rate', 0), 'USD')
         )
     conn.commit()
     conn.close()
