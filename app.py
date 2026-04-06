@@ -1756,57 +1756,64 @@ def pdf_report(sid):
                 return (code, label if has_unicode else tr(label), kind)
         return ('?', _t(w_str), 'unknown')
 
-    def draw_weather_badge(x, y, kind):
+    def draw_weather_badge(x, y, kind, size=14):
         icon_path = get_weather_icon_path(kind)
         if icon_path:
             try:
-                pdf.image(icon_path, x=x, y=y, w=10, h=10)
-                return 12
+                pdf.image(icon_path, x=x, y=y, w=size, h=size)
+                return size + 3
             except Exception as e:
                 print(f'[PDF] Weather icon render failed for {kind}: {e}', flush=True)
 
         pdf.set_fill_color(239, 244, 255)
         pdf.set_draw_color(191, 219, 254)
-        pdf.rect(x, y + 1, 10, 8, 'DF')
-        sf('B', 7)
+        pdf.rect(x, y, size, size, 'DF')
+        sf('B', 8)
         pdf.set_text_color(29, 78, 216)
         fallback = {
-            'acik': 'G',
-            'parcali': 'PB',
-            'bulutlu': 'B',
-            'yagmurlu': 'Y',
-            'karli': 'K',
-            'ruzgarli': 'R',
-            'sisli': 'S',
-            'firtinali': 'F',
-            'unknown': '?',
+            'acik': 'G', 'parcali': 'PB', 'bulutlu': 'B', 'yagmurlu': 'Y',
+            'karli': 'K', 'ruzgarli': 'R', 'sisli': 'S', 'firtinali': 'F', 'unknown': '?',
         }.get(kind, '?')
-        pdf.set_xy(x, y + 3)
-        pdf.cell(10, 2, fallback, 0, 0, 'C')
-        return 12
+        pdf.set_xy(x, y + size / 2 - 3)
+        pdf.cell(size, 6, fallback, 0, 0, 'C')
+        return size + 3
 
     def kv_weather(label, w_str, label_w=58):
+        row_h  = 18          # daha geniş satır yüksekliği
+        icon_s = 14          # ikon boyutu (kare)
         y0 = pdf.get_y()
+        _, text_val, kind = weather_meta(w_str)
+
+        # Etiket — satırda dikey ortalı
         sf('', 9)
         pdf.set_text_color(100, 115, 135)
-        pdf.set_x(left)
-        pdf.cell(label_w, 8, _t(label) + ':', 0, 0)
-        _, text_val, kind = weather_meta(w_str)
+        pdf.set_xy(left, y0 + (row_h - 6) / 2)
+        pdf.cell(label_w, 6, _t(label) + ':', 0, 0)
+
+        # İkon — satırda dikey ortalı
         badge_x = left + label_w
-        badge_y = y0 + 1
-        badge_w = draw_weather_badge(badge_x, badge_y, kind)
+        badge_y = y0 + (row_h - icon_s) / 2
+        badge_w = draw_weather_badge(badge_x, badge_y, kind, size=icon_s)
+
+        # Metin — ikon ile aynı dikey hizada, parantez içinde, bold
         sf('B', 9)
         pdf.set_text_color(20, 30, 50)
-        pdf.set_xy(badge_x + badge_w + 4, y0)
-        pdf.multi_cell(content_w - label_w - badge_w - 4, 8, _t(text_val))
+        text_str = f'({_t(text_val)})'
+        pdf.set_xy(badge_x + badge_w, y0 + (row_h - 6) / 2)
+        pdf.cell(content_w - label_w - badge_w, 6, text_str, 0, 0)
+
+        # Satır sonunu ilerlet
+        pdf.set_y(y0 + row_h)
 
     # ── Saha Ozeti ──────────────────────────────────────────────────────
     sec_title('SAHA ÖZETİ' if has_unicode else 'SAHA OZETI')
     if report:
         w_str = safe_report_value(report, 'weather', '')
         kv_weather('Hava Durumu', w_str)
+        pdf.ln(2)
         worked = bool(safe_report_value(report, 'worked', 1))
         kv('Çalışma' if has_unicode else 'Calisma', 'Var' if worked else 'Yok')
+        pdf.ln(2)
         if worked:
             ws = safe_report_value(report, 'work_start', '')
             we = safe_report_value(report, 'work_end', '')
@@ -1815,7 +1822,8 @@ def pdf_report(sid):
         else:
             reason = safe_report_value(report, 'no_work_reason', '')
             if reason:
-                kv('Sebep', reason)
+                pdf.ln(2)
+                kv('Sebep' if has_unicode else 'Sebep', reason)
     else:
         sf('I', 9)
         pdf.set_text_color(160, 170, 185)
