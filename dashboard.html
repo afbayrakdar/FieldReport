@@ -3894,18 +3894,19 @@ async function deleteShipment(id) {
 
 // ── TAB: GÜNLÜK RAPORLAR ──────────────────────────────────────────────
 const WEATHER_OPTS = [
-  { val: 'acik',      code: 'CLEAR',         label: 'Açık'          },
-  { val: 'parcali',   code: 'PARTLY_CLOUDY', label: 'Parçalı Bulut' },
-  { val: 'bulutlu',   code: 'MOSTLY_CLOUDY', label: 'Bulutlu'       },
-  { val: 'yagmurlu',  code: 'RAIN',          label: 'Yağmurlu'      },
-  { val: 'karli',     code: 'SNOW',          label: 'Karlı'         },
-  { val: 'ruzgarli',  code: 'WINDY',         label: 'Rüzgarlı'      },
-  { val: 'sisli',     code: 'MOSTLY_CLOUDY', label: 'Sisli'         },
-  { val: 'firtinali', code: 'THUNDERSTORM',  label: 'Fırtınalı'     },
+  { val: 'acik',      code: 'sunny',          label: 'Açık'          },
+  { val: 'parcali',   code: 'partly_cloudy',  label: 'Parçalı Bulut' },
+  { val: 'bulutlu',   code: 'mostly_cloudy',  label: 'Bulutlu'       },
+  { val: 'yagmurlu',  code: 'rain',           label: 'Yağmurlu'      },
+  { val: 'karli',     code: 'flurries',       label: 'Karlı'         },
+  { val: 'ruzgarli',  code: 'windy_breezy',   label: 'Rüzgarlı'      },
+  { val: 'sisli',     code: 'mostly_cloudy',  label: 'Sisli'         },
+  { val: 'firtinali', code: 'strong_tstorms', label: 'Fırtınalı'     },
 ];
 
-function wxUrl(code)      { return `https://maps.gstatic.com/weather/v1/${code}.png`; }
-function wxUrlLight(code) { return `https://maps.gstatic.com/weather/v1/${code}_light.png`; }
+// _dark versiyonu koyu arayüz için, normal versiyon açık arka planlar (PDF) için
+function wxUrl(code)  { return `https://maps.gstatic.com/weather/v1/${code}_dark.png`; }
+function wxUrlPdf(code) { return `https://maps.gstatic.com/weather/v1/${code}.png`; }
 
 function weatherIcon(w) {
   if (!w) return 'Belirtilmedi';

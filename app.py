@@ -8,16 +8,17 @@ import urllib.request
 FONTS_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'fonts')
 WEATHER_ICONS_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'weather_icons')
 
-# Google Weather API condition codes → https://maps.gstatic.com/weather/v1/{CODE}.png
+# Google Weather CDN condition codes → https://maps.gstatic.com/weather/v1/{code}.png
+# Correct lowercase codes as documented at maps.gstatic.com/weather/v1/
 GOOGLE_WEATHER_CODES = {
-    'acik':            'CLEAR',
-    'parcali':         'PARTLY_CLOUDY',
-    'bulutlu':         'MOSTLY_CLOUDY',
-    'yagmurlu':        'RAIN',
-    'karli':           'SNOW',
-    'ruzgarli':        'WINDY',
-    'sisli':           'MOSTLY_CLOUDY',
-    'firtinali':       'THUNDERSTORM',
+    'acik':      'sunny',
+    'parcali':   'partly_cloudy',
+    'bulutlu':   'mostly_cloudy',
+    'yagmurlu':  'rain',
+    'karli':     'flurries',
+    'ruzgarli':  'windy_breezy',
+    'sisli':     'mostly_cloudy',
+    'firtinali': 'strong_tstorms',
 }
 
 def get_google_weather_icon_path(kind):
