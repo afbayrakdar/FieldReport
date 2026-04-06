@@ -8,27 +8,29 @@ import urllib.request
 FONTS_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'fonts')
 WEATHER_ICONS_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'weather_icons')
 
-GOOGLE_WEATHER_ICON_BASES = {
-    'acik': 'https://maps.gstatic.com/weather/v1/sunny',
-    'parcali': 'https://maps.gstatic.com/weather/v1/partly_cloudy',
-    'bulutlu': 'https://maps.gstatic.com/weather/v1/cloudy',
-    'yagmurlu': 'https://maps.gstatic.com/weather/v1/showers',
-    'karli': 'https://maps.gstatic.com/weather/v1/snow_showers',
-    'ruzgarli': 'https://maps.gstatic.com/weather/v1/windy_breezy',
-    'sisli': 'https://maps.gstatic.com/weather/v1/fog',
-    'firtinali': 'https://maps.gstatic.com/weather/v1/strong_tstorms',
+# Google Weather API condition codes → https://maps.gstatic.com/weather/v1/{CODE}.png
+GOOGLE_WEATHER_CODES = {
+    'acik':            'CLEAR',
+    'parcali':         'PARTLY_CLOUDY',
+    'bulutlu':         'MOSTLY_CLOUDY',
+    'yagmurlu':        'RAIN',
+    'karli':           'SNOW',
+    'ruzgarli':        'WINDY',
+    'sisli':           'MOSTLY_CLOUDY',
+    'firtinali':       'THUNDERSTORM',
 }
 
 def get_google_weather_icon_path(kind):
-    base_uri = GOOGLE_WEATHER_ICON_BASES.get(kind)
-    if not base_uri:
+    code = GOOGLE_WEATHER_CODES.get(kind)
+    if not code:
         return None
     try:
         os.makedirs(WEATHER_ICONS_DIR, exist_ok=True)
         icon_path = os.path.join(WEATHER_ICONS_DIR, f'{kind}.png')
         if os.path.exists(icon_path) and os.path.getsize(icon_path) > 0:
             return icon_path
-        urllib.request.urlretrieve(base_uri + '.png', icon_path)
+        url = f'https://maps.gstatic.com/weather/v1/{code}.png'
+        urllib.request.urlretrieve(url, icon_path)
         return icon_path if os.path.exists(icon_path) and os.path.getsize(icon_path) > 0 else None
     except Exception as e:
         print(f'[PDF] Weather icon fetch failed for {kind}: {e}', flush=True)

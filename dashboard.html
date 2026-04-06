@@ -331,6 +331,21 @@ tr:hover td{background:rgba(59,130,246,0.04)}
 .report-radio{display:flex;align-items:center;gap:8px;padding:10px 12px;border-radius:12px;border:1px solid rgba(148,163,184,0.12);background:rgba(15,23,42,0.44);cursor:pointer}
 .report-radio input{width:auto}
 
+/* ── WEATHER PICKER ── */
+.wx-picker{position:relative}
+.wx-cur{display:flex;align-items:center;gap:10px;padding:9px 12px;background:rgba(11,25,41,0.60);border:1px solid rgba(255,255,255,0.09);border-radius:10px;cursor:pointer;color:var(--text);font-size:0.88rem;transition:border-color .2s;user-select:none}
+.wx-cur:hover,.wx-cur.open{border-color:rgba(59,130,246,0.45)}
+.wx-cur-icon{width:26px;height:26px;display:none}
+.wx-cur-icon.show{display:block}
+.wx-caret{margin-left:auto;opacity:0.5;font-size:0.8rem;transition:transform .2s}
+.wx-cur.open .wx-caret{transform:rotate(180deg)}
+.wx-grid{display:none;position:absolute;top:calc(100% + 6px);left:0;right:0;z-index:500;background:rgba(10,20,40,0.97);border:1px solid rgba(255,255,255,0.12);border-radius:12px;padding:10px;backdrop-filter:blur(24px);-webkit-backdrop-filter:blur(24px);grid-template-columns:repeat(4,1fr);gap:6px}
+.wx-grid.open{display:grid}
+.wx-opt{display:flex;flex-direction:column;align-items:center;gap:5px;padding:8px 4px;border-radius:8px;cursor:pointer;transition:background .15s}
+.wx-opt:hover{background:rgba(59,130,246,0.18)}
+.wx-opt img{width:36px;height:36px}
+.wx-opt span{font-size:0.62rem;color:var(--text2);text-align:center;line-height:1.3}
+
 /* ── ADMIN VIEW ── */
 .admin-grid{display:grid;grid-template-columns:1fr 2fr;gap:20px}
 .form-card{background:var(--glass);border:1px solid rgba(255,255,255,0.08);border-radius:var(--radius);padding:22px;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);box-shadow:inset 0 1px 0 rgba(255,255,255,0.05)}
@@ -1056,17 +1071,15 @@ input:focus,select:focus,textarea:focus{
     </div>
     <div class="form-group">
       <label>Hava Durumu</label>
-      <select id="repWeather">
-        <option value="">— Seç —</option>
-        <option value="Açık">☀ Açık</option>
-        <option value="Parçalı Bulutlu">⛅ Parçalı Bulutlu</option>
-        <option value="Bulutlu">☁ Bulutlu</option>
-        <option value="Yağmurlu">🌧 Yağmurlu</option>
-        <option value="Karlı">❄ Karlı</option>
-        <option value="Rüzgarlı">💨 Rüzgarlı</option>
-        <option value="Sisli">🌫 Sisli</option>
-        <option value="Fırtınalı">⛈ Fırtınalı</option>
-      </select>
+      <div class="wx-picker" id="wxWrap">
+        <div class="wx-cur" id="wxCur" onclick="toggleWeatherPicker()">
+          <img class="wx-cur-icon" id="wxCurIcon" alt="">
+          <span id="wxCurLabel">— Seç —</span>
+          <i class="ph ph-caret-down wx-caret"></i>
+        </div>
+        <div class="wx-grid" id="wxGrid"></div>
+        <input type="hidden" id="repWeather" value="">
+      </div>
     </div>
     <div class="form-group">
       <label>Çalışma Durumu</label>
@@ -3880,29 +3893,78 @@ async function deleteShipment(id) {
 }
 
 // ── TAB: GÜNLÜK RAPORLAR ──────────────────────────────────────────────
-function weatherEmoji(w) {
+const WEATHER_OPTS = [
+  { val: 'acik',      code: 'CLEAR',         label: 'Açık'          },
+  { val: 'parcali',   code: 'PARTLY_CLOUDY', label: 'Parçalı Bulut' },
+  { val: 'bulutlu',   code: 'MOSTLY_CLOUDY', label: 'Bulutlu'       },
+  { val: 'yagmurlu',  code: 'RAIN',          label: 'Yağmurlu'      },
+  { val: 'karli',     code: 'SNOW',          label: 'Karlı'         },
+  { val: 'ruzgarli',  code: 'WINDY',         label: 'Rüzgarlı'      },
+  { val: 'sisli',     code: 'MOSTLY_CLOUDY', label: 'Sisli'         },
+  { val: 'firtinali', code: 'THUNDERSTORM',  label: 'Fırtınalı'     },
+];
+
+function wxUrl(code)      { return `https://maps.gstatic.com/weather/v1/${code}.png`; }
+function wxUrlLight(code) { return `https://maps.gstatic.com/weather/v1/${code}_light.png`; }
+
+function weatherIcon(w) {
   if (!w) return 'Belirtilmedi';
-  const key = String(w)
-    .toLocaleLowerCase('tr-TR')
-    .replaceAll('ç', 'c')
-    .replaceAll('ğ', 'g')
-    .replaceAll('ı', 'i')
-    .replaceAll('ö', 'o')
-    .replaceAll('ş', 's')
-    .replaceAll('ü', 'u')
-    .replace(/\s+/g, '');
-  const map = {
-    acik: '\u2600\uFE0F',
-    parcalibulutlu: '\u26C5',
-    bulutlu: '\u2601\uFE0F',
-    yagmurlu: '\uD83C\uDF27\uFE0F',
-    karli: '\u2744\uFE0F',
-    ruzgarli: '\uD83D\uDCA8',
-    sisli: '\uD83C\uDF2B\uFE0F',
-    firtinali: '\u26C8\uFE0F'
-  };
-  return (map[key] ? map[key] + ' ' : '') + w;
+  const opt = WEATHER_OPTS.find(o => o.val === w);
+  if (!opt) return w;
+  return `<img src="${wxUrl(opt.code)}" alt="${opt.label}" style="width:22px;height:22px;vertical-align:middle;margin-right:4px">${opt.label}`;
 }
+
+function initWeatherPicker(currentVal) {
+  const grid = document.getElementById('wxGrid');
+  if (!grid) return;
+  grid.innerHTML = WEATHER_OPTS.map(o => `
+    <div class="wx-opt" onclick="selectWeather('${o.val}','${o.code}','${o.label}')">
+      <img src="${wxUrl(o.code)}" alt="${o.label}">
+      <span>${o.label}</span>
+    </div>
+  `).join('');
+  if (currentVal) {
+    const opt = WEATHER_OPTS.find(o => o.val === currentVal);
+    if (opt) selectWeather(opt.val, opt.code, opt.label);
+    else     resetWeatherPicker();
+  } else {
+    resetWeatherPicker();
+  }
+}
+
+function selectWeather(val, code, label) {
+  document.getElementById('repWeather').value = val;
+  const icon  = document.getElementById('wxCurIcon');
+  const lbl   = document.getElementById('wxCurLabel');
+  icon.src    = wxUrl(code);
+  icon.alt    = label;
+  icon.classList.add('show');
+  lbl.textContent = label;
+  closeWeatherPicker();
+}
+
+function resetWeatherPicker() {
+  document.getElementById('repWeather').value = '';
+  const icon = document.getElementById('wxCurIcon');
+  icon.classList.remove('show');
+  document.getElementById('wxCurLabel').textContent = '— Seç —';
+}
+
+function toggleWeatherPicker() {
+  const cur  = document.getElementById('wxCur');
+  const grid = document.getElementById('wxGrid');
+  const open = grid.classList.toggle('open');
+  cur.classList.toggle('open', open);
+}
+
+function closeWeatherPicker() {
+  document.getElementById('wxGrid')?.classList.remove('open');
+  document.getElementById('wxCur')?.classList.remove('open');
+}
+
+document.addEventListener('click', e => {
+  if (!document.getElementById('wxWrap')?.contains(e.target)) closeWeatherPicker();
+});
 
 function getReportModuleLabel(id) {
   const labels = {
@@ -3947,7 +4009,7 @@ function renderReportsTab() {
               <div>
                 <div class="report-date">${fmtDate(r.report_date)}</div>
                 <div class="report-meta">
-                  <span class="report-pill"><strong>Hava</strong> ${weatherEmoji(r.weather)}</span>
+                  <span class="report-pill"><strong>Hava</strong> ${weatherIcon(r.weather)}</span>
                   <span class="report-pill"><strong>Durum</strong> ${r.worked ? 'Çalışma vardı' : 'Çalışma yok'}</span>
                   ${r.worked
                     ? `<span class="report-pill"><strong>Saat</strong> ${formatWorkHours(r.work_start, r.work_end)}</span>`
@@ -4002,7 +4064,7 @@ function openReportModal(prefillDate) {
   document.getElementById('reportDate').value = prefillDate || today();
 
   const existing = prefillDate ? S.reports.find(r => r.report_date === prefillDate) : null;
-  document.getElementById('repWeather').value      = existing?.weather || '';
+  initWeatherPicker(existing?.weather || '');
   document.getElementById('repWorkStart').value    = existing?.work_start || '';
   document.getElementById('repWorkEnd').value      = existing?.work_end || '';
   document.getElementById('repNoWorkReason').value = existing?.no_work_reason || '';
