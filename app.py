@@ -15,10 +15,10 @@ MGM_WEATHER_CODES = {
     'parcali':   '-25',
     'bulutlu':   '-23',
     'yagmurlu':  '63',
-    'karli':     '73',
+    'karli':     '75',   # Yoğun Kar Yağışlı
     'ruzgarli':  '-42',
     'sisli':     '40',
-    'firtinali': '91',
+    'firtinali': '92',   # Kuvvetli Gökgürültülü Sağanak
 }
 MGM_ICON_BASE = 'https://www.mgm.gov.tr/Images_Sys/icons/e_36x36t_png'
 

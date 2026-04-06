@@ -3893,53 +3893,53 @@ async function deleteShipment(id) {
 }
 
 // ── TAB: GÜNLÜK RAPORLAR ──────────────────────────────────────────────
-// MGM (Meteoroloji Genel Müdürlüğü) hava durumu ikonları
+// MGM (Meteoroloji Genel Müdürlüğü) hava durumu ikonları — SVG seti
 // Kaynak: https://www.mgm.gov.tr/site/yardim1.aspx?=Simgeler
 const WEATHER_OPTS = [
-  { val: 'acik',      code: '-29', label: 'Açık'             },
-  { val: 'parcali',   code: '-25', label: 'Parçalı Bulutlu'  },
-  { val: 'bulutlu',   code: '-23', label: 'Çok Bulutlu'      },
-  { val: 'yagmurlu',  code: '63',  label: 'Yağmurlu'         },
-  { val: 'karli',     code: '73',  label: 'Kar Yağışlı'      },
-  { val: 'ruzgarli',  code: '-42', label: 'Rüzgarlı'         },
-  { val: 'sisli',     code: '40',  label: 'Sisli'            },
-  { val: 'firtinali', code: '91',  label: 'Gökgürültülü'     },
+  { val: 'acik',      svg: 'a',   label: 'Açık'                          },
+  { val: 'parcali',   svg: 'pb',  label: 'Parçalı Bulutlu'               },
+  { val: 'bulutlu',   svg: 'cb',  label: 'Çok Bulutlu'                   },
+  { val: 'yagmurlu',  svg: 'y',   label: 'Yağmurlu'                      },
+  { val: 'karli',     svg: 'yky', label: 'Yoğun Kar Yağışlı'             },
+  { val: 'ruzgarli',  svg: 'r',   label: 'Rüzgarlı'                      },
+  { val: 'sisli',     svg: 'sis', label: 'Sisli'                         },
+  { val: 'firtinali', svg: 'kgy', label: 'Kuvvetli Gökgürültülü Sağanak' },
 ];
 
-function wxUrl(code) {
-  return `https://www.mgm.gov.tr/Images_Sys/icons/e_36x36t_png/${code}.png`;
+function wxUrl(svg) {
+  return `https://www.mgm.gov.tr/Images_Sys/hadiseler/${svg}.svg`;
 }
 
 function weatherIcon(w) {
   if (!w) return 'Belirtilmedi';
   const opt = WEATHER_OPTS.find(o => o.val === w);
   if (!opt) return w;
-  return `<img src="${wxUrl(opt.code)}" alt="${opt.label}" style="width:22px;height:22px;vertical-align:middle;margin-right:4px">${opt.label}`;
+  return `<img src="${wxUrl(opt.svg)}" alt="${opt.label}" style="width:22px;height:22px;vertical-align:middle;margin-right:4px">${opt.label}`;
 }
 
 function initWeatherPicker(currentVal) {
   const grid = document.getElementById('wxGrid');
   if (!grid) return;
   grid.innerHTML = WEATHER_OPTS.map(o => `
-    <div class="wx-opt" onclick="selectWeather('${o.val}','${o.code}','${o.label}')">
-      <img src="${wxUrl(o.code)}" alt="${o.label}">
+    <div class="wx-opt" onclick="selectWeather('${o.val}','${o.svg}','${o.label}')">
+      <img src="${wxUrl(o.svg)}" alt="${o.label}">
       <span>${o.label}</span>
     </div>
   `).join('');
   if (currentVal) {
     const opt = WEATHER_OPTS.find(o => o.val === currentVal);
-    if (opt) selectWeather(opt.val, opt.code, opt.label);
+    if (opt) selectWeather(opt.val, opt.svg, opt.label);
     else     resetWeatherPicker();
   } else {
     resetWeatherPicker();
   }
 }
 
-function selectWeather(val, code, label) {
+function selectWeather(val, svg, label) {
   document.getElementById('repWeather').value = val;
   const icon  = document.getElementById('wxCurIcon');
   const lbl   = document.getElementById('wxCurLabel');
-  icon.src    = wxUrl(code);
+  icon.src    = wxUrl(svg);
   icon.alt    = label;
   icon.classList.add('show');
   lbl.textContent = label;
