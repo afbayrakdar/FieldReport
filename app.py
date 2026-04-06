@@ -39,32 +39,22 @@ def get_weather_icon_path(kind):
         return None
 
 def _find_pdf_fonts():
-    """Return (regular_path, bold_path) TTF pair, or (None, None) if unavailable."""
-    candidates = [
-        (r'C:\Windows\Fonts\arial.ttf',       r'C:\Windows\Fonts\arialbd.ttf'),
+    """Return (regular_path, bold_path) TTF pair, or (None, None) if unavailable.
+    fonts/ klasörü repoya gömülü olduğundan önce oraya bakılır."""
+    r_bundled = os.path.join(FONTS_DIR, 'DejaVuSans.ttf')
+    b_bundled = os.path.join(FONTS_DIR, 'DejaVuSans-Bold.ttf')
+    if os.path.exists(r_bundled) and os.path.exists(b_bundled):
+        return r_bundled, b_bundled
+    # Sistem fontları (lokal geliştirme ortamı)
+    for r, b in [
+        (r'C:\Windows\Fonts\arial.ttf', r'C:\Windows\Fonts\arialbd.ttf'),
         ('/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf',
          '/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf'),
-        ('/usr/share/fonts/truetype/ttf-dejavu/DejaVuSans.ttf',
-         '/usr/share/fonts/truetype/ttf-dejavu/DejaVuSans-Bold.ttf'),
-    ]
-    for r, b in candidates:
+    ]:
         if os.path.exists(r) and os.path.exists(b):
             return r, b
-    r = os.path.join(FONTS_DIR, 'DejaVuSans.ttf')
-    b = os.path.join(FONTS_DIR, 'DejaVuSans-Bold.ttf')
-    if os.path.exists(r) and os.path.exists(b):
-        return r, b
-    try:
-        os.makedirs(FONTS_DIR, exist_ok=True)
-        base = 'https://github.com/dejavu-fonts/dejavu-fonts/raw/main/fonts/ttf/'
-        for name, path in [('DejaVuSans.ttf', r), ('DejaVuSans-Bold.ttf', b)]:
-            if not os.path.exists(path):
-                urllib.request.urlretrieve(base + name, path)
-                print(f'[PDF] Downloaded {name}', flush=True)
-        return r, b
-    except Exception as e:
-        print(f'[PDF] Font init failed: {e}', flush=True)
-        return None, None
+    print('[PDF] Font bulunamadi, Helvetica kullanilacak (Turkce karakter destegi yok)', flush=True)
+    return None, None
 
 _PDF_FONT_REG, _PDF_FONT_BOLD = _find_pdf_fonts()
 
