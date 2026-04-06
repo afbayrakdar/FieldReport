@@ -3893,20 +3893,22 @@ async function deleteShipment(id) {
 }
 
 // ── TAB: GÜNLÜK RAPORLAR ──────────────────────────────────────────────
+// MGM (Meteoroloji Genel Müdürlüğü) hava durumu ikonları
+// Kaynak: https://www.mgm.gov.tr/site/yardim1.aspx?=Simgeler
 const WEATHER_OPTS = [
-  { val: 'acik',      code: 'sunny',          label: 'Açık'          },
-  { val: 'parcali',   code: 'partly_cloudy',  label: 'Parçalı Bulut' },
-  { val: 'bulutlu',   code: 'mostly_cloudy',  label: 'Bulutlu'       },
-  { val: 'yagmurlu',  code: 'rain',           label: 'Yağmurlu'      },
-  { val: 'karli',     code: 'flurries',       label: 'Karlı'         },
-  { val: 'ruzgarli',  code: 'windy_breezy',   label: 'Rüzgarlı'      },
-  { val: 'sisli',     code: 'mostly_cloudy',  label: 'Sisli'         },
-  { val: 'firtinali', code: 'strong_tstorms', label: 'Fırtınalı'     },
+  { val: 'acik',      code: '-29', label: 'Açık'             },
+  { val: 'parcali',   code: '-25', label: 'Parçalı Bulutlu'  },
+  { val: 'bulutlu',   code: '-23', label: 'Çok Bulutlu'      },
+  { val: 'yagmurlu',  code: '63',  label: 'Yağmurlu'         },
+  { val: 'karli',     code: '73',  label: 'Kar Yağışlı'      },
+  { val: 'ruzgarli',  code: '-42', label: 'Rüzgarlı'         },
+  { val: 'sisli',     code: '40',  label: 'Sisli'            },
+  { val: 'firtinali', code: '91',  label: 'Gökgürültülü'     },
 ];
 
-// _dark versiyonu koyu arayüz için, normal versiyon açık arka planlar (PDF) için
-function wxUrl(code)  { return `https://maps.gstatic.com/weather/v1/${code}_dark.png`; }
-function wxUrlPdf(code) { return `https://maps.gstatic.com/weather/v1/${code}.png`; }
+function wxUrl(code) {
+  return `https://www.mgm.gov.tr/Images_Sys/icons/e_36x36t_png/${code}.png`;
+}
 
 function weatherIcon(w) {
   if (!w) return 'Belirtilmedi';

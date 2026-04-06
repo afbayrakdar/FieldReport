@@ -8,21 +8,22 @@ import urllib.request
 FONTS_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'fonts')
 WEATHER_ICONS_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'weather_icons')
 
-# Google Weather CDN condition codes → https://maps.gstatic.com/weather/v1/{code}.png
-# Correct lowercase codes as documented at maps.gstatic.com/weather/v1/
-GOOGLE_WEATHER_CODES = {
-    'acik':      'sunny',
-    'parcali':   'partly_cloudy',
-    'bulutlu':   'mostly_cloudy',
-    'yagmurlu':  'rain',
-    'karli':     'flurries',
-    'ruzgarli':  'windy_breezy',
-    'sisli':     'mostly_cloudy',
-    'firtinali': 'strong_tstorms',
+# MGM (Meteoroloji Genel Müdürlüğü) hava durumu ikon kodları
+# Kaynak: https://www.mgm.gov.tr/site/yardim1.aspx?=Simgeler
+MGM_WEATHER_CODES = {
+    'acik':      '-29',
+    'parcali':   '-25',
+    'bulutlu':   '-23',
+    'yagmurlu':  '63',
+    'karli':     '73',
+    'ruzgarli':  '-42',
+    'sisli':     '40',
+    'firtinali': '91',
 }
+MGM_ICON_BASE = 'https://www.mgm.gov.tr/Images_Sys/icons/e_36x36t_png'
 
-def get_google_weather_icon_path(kind):
-    code = GOOGLE_WEATHER_CODES.get(kind)
+def get_weather_icon_path(kind):
+    code = MGM_WEATHER_CODES.get(kind)
     if not code:
         return None
     try:
@@ -30,7 +31,7 @@ def get_google_weather_icon_path(kind):
         icon_path = os.path.join(WEATHER_ICONS_DIR, f'{kind}.png')
         if os.path.exists(icon_path) and os.path.getsize(icon_path) > 0:
             return icon_path
-        url = f'https://maps.gstatic.com/weather/v1/{code}.png'
+        url = f'{MGM_ICON_BASE}/{code}.png'
         urllib.request.urlretrieve(url, icon_path)
         return icon_path if os.path.exists(icon_path) and os.path.getsize(icon_path) > 0 else None
     except Exception as e:
@@ -1756,7 +1757,7 @@ def pdf_report(sid):
         return ('?', _t(w_str), 'unknown')
 
     def draw_weather_badge(x, y, kind):
-        icon_path = get_google_weather_icon_path(kind)
+        icon_path = get_weather_icon_path(kind)
         if icon_path:
             try:
                 pdf.image(icon_path, x=x, y=y, w=10, h=10)
