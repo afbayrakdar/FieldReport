@@ -1469,6 +1469,14 @@ input:focus,select:focus,textarea:focus{
       </div>
     </div>
     <div class="form-group">
+      <label>Fiş / Fatura No *</label>
+      <input type="text" id="dTxReceiptNo" placeholder="ör. F-2024-001, FIŞ-452…">
+    </div>
+    <div class="form-group">
+      <label>Fiş / Fatura Fotoğrafı <span style="color:var(--muted);font-weight:400">(opsiyonel)</span></label>
+      <input type="file" id="dTxReceiptPhoto" accept="image/*,.pdf" style="color:var(--text)">
+    </div>
+    <div class="form-group">
       <label>Not <span style="color:var(--muted);font-weight:400">(opsiyonel)</span></label>
       <input type="text" id="dTxNotes" placeholder="Tedarikçi, teslim eden, kullanım yeri…">
     </div>
@@ -3022,25 +3030,39 @@ async function deleteDepoItem(iid) {
 function openDepoTx(iid, name, direction) {
   depoTxDirection = direction;
   depoTxItemId    = iid;
-  document.getElementById('depoTxTitle').textContent    = direction === 'in' ? 'Stok Girişi' : 'Stok Çıkışı';
-  document.getElementById('depoTxItemName').textContent = name;
+  document.getElementById('depoTxTitle').textContent     = direction === 'in' ? 'Stok Girişi' : 'Stok Çıkışı';
+  document.getElementById('depoTxItemName').textContent  = name;
   document.getElementById('depoTxSubmitBtn').textContent = direction === 'in' ? '+ Giriş Kaydet' : '− Çıkış Kaydet';
-  document.getElementById('dTxQty').value   = '';
-  document.getElementById('dTxDate').value  = new Date().toISOString().slice(0,10);
-  document.getElementById('dTxNotes').value = '';
+  document.getElementById('dTxQty').value        = '';
+  document.getElementById('dTxDate').value       = new Date().toISOString().slice(0,10);
+  document.getElementById('dTxReceiptNo').value  = '';
+  document.getElementById('dTxReceiptPhoto').value = '';
+  document.getElementById('dTxNotes').value      = '';
   openModal('modalDepoTx');
   setTimeout(() => document.getElementById('dTxQty').focus(), 100);
 }
 
 async function submitDepoTx() {
-  const qty = parseFloat(document.getElementById('dTxQty').value);
-  if (!qty || qty <= 0) return;
-  await api('POST', `/api/sites/${S.site.id}/depo/items/${depoTxItemId}/transaction`, {
-    quantity:  qty,
-    direction: depoTxDirection,
-    date:      document.getElementById('dTxDate').value,
-    notes:     document.getElementById('dTxNotes').value.trim(),
+  const qty       = parseFloat(document.getElementById('dTxQty').value);
+  const receiptNo = document.getElementById('dTxReceiptNo').value.trim();
+  if (!qty || qty <= 0) { toast('Miktar gerekli', 'error'); return; }
+  if (!receiptNo)        { toast('Fiş / Fatura No zorunludur', 'error'); return; }
+
+  const fd = new FormData();
+  fd.append('quantity',   qty);
+  fd.append('direction',  depoTxDirection);
+  fd.append('date',       document.getElementById('dTxDate').value);
+  fd.append('receipt_no', receiptNo);
+  fd.append('notes',      document.getElementById('dTxNotes').value.trim());
+  const photoFile = document.getElementById('dTxReceiptPhoto').files[0];
+  if (photoFile) fd.append('receipt_photo', photoFile);
+
+  const res = await fetch(`/api/sites/${S.site.id}/depo/items/${depoTxItemId}/transaction`, {
+    method: 'POST', body: fd
   });
+  const json = await res.json();
+  if (!json.ok) { toast(json.error || 'Hata oluştu', 'error'); return; }
+
   closeModal('modalDepoTx');
   S.depo = await api('GET', `/api/sites/${S.site.id}/depo`);
   renderDepoTab();
@@ -3055,17 +3077,25 @@ async function openDepoHistory(iid, name) {
     document.getElementById('depoHistList').innerHTML = '<p style="color:var(--muted);padding:16px 0;text-align:center">Henüz hareket yok.</p>';
     return;
   }
-  let running = (S.depo || []).find(i => i.id === iid)?.stock || 0;
   const html = rows.map(r => {
     const isIn  = r.quantity > 0;
     const qty   = Math.abs(r.quantity);
     const sign  = isIn ? '+' : '−';
     const cls   = isIn ? 'in' : 'out';
     const notes = r.notes ? `<span style="color:var(--muted);font-size:0.75rem"> · ${r.notes}</span>` : '';
+    const receipt = r.receipt_no
+      ? `<span style="font-size:0.75rem;color:var(--text2);margin-top:2px;display:block">
+           <i class="ph ph-receipt"></i> ${r.receipt_no}
+           ${r.has_photo ? `<a href="/api/sites/${S.site.id}/depo/transactions/${r.id}/photo"
+               target="_blank" download
+               style="margin-left:8px;color:var(--accent);font-size:0.72rem">
+               <i class="ph ph-image"></i> Fotoğrafı İndir</a>` : ''}
+         </span>` : '';
     return `
       <div class="depo-hist-row">
         <div style="flex:1">
           <span style="font-size:0.78rem;color:var(--text2)">${r.date}</span>${notes}
+          ${receipt}
         </div>
         <div class="depo-hist-qty ${cls}">${sign}${fmt(qty,0)}</div>
       </div>`;

@@ -401,13 +401,16 @@ def migrate_db():
     if 'depo_transactions' not in tables:
         conn.execute('''
             CREATE TABLE depo_transactions (
-                id         INTEGER PRIMARY KEY AUTOINCREMENT,
-                site_id    INTEGER NOT NULL,
-                item_id    INTEGER NOT NULL,
-                quantity   REAL    NOT NULL,
-                notes      TEXT    DEFAULT '',
-                date       TEXT    NOT NULL,
-                created_at TEXT    DEFAULT (datetime('now','localtime')),
+                id             INTEGER PRIMARY KEY AUTOINCREMENT,
+                site_id        INTEGER NOT NULL,
+                item_id        INTEGER NOT NULL,
+                quantity       REAL    NOT NULL,
+                notes          TEXT    DEFAULT '',
+                date           TEXT    NOT NULL,
+                receipt_no     TEXT    DEFAULT '',
+                receipt_photo  BLOB,
+                receipt_mime   TEXT    DEFAULT '',
+                created_at     TEXT    DEFAULT (datetime('now','localtime')),
                 FOREIGN KEY (site_id) REFERENCES sites(id) ON DELETE CASCADE,
                 FOREIGN KEY (item_id) REFERENCES depo_items(id) ON DELETE CASCADE
             )''')
@@ -447,6 +450,13 @@ def migrate_db():
         conn.execute("ALTER TABLE daily_reports ADD COLUMN work_end TEXT DEFAULT ''")
     if 'selected_modules' not in report_cols:
         conn.execute("ALTER TABLE daily_reports ADD COLUMN selected_modules TEXT DEFAULT '[]'")
+    depo_tx_cols = [r[1] for r in conn.execute("PRAGMA table_info(depo_transactions)").fetchall()]
+    if 'receipt_no' not in depo_tx_cols:
+        conn.execute("ALTER TABLE depo_transactions ADD COLUMN receipt_no TEXT DEFAULT ''")
+    if 'receipt_photo' not in depo_tx_cols:
+        conn.execute("ALTER TABLE depo_transactions ADD COLUMN receipt_photo BLOB")
+    if 'receipt_mime' not in depo_tx_cols:
+        conn.execute("ALTER TABLE depo_transactions ADD COLUMN receipt_mime TEXT DEFAULT ''")
     conn.commit()
     conn.close()
 
@@ -2341,16 +2351,30 @@ def delete_depo_item(sid, iid):
 
 @app.route('/api/sites/<int:sid>/depo/items/<int:iid>/transaction', methods=['POST'])
 def add_depo_transaction(sid, iid):
-    d    = request.json or {}
-    qty  = float(d.get('quantity', 0))
-    if d.get('direction') == 'out':
-        qty = -abs(qty)
-    else:
-        qty = abs(qty)
+    qty        = float(request.form.get('quantity', 0))
+    direction  = request.form.get('direction', 'in')
+    notes      = request.form.get('notes', '')
+    date       = request.form.get('date', datetime.now().strftime('%Y-%m-%d'))
+    receipt_no = request.form.get('receipt_no', '').strip()
+
+    if not receipt_no:
+        return jsonify({'ok': False, 'error': 'Fiş/Fatura No zorunludur'}), 400
+
+    qty = -abs(qty) if direction == 'out' else abs(qty)
+
+    photo_data = None
+    photo_mime = ''
+    file = request.files.get('receipt_photo')
+    if file and file.filename:
+        photo_data = file.read()
+        photo_mime = file.mimetype or 'application/octet-stream'
+
     conn = get_db()
     conn.execute(
-        'INSERT INTO depo_transactions (site_id, item_id, quantity, notes, date) VALUES (?,?,?,?,?)',
-        (sid, iid, qty, d.get('notes', ''), d.get('date', datetime.now().strftime('%Y-%m-%d')))
+        '''INSERT INTO depo_transactions
+           (site_id, item_id, quantity, notes, date, receipt_no, receipt_photo, receipt_mime)
+           VALUES (?,?,?,?,?,?,?,?)''',
+        (sid, iid, qty, notes, date, receipt_no, photo_data, photo_mime)
     )
     conn.commit()
     conn.close()
@@ -2360,11 +2384,32 @@ def add_depo_transaction(sid, iid):
 def get_depo_history(sid, iid):
     conn = get_db()
     rows = conn.execute(
-        'SELECT * FROM depo_transactions WHERE item_id=? AND site_id=? ORDER BY date DESC, created_at DESC',
+        '''SELECT id, site_id, item_id, quantity, notes, date, receipt_no,
+                  CASE WHEN receipt_photo IS NOT NULL THEN 1 ELSE 0 END AS has_photo,
+                  receipt_mime, created_at
+           FROM depo_transactions WHERE item_id=? AND site_id=?
+           ORDER BY date DESC, created_at DESC''',
         (iid, sid)
     ).fetchall()
     conn.close()
     return jsonify([dict(r) for r in rows])
+
+@app.route('/api/sites/<int:sid>/depo/transactions/<int:tid>/photo', methods=['GET'])
+def download_depo_receipt_photo(sid, tid):
+    conn = get_db()
+    row = conn.execute(
+        'SELECT receipt_photo, receipt_mime FROM depo_transactions WHERE id=? AND site_id=?',
+        (tid, sid)
+    ).fetchone()
+    conn.close()
+    if not row or not row['receipt_photo']:
+        return jsonify({'error': 'Fotoğraf bulunamadı'}), 404
+    return send_file(
+        io.BytesIO(row['receipt_photo']),
+        mimetype=row['receipt_mime'] or 'application/octet-stream',
+        as_attachment=True,
+        download_name=f'fis_{tid}.{(row["receipt_mime"] or "").split("/")[-1] or "jpg"}'
+    )
 
 # ─── RUN ───────────────────────────────────────────────────────────────
 
