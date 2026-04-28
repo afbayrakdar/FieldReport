@@ -213,15 +213,17 @@ def init_db():
             material_name TEXT    NOT NULL,
             unit          TEXT    DEFAULT 'adet',
             planned_qty   REAL    DEFAULT 0,
+            planned_ton   REAL    DEFAULT 0,
             FOREIGN KEY (site_id) REFERENCES sites(id) ON DELETE CASCADE
         );
         CREATE TABLE IF NOT EXISTS shipments (
-            id          INTEGER PRIMARY KEY AUTOINCREMENT,
-            site_id     INTEGER NOT NULL,
-            bom_item_id INTEGER NOT NULL,
-            date        TEXT    NOT NULL,
-            quantity    REAL    DEFAULT 0,
-            notes       TEXT    DEFAULT '',
+            id           INTEGER PRIMARY KEY AUTOINCREMENT,
+            site_id      INTEGER NOT NULL,
+            bom_item_id  INTEGER NOT NULL,
+            date         TEXT    NOT NULL,
+            quantity     REAL    DEFAULT 0,
+            quantity_ton REAL    DEFAULT 0,
+            notes        TEXT    DEFAULT '',
             FOREIGN KEY (site_id)     REFERENCES sites(id)     ON DELETE CASCADE,
             FOREIGN KEY (bom_item_id) REFERENCES bom_items(id) ON DELETE CASCADE
         );
@@ -453,6 +455,14 @@ def migrate_db():
         conn.execute("ALTER TABLE daily_reports ADD COLUMN work_end TEXT DEFAULT ''")
     if 'selected_modules' not in report_cols:
         conn.execute("ALTER TABLE daily_reports ADD COLUMN selected_modules TEXT DEFAULT '[]'")
+    # Sevkiyat ton kolonları migration
+    bom_cols  = [r[1] for r in conn.execute("PRAGMA table_info(bom_items)").fetchall()]
+    ship_cols = [r[1] for r in conn.execute("PRAGMA table_info(shipments)").fetchall()]
+    if 'planned_ton' not in bom_cols:
+        conn.execute("ALTER TABLE bom_items ADD COLUMN planned_ton REAL DEFAULT 0")
+    if 'quantity_ton' not in ship_cols:
+        conn.execute("ALTER TABLE shipments ADD COLUMN quantity_ton REAL DEFAULT 0")
+
     # Yeni varsayılan iş kalemleri — mevcut sahalar için eksik olanları ekle
     new_default_items = [
         ('insaat', 'Tam Sehpa Ayak',  'adet', 0),
@@ -1329,13 +1339,19 @@ def get_bom(sid):
     items = conn.execute('SELECT * FROM bom_items WHERE site_id=? ORDER BY id', (sid,)).fetchall()
     result = []
     for item in items:
-        shipped = conn.execute(
-            'SELECT COALESCE(SUM(quantity),0) as t FROM shipments WHERE bom_item_id=?', (item['id'],)
-        ).fetchone()['t']
+        row = conn.execute(
+            'SELECT COALESCE(SUM(quantity),0) as t, COALESCE(SUM(quantity_ton),0) as tt FROM shipments WHERE bom_item_id=?',
+            (item['id'],)
+        ).fetchone()
+        shipped     = row['t']
+        shipped_ton = row['tt']
         i = dict(item)
-        i['shipped']   = shipped
-        i['remaining'] = item['planned_qty'] - shipped
-        i['pct']       = round(shipped / item['planned_qty'] * 100 if item['planned_qty'] > 0 else 0, 1)
+        i['shipped']       = shipped
+        i['remaining']     = item['planned_qty'] - shipped
+        i['pct']           = round(shipped / item['planned_qty'] * 100 if item['planned_qty'] > 0 else 0, 1)
+        i['shipped_ton']   = shipped_ton
+        i['remaining_ton'] = (item.get('planned_ton') or 0) - shipped_ton
+        i['pct_ton']       = round(shipped_ton / item['planned_ton'] * 100 if (item.get('planned_ton') or 0) > 0 else 0, 1)
         result.append(i)
     conn.close()
     return jsonify(result)
@@ -1468,10 +1484,14 @@ def add_bulk_shipment(sid):
                 qty = float(item.get('quantity', 0))
             except (TypeError, ValueError):
                 qty = 0
-            if qty > 0:
+            try:
+                qty_ton = float(item.get('quantity_ton', 0))
+            except (TypeError, ValueError):
+                qty_ton = 0
+            if qty > 0 or qty_ton > 0:
                 conn.execute(
-                    'INSERT INTO shipments (site_id, bom_item_id, date, quantity, notes) VALUES (?,?,?,?,?)',
-                    (sid, int(item['bom_item_id']), date, qty, note_str)
+                    'INSERT INTO shipments (site_id, bom_item_id, date, quantity, quantity_ton, notes) VALUES (?,?,?,?,?,?)',
+                    (sid, int(item['bom_item_id']), date, qty, qty_ton, note_str)
                 )
                 count += 1
         conn.commit()
