@@ -1068,6 +1068,16 @@ def index():
     with open('dashboard.html', 'r', encoding='utf-8') as f:
         return f.read()
 
+@app.route('/health')
+def health():
+    try:
+        conn = get_db()
+        conn.execute('SELECT 1')
+        conn.close()
+        return jsonify({'ok': True, 'db_path': DB_PATH}), 200
+    except Exception as e:
+        return jsonify({'ok': False, 'error': str(e)}), 500
+
 # ─── SITES ─────────────────────────────────────────────────────────────
 
 @app.route('/api/sites', methods=['GET'])
