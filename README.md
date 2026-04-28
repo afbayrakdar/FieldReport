@@ -16,7 +16,7 @@ Birden fazla GES sahasını aynı anda yönetirken ortaya çıkan bilgi dağın�
 
 | Modül | Açıklama |
 |---|---|
-| **Görev Takibi** | Saha bazlı görev oluşturma, durum takibi (bekliyor / devam ediyor / tamamlandı), öncelik ve kategori filtreleme |
+| **Montaj** | Saha bazlı görev oluşturma, durum takibi (bekliyor / devam ediyor / tamamlandı), öncelik ve kategori filtreleme |
 | **Sevkiyat / BOM** | BOM (Malzeme Listesi) Excel yükleme, VP kodlu çelik yapı / bağlantı elemanları ayrımı, planlanan–gelen–kalan stok karşılaştırması |
 | **Finans** | Çoklu taşeron desteği, hakediş ve ödeme takibi, dolar bazlı tutarlar, ödeme geçmişi |
 | **Günlük Rapor** | Hava durumu (MGM ikonları), çalışma saatleri, işçi/formen sayısı, modül bazlı özet; tek tıkla PDF çıktısı |

@@ -74,7 +74,7 @@ AVAILABLE_MODULES = ['puantaj', 'muhasebe', 'beton', 'makine', 'depo']
 REPORT_SUMMARY_OPTIONS = ['tasks', 'shipments', 'finance', 'puantaj', 'muhasebe', 'beton', 'makine', 'depo']
 
 REPORT_MODULE_LABELS = {
-    'tasks': 'Gorev Takibi',
+    'tasks': 'Montaj',
     'shipments': 'Sevkiyat',
     'finance': 'Finans',
     'puantaj': 'Puantaj',
@@ -142,6 +142,9 @@ DEFAULT_WORK_ITEMS = [
     # İnşaat İşleri
     ('insaat',   'Ön Ayak Montajı',      'adet', 0),
     ('insaat',   'Arka Ayak Montajı',    'adet', 0),
+    ('insaat',   'Tam Sehpa Ayak',       'adet', 0),
+    ('insaat',   'Tam Sehpa Kiriş',      'adet', 0),
+    ('insaat',   'Tam Sehpa Aşık',       'adet', 0),
     ('insaat',   'Kiriş Montajı',        'adet', 0),
     ('insaat',   'Aşık Montajı',         'adet', 0),
     ('insaat',   'Panel Montajı',        'adet', 0),
@@ -450,6 +453,24 @@ def migrate_db():
         conn.execute("ALTER TABLE daily_reports ADD COLUMN work_end TEXT DEFAULT ''")
     if 'selected_modules' not in report_cols:
         conn.execute("ALTER TABLE daily_reports ADD COLUMN selected_modules TEXT DEFAULT '[]'")
+    # Yeni varsayılan iş kalemleri — mevcut sahalar için eksik olanları ekle
+    new_default_items = [
+        ('insaat', 'Tam Sehpa Ayak',  'adet', 0),
+        ('insaat', 'Tam Sehpa Kiriş', 'adet', 0),
+        ('insaat', 'Tam Sehpa Aşık',  'adet', 0),
+    ]
+    for site_row in conn.execute('SELECT id FROM sites').fetchall():
+        sid = site_row[0]
+        existing = {r[0] for r in conn.execute(
+            'SELECT item_name FROM work_items WHERE site_id=?', (sid,)
+        ).fetchall()}
+        for (sec_id, name, itype, qty) in new_default_items:
+            if name not in existing:
+                conn.execute(
+                    'INSERT INTO work_items (site_id, section_id, item_name, item_type, planned_qty) VALUES (?,?,?,?,?)',
+                    (sid, sec_id, name, itype, qty)
+                )
+
     depo_tx_cols = [r[1] for r in conn.execute("PRAGMA table_info(depo_transactions)").fetchall()]
     if 'receipt_no' not in depo_tx_cols:
         conn.execute("ALTER TABLE depo_transactions ADD COLUMN receipt_no TEXT DEFAULT ''")
