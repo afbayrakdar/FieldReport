@@ -391,6 +391,42 @@ def migrate_db():
                 FOREIGN KEY (site_id)     REFERENCES sites(id)             ON DELETE CASCADE,
                 FOREIGN KEY (category_id) REFERENCES puantaj_categories(id) ON DELETE CASCADE
             )''')
+    if 'puantaj_persons' not in tables:
+        conn.execute('''
+            CREATE TABLE puantaj_persons (
+                id              INTEGER PRIMARY KEY AUTOINCREMENT,
+                site_id         INTEGER NOT NULL,
+                entity_type     TEXT    NOT NULL DEFAULT 'own',
+                entity_id       INTEGER NOT NULL DEFAULT 0,
+                category_id     INTEGER,
+                full_name       TEXT    NOT NULL,
+                tc_no           TEXT    DEFAULT '',
+                hire_date       TEXT    DEFAULT '',
+                leave_date      TEXT    DEFAULT '',
+                role            TEXT    DEFAULT '',
+                iban            TEXT    DEFAULT '',
+                phone           TEXT    DEFAULT '',
+                monthly_salary  REAL    DEFAULT 0,
+                currency        TEXT    DEFAULT 'TRY',
+                active          INTEGER DEFAULT 1,
+                created_at      TEXT    DEFAULT (datetime('now','localtime')),
+                FOREIGN KEY (site_id)     REFERENCES sites(id)              ON DELETE CASCADE,
+                FOREIGN KEY (category_id) REFERENCES puantaj_categories(id) ON DELETE SET NULL
+            )''')
+    if 'puantaj_person_days' not in tables:
+        conn.execute('''
+            CREATE TABLE puantaj_person_days (
+                id              INTEGER PRIMARY KEY AUTOINCREMENT,
+                site_id         INTEGER NOT NULL,
+                person_id       INTEGER NOT NULL,
+                date            TEXT    NOT NULL,
+                status          TEXT    NOT NULL DEFAULT 'absent',
+                overtime_hours  REAL    DEFAULT 0,
+                notes           TEXT    DEFAULT '',
+                UNIQUE(person_id, date),
+                FOREIGN KEY (site_id)   REFERENCES sites(id)             ON DELETE CASCADE,
+                FOREIGN KEY (person_id) REFERENCES puantaj_persons(id)   ON DELETE CASCADE
+            )''')
     if 'depo_items' not in tables:
         conn.execute('''
             CREATE TABLE depo_items (
@@ -2123,16 +2159,33 @@ def get_puantaj(sid):
     cats    = conn.execute('SELECT * FROM puantaj_categories WHERE site_id=? ORDER BY sort_order, id', (sid,)).fetchall()
     subs    = conn.execute('SELECT id, name FROM subcontractors WHERE site_id=? ORDER BY id', (sid,)).fetchall()
     entries = conn.execute('SELECT * FROM puantaj_entries WHERE site_id=? AND date=?', (sid, date)).fetchall()
+    # Detaylı tablodan otomatik sayım: çalışma sayılan statüler
+    placeholders = ','.join('?' * len(PUAN_WORKING_STATUSES))
+    person_rows = conn.execute(
+        f'''SELECT p.entity_type, p.entity_id, p.category_id, COUNT(*) AS cnt
+            FROM puantaj_person_days d
+            JOIN puantaj_persons p ON p.id = d.person_id
+            WHERE d.site_id=? AND d.date=?
+              AND d.status IN ({placeholders})
+              AND p.active=1 AND p.category_id IS NOT NULL
+            GROUP BY p.entity_type, p.entity_id, p.category_id''',
+        (sid, date) + PUAN_WORKING_STATUSES
+    ).fetchall()
     conn.close()
     entry_map = {}
     for e in entries:
         key = f"{e['entity_type']}_{e['entity_id']}_{e['category_id']}"
         entry_map[key] = e['count']
+    person_map = {}
+    for r in person_rows:
+        key = f"{r['entity_type']}_{r['entity_id']}_{r['category_id']}"
+        person_map[key] = r['cnt']
     return jsonify({
         'date':           date,
         'categories':     [dict(c) for c in cats],
         'subcontractors': [dict(s) for s in subs],
         'entries':        entry_map,
+        'person_entries': person_map,  # detaylıdan auto-doldurma için
     })
 
 @app.route('/api/sites/<int:sid>/puantaj/save', methods=['POST'])
@@ -2160,6 +2213,204 @@ def save_puantaj(sid):
     conn.commit()
     conn.close()
     return jsonify({'ok': True})
+
+# ─── PUANTAJ PERSONELLER ───────────────────────────────────────────────
+# Çalışma sayılan statüler (üst tablo otomatik doldurma için)
+PUAN_WORKING_STATUSES = ('worked', 'holiday_worked')
+
+@app.route('/api/sites/<int:sid>/puantaj/persons', methods=['GET'])
+def get_puantaj_persons(sid):
+    date = request.args.get('date', datetime.now().strftime('%Y-%m-%d'))
+    conn = get_db()
+    persons = conn.execute(
+        '''SELECT p.*, c.name AS category_name FROM puantaj_persons p
+           LEFT JOIN puantaj_categories c ON c.id = p.category_id
+           WHERE p.site_id=? AND p.active=1
+           ORDER BY p.entity_type, p.entity_id, p.full_name''',
+        (sid,)
+    ).fetchall()
+    days = conn.execute(
+        'SELECT person_id, status, overtime_hours, notes FROM puantaj_person_days WHERE site_id=? AND date=?',
+        (sid, date)
+    ).fetchall()
+    conn.close()
+    day_map = {d['person_id']: dict(d) for d in days}
+    result = []
+    for p in persons:
+        d = dict(p)
+        day = day_map.get(p['id'])
+        d['day_status']     = day['status'] if day else ''
+        d['overtime_hours'] = day['overtime_hours'] if day else 0
+        d['day_notes']      = day['notes'] if day else ''
+        result.append(d)
+    return jsonify({'date': date, 'persons': result})
+
+@app.route('/api/sites/<int:sid>/puantaj/persons', methods=['POST'])
+def add_puantaj_person(sid):
+    d = request.json or {}
+    if not d.get('full_name', '').strip():
+        return jsonify({'error': 'full_name required'}), 400
+    conn = get_db()
+    c = conn.cursor()
+    c.execute(
+        '''INSERT INTO puantaj_persons
+           (site_id, entity_type, entity_id, category_id, full_name, tc_no,
+            hire_date, leave_date, role, iban, phone, monthly_salary, currency)
+           VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)''',
+        (sid,
+         d.get('entity_type', 'own'),
+         int(d.get('entity_id', 0)),
+         d.get('category_id') or None,
+         d['full_name'].strip(),
+         d.get('tc_no', '').strip(),
+         d.get('hire_date', ''),
+         d.get('leave_date', ''),
+         d.get('role', '').strip(),
+         d.get('iban', '').strip(),
+         d.get('phone', '').strip(),
+         float(d.get('monthly_salary', 0) or 0),
+         d.get('currency', 'TRY'))
+    )
+    conn.commit()
+    pid = c.lastrowid
+    conn.close()
+    return jsonify({'ok': True, 'id': pid})
+
+@app.route('/api/sites/<int:sid>/puantaj/persons/<int:pid>', methods=['PUT'])
+def update_puantaj_person(sid, pid):
+    d = request.json or {}
+    conn = get_db()
+    conn.execute(
+        '''UPDATE puantaj_persons SET
+             entity_type=?, entity_id=?, category_id=?, full_name=?, tc_no=?,
+             hire_date=?, leave_date=?, role=?, iban=?, phone=?,
+             monthly_salary=?, currency=?
+           WHERE id=? AND site_id=?''',
+        (d.get('entity_type', 'own'),
+         int(d.get('entity_id', 0)),
+         d.get('category_id') or None,
+         d.get('full_name', '').strip(),
+         d.get('tc_no', '').strip(),
+         d.get('hire_date', ''),
+         d.get('leave_date', ''),
+         d.get('role', '').strip(),
+         d.get('iban', '').strip(),
+         d.get('phone', '').strip(),
+         float(d.get('monthly_salary', 0) or 0),
+         d.get('currency', 'TRY'),
+         pid, sid)
+    )
+    conn.commit()
+    conn.close()
+    return jsonify({'ok': True})
+
+@app.route('/api/sites/<int:sid>/puantaj/persons/<int:pid>', methods=['DELETE'])
+def delete_puantaj_person(sid, pid):
+    conn = get_db()
+    conn.execute('UPDATE puantaj_persons SET active=0 WHERE id=? AND site_id=?', (pid, sid))
+    conn.commit()
+    conn.close()
+    return jsonify({'ok': True})
+
+@app.route('/api/sites/<int:sid>/puantaj/persons/day-status', methods=['POST'])
+def save_puantaj_person_day(sid):
+    d = request.json or {}
+    date = d.get('date')
+    updates = d.get('updates', [])
+    if not date:
+        return jsonify({'error': 'date required'}), 400
+    conn = get_db()
+    for u in updates:
+        pid    = int(u['person_id'])
+        status = u.get('status', '')
+        ot     = float(u.get('overtime_hours', 0) or 0)
+        notes  = u.get('notes', '')
+        if status:
+            conn.execute(
+                '''INSERT INTO puantaj_person_days (site_id, person_id, date, status, overtime_hours, notes)
+                   VALUES (?,?,?,?,?,?)
+                   ON CONFLICT(person_id, date) DO UPDATE SET
+                     status=excluded.status,
+                     overtime_hours=excluded.overtime_hours,
+                     notes=excluded.notes''',
+                (sid, pid, date, status, ot, notes)
+            )
+        else:
+            conn.execute('DELETE FROM puantaj_person_days WHERE person_id=? AND date=?', (pid, date))
+    conn.commit()
+    conn.close()
+    return jsonify({'ok': True})
+
+@app.route('/api/sites/<int:sid>/puantaj/monthly', methods=['GET'])
+def get_puantaj_monthly(sid):
+    """YYYY-MM ay için kişi bazlı statü matrisi + hak ediş hesabı."""
+    month = request.args.get('month', datetime.now().strftime('%Y-%m'))
+    try:
+        year, mon = month.split('-')
+        year, mon = int(year), int(mon)
+    except Exception:
+        return jsonify({'error': 'invalid month format (YYYY-MM)'}), 400
+    # Ay başı/sonu
+    import calendar
+    days_in_month = calendar.monthrange(year, mon)[1]
+    start = f'{year:04d}-{mon:02d}-01'
+    end   = f'{year:04d}-{mon:02d}-{days_in_month:02d}'
+
+    conn = get_db()
+    persons = conn.execute(
+        '''SELECT p.*, c.name AS category_name FROM puantaj_persons p
+           LEFT JOIN puantaj_categories c ON c.id = p.category_id
+           WHERE p.site_id=? AND p.active=1
+           ORDER BY p.entity_type, p.entity_id, p.full_name''',
+        (sid,)
+    ).fetchall()
+    pdays = conn.execute(
+        'SELECT person_id, date, status, overtime_hours FROM puantaj_person_days WHERE site_id=? AND date BETWEEN ? AND ?',
+        (sid, start, end)
+    ).fetchall()
+    subs = {s['id']: s['name'] for s in conn.execute(
+        'SELECT id, name FROM subcontractors WHERE site_id=?', (sid,)).fetchall()}
+    conn.close()
+
+    # Kişi başı statü map'i
+    by_person = {}
+    for r in pdays:
+        by_person.setdefault(r['person_id'], {})[r['date']] = {
+            'status': r['status'], 'overtime': r['overtime_hours']
+        }
+
+    result = []
+    for p in persons:
+        pd = dict(p)
+        statuses = by_person.get(p['id'], {})
+        # Sayım
+        cnt = {'worked': 0, 'holiday_worked': 0, 'paid_leave': 0,
+               'unpaid_leave': 0, 'sick': 0, 'absent': 0}
+        ot_total = 0.0
+        days_arr = []
+        for day in range(1, days_in_month + 1):
+            dstr = f'{year:04d}-{mon:02d}-{day:02d}'
+            entry = statuses.get(dstr)
+            if entry:
+                cnt[entry['status']] = cnt.get(entry['status'], 0) + 1
+                ot_total += entry['overtime'] or 0
+            days_arr.append({'date': dstr, **(entry or {'status': '', 'overtime': 0})})
+        # Hak ediş: maaş - (maaş/30 * (gelmediği + ücretsiz izin))
+        salary = p['monthly_salary'] or 0
+        deduction_days = cnt['absent'] + cnt['unpaid_leave']
+        earnings = salary - (salary / 30.0 * deduction_days) if salary > 0 else 0
+        pd['days']        = days_arr
+        pd['counts']      = cnt
+        pd['ot_total']    = ot_total
+        pd['earnings']    = round(earnings, 2)
+        pd['entity_name'] = subs.get(p['entity_id']) if p['entity_type'] == 'sub' else 'Kendi Bünyemiz'
+        result.append(pd)
+
+    return jsonify({
+        'month':          month,
+        'days_in_month':  days_in_month,
+        'persons':        result,
+    })
 
 # ─── BETON ─────────────────────────────────────────────────────────────
 

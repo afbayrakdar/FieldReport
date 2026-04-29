@@ -566,6 +566,31 @@ input:focus,select:focus,textarea:focus{
 .puan-table{width:100%;border-collapse:collapse;min-width:400px}
 .puan-th-cat{background:var(--surface2);color:var(--muted);font-size:0.68rem;font-weight:700;text-transform:uppercase;letter-spacing:0.06em;padding:10px 16px;text-align:left;border-bottom:1px solid var(--border);min-width:150px}
 .puan-th-entity{background:var(--surface2);color:var(--text2);font-size:0.75rem;font-weight:700;padding:10px 12px;text-align:center;border-bottom:1px solid var(--border);min-width:90px;position:relative}
+
+/* ── DETAYLI PUANTAJ TABLOSU ── */
+.puan-detail-section{margin-top:24px;padding-top:18px;border-top:1px solid var(--border)}
+.puan-detail-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;flex-wrap:wrap;gap:8px}
+.puan-detail-title{margin:0;font-size:1rem;font-weight:700;color:var(--text)}
+.puan-detail-tablewrap{overflow-x:auto;border:1px solid var(--border);border-radius:var(--radius-sm)}
+.puan-detail-table{width:100%;border-collapse:collapse;font-size:0.82rem}
+.puan-detail-table th{background:var(--surface2);color:var(--text2);font-size:0.72rem;font-weight:700;padding:8px 10px;text-align:left;border-bottom:1px solid var(--border);text-transform:uppercase;letter-spacing:0.04em}
+.puan-detail-table td{padding:7px 10px;border-bottom:1px solid var(--border2);color:var(--text)}
+.puan-detail-table tr:hover{background:var(--surface2)}
+.puan-status-sel{background:var(--surface2);border:1px solid var(--border);color:var(--text);padding:4px 6px;border-radius:6px;font-size:0.78rem;font-weight:600;outline:none;min-width:140px;border-left-width:4px}
+.puan-status-sel:focus{outline:1px solid var(--primary)}
+.puan-ot-input{background:var(--surface2);border:1px solid var(--border);color:var(--text);padding:4px 6px;border-radius:6px;font-size:0.82rem;text-align:center;outline:none;width:70px}
+.puan-ot-input:focus{border-color:var(--primary)}
+
+/* ── AYLIK ÖZET ── */
+.puan-monthly-tablewrap{overflow-x:auto;border:1px solid var(--border);border-radius:var(--radius-sm)}
+.puan-monthly-table{border-collapse:collapse;font-size:0.78rem;min-width:100%}
+.puan-monthly-table th{background:var(--surface2);color:var(--text2);font-size:0.68rem;font-weight:700;padding:6px 4px;text-align:center;border-bottom:1px solid var(--border);white-space:nowrap}
+.puan-monthly-table td{padding:5px 4px;border-bottom:1px solid var(--border2);text-align:center;color:var(--text);white-space:nowrap}
+.puan-monthly-table .puan-mn-name{text-align:left;padding:5px 10px;min-width:130px;position:sticky;left:0;background:var(--surface)}
+.puan-monthly-table .puan-mn-firm{text-align:left;padding:5px 8px;min-width:100px;color:var(--text2)}
+.puan-monthly-table .puan-mn-day{min-width:22px;width:22px;font-size:0.68rem;color:var(--muted)}
+.puan-monthly-table .puan-mn-tot{font-weight:700;color:var(--primary);background:var(--surface2)}
+.puan-monthly-table .puan-mn-earn{font-weight:700;color:var(--success);background:var(--surface2);min-width:80px;text-align:right;padding:5px 10px}
 .puan-th-entity:hover .puan-sub-del{opacity:1}
 .puan-sub-del{background:none;border:none;color:var(--muted);cursor:pointer;font-size:0.7rem;margin-left:6px;padding:0 3px;opacity:0;transition:opacity 0.15s;vertical-align:middle}
 .puan-sub-del:hover{color:var(--danger)}
@@ -1645,6 +1670,76 @@ input:focus,select:focus,textarea:focus{
   </div>
 </div>
 
+<!-- ── MODAL: PUANTAJ PERSONEL EKLE/DÜZENLE ── -->
+<div class="modal-overlay" id="modalPuanPerson">
+  <div class="modal modal-lg">
+    <div class="modal-title">
+      <span id="puanPersonTitle">Personel Ekle</span>
+      <button class="modal-close" onclick="closeModal('modalPuanPerson')"><i class="ph ph-x"></i></button>
+    </div>
+    <input type="hidden" id="puanPersonId" value="">
+    <div class="form-row">
+      <div class="form-group">
+        <label>Ad-Soyad *</label>
+        <input type="text" id="ppFullName" placeholder="Ahmet Yılmaz">
+      </div>
+      <div class="form-group">
+        <label>TC No</label>
+        <input type="text" id="ppTcNo" maxlength="11" placeholder="11 hane">
+      </div>
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label>Firma *</label>
+        <select id="ppEntity"></select>
+      </div>
+      <div class="form-group">
+        <label>Görev (Kategori)</label>
+        <select id="ppCategory"></select>
+      </div>
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label>İşe Giriş</label>
+        <input type="date" id="ppHireDate">
+      </div>
+      <div class="form-group">
+        <label>Ayrılış (boş bırak)</label>
+        <input type="date" id="ppLeaveDate">
+      </div>
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label>IBAN</label>
+        <input type="text" id="ppIban" placeholder="TR..">
+      </div>
+      <div class="form-group">
+        <label>Telefon</label>
+        <input type="text" id="ppPhone" placeholder="0 (5..) ... .. ..">
+      </div>
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label>Aylık Maaş</label>
+        <input type="number" id="ppSalary" min="0" step="0.01" placeholder="0">
+      </div>
+      <div class="form-group">
+        <label>Para Birimi</label>
+        <select id="ppCurrency">
+          <option value="TRY">₺ TRY</option>
+          <option value="USD">$ USD</option>
+          <option value="EUR">€ EUR</option>
+        </select>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn-danger" id="ppDelBtn" onclick="deletePuanPerson()" style="display:none">Sil</button>
+      <button class="btn-ghost" onclick="closeModal('modalPuanPerson')">İptal</button>
+      <button class="btn-primary" onclick="submitPuanPerson()">Kaydet</button>
+    </div>
+  </div>
+</div>
+
 <!-- ── MODAL: PUANTAJ TAŞERONLAR ── -->
 <div class="modal-overlay" id="modalPuanSubs">
   <div class="modal">
@@ -2416,7 +2511,12 @@ function renderPuantajTab() {
   const date    = P.date    || new Date().toISOString().slice(0,10);
   const cats    = P.categories    || [];
   const subs    = P.subcontractors || [];
-  const entries = P.entries       || {};
+  const entriesManual = P.entries       || {};
+  const entriesAuto   = P.person_entries || {};
+  // Otomatik (detaylıdan) varsa onu, yoksa manueli kullan
+  const entries = {};
+  Object.keys(entriesManual).forEach(k => entries[k] = entriesManual[k]);
+  Object.keys(entriesAuto).forEach(k => entries[k] = entriesAuto[k]);
 
   const MONTHS = ['Ocak','Şubat','Mart','Nisan','Mayıs','Haziran',
                   'Temmuz','Ağustos','Eylül','Ekim','Kasım','Aralık'];
@@ -2525,7 +2625,32 @@ function renderPuantajTab() {
         </tfoot>
       </table>
     </div>`}
+
+    <!-- ── DETAYLI PERSONEL TABLOSU ── -->
+    <div class="puan-detail-section">
+      <div class="puan-detail-header">
+        <h3 class="puan-detail-title">Detaylı Personel Listesi <span style="color:var(--muted);font-weight:400;font-size:0.8rem">(${fmtPuanDate(date)})</span></h3>
+        <button class="btn-primary btn-sm" onclick="openPuanPerson()"><i class="ph ph-user-plus"></i> Personel Ekle</button>
+      </div>
+      <div id="puanDetailWrap"></div>
+    </div>
+
+    <!-- ── AYLIK ÖZET ── -->
+    <div class="puan-detail-section">
+      <div class="puan-detail-header">
+        <h3 class="puan-detail-title">Aylık Özet ve Hak Ediş</h3>
+        <div style="display:flex;gap:8px;align-items:center">
+          <button class="btn-ghost btn-sm" onclick="puanMonthShift(-1)"><i class="ph ph-caret-left"></i></button>
+          <span id="puanMonthLabel" style="font-weight:600">—</span>
+          <button class="btn-ghost btn-sm" onclick="puanMonthShift(1)"><i class="ph ph-caret-right"></i></button>
+        </div>
+      </div>
+      <div id="puanMonthlyWrap"></div>
+    </div>
   `;
+
+  renderPuanDetailTable();
+  loadAndRenderPuanMonthly();
 }
 
 function updatePuanTotals() {
@@ -2690,6 +2815,251 @@ async function refreshPuantajAndFinance() {
   S.puantaj = await api('GET', `/api/sites/${sid}/puantaj?date=${date}`);
   // Finans cache'i güvende tutmak için sıfırla — tab açıldığında yeniden çekilir
   S.finance = null;
+}
+
+// ── PUANTAJ DETAYLI PERSONEL TABLOSU ──────────────────────────────────
+const PUAN_STATUS_OPTS = [
+  { val: '',                label: '—',                   color: '#6b7280' },
+  { val: 'worked',          label: 'Çalıştı',             color: '#10b981' },
+  { val: 'paid_leave',      label: 'Ücretli İzin',        color: '#3b82f6' },
+  { val: 'unpaid_leave',    label: 'Ücretsiz İzin',       color: '#f59e0b' },
+  { val: 'sick',            label: 'Raporlu',             color: '#a855f7' },
+  { val: 'absent',          label: 'Gelmedi',             color: '#ef4444' },
+  { val: 'holiday_worked',  label: 'Resmi Tatil Çalıştı', color: '#06b6d4' },
+];
+
+function puanStatusLabel(v) {
+  return (PUAN_STATUS_OPTS.find(o => o.val === v) || PUAN_STATUS_OPTS[0]).label;
+}
+function puanStatusColor(v) {
+  return (PUAN_STATUS_OPTS.find(o => o.val === v) || PUAN_STATUS_OPTS[0]).color;
+}
+
+async function renderPuanDetailTable() {
+  const sid  = S.site.id;
+  const date = S.puantaj?.date || new Date().toISOString().slice(0,10);
+  const data = await api('GET', `/api/sites/${sid}/puantaj/persons?date=${date}`);
+  S.puanPersons = data.persons || [];
+  const persons = S.puanPersons;
+  const subs = S.puantaj?.subcontractors || [];
+  const subName = id => (subs.find(s => s.id === id)?.name) || '—';
+
+  if (!persons.length) {
+    document.getElementById('puanDetailWrap').innerHTML =
+      `<div style="color:var(--muted);font-size:0.85rem;padding:16px 0;text-align:center;border:1px dashed var(--border);border-radius:var(--radius-sm)">
+         Henüz personel eklenmedi. Yukarıdaki butonla ekle.
+       </div>`;
+    return;
+  }
+
+  const html = `
+    <div class="puan-detail-tablewrap">
+      <table class="puan-detail-table">
+        <thead>
+          <tr>
+            <th>Ad-Soyad</th>
+            <th>Firma</th>
+            <th>Görev</th>
+            <th>Durum</th>
+            <th>Fazla Mesai (saat)</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody>
+          ${persons.map(p => `
+            <tr>
+              <td style="font-weight:600">${p.full_name}</td>
+              <td style="color:var(--text2)">${p.entity_type === 'sub' ? subName(p.entity_id) : 'Kendi Bünyemiz'}</td>
+              <td style="color:var(--text2)">${p.category_name || p.role || '—'}</td>
+              <td>
+                <select class="puan-status-sel" data-pid="${p.id}"
+                        onchange="this.style.borderColor=puanStatusColor(this.value)"
+                        style="border-color:${puanStatusColor(p.day_status)}">
+                  ${PUAN_STATUS_OPTS.map(o => `
+                    <option value="${o.val}" ${p.day_status === o.val ? 'selected' : ''}>${o.label}</option>`).join('')}
+                </select>
+              </td>
+              <td>
+                <input type="number" class="puan-ot-input" data-pid="${p.id}"
+                       min="0" step="0.5" placeholder="0"
+                       value="${p.overtime_hours || ''}">
+              </td>
+              <td>
+                <button class="btn-ghost btn-xs" onclick="openPuanPerson(${p.id})" title="Düzenle"><i class="ph ph-pencil"></i></button>
+              </td>
+            </tr>
+          `).join('')}
+        </tbody>
+      </table>
+      <div style="display:flex;justify-content:flex-end;margin-top:10px">
+        <button class="btn-primary btn-sm" onclick="savePuanPersonDays()"><i class="ph ph-floppy-disk"></i> Günlük Durumları Kaydet</button>
+      </div>
+    </div>`;
+  document.getElementById('puanDetailWrap').innerHTML = html;
+}
+
+async function savePuanPersonDays() {
+  const sid  = S.site.id;
+  const date = S.puantaj?.date || new Date().toISOString().slice(0,10);
+  const updates = [];
+  document.querySelectorAll('.puan-status-sel').forEach(sel => {
+    const pid = parseInt(sel.dataset.pid);
+    const ot  = parseFloat(document.querySelector(`.puan-ot-input[data-pid="${pid}"]`)?.value || 0) || 0;
+    updates.push({ person_id: pid, status: sel.value, overtime_hours: ot });
+  });
+  await api('POST', `/api/sites/${sid}/puantaj/persons/day-status`, { date, updates });
+  // Üst tablo otomatik yenilensin
+  S.puantaj = await api('GET', `/api/sites/${sid}/puantaj?date=${date}`);
+  renderPuantajTab();
+  toast('Günlük durumlar kaydedildi');
+}
+
+// ── PUANTAJ PERSONEL EKLE/DÜZENLE MODAL ──────────────────────────────
+function openPuanPerson(pid) {
+  const subs = S.puantaj?.subcontractors || [];
+  const cats = S.puantaj?.categories     || [];
+  const entitySel = document.getElementById('ppEntity');
+  const catSel    = document.getElementById('ppCategory');
+  entitySel.innerHTML = `<option value="own_0">Kendi Bünyemiz</option>` +
+    subs.map(s => `<option value="sub_${s.id}">${s.name}</option>`).join('');
+  catSel.innerHTML = `<option value="">— Görev seç —</option>` +
+    cats.map(c => `<option value="${c.id}">${c.name}</option>`).join('');
+
+  const p = pid ? (S.puanPersons || []).find(x => x.id === pid) : null;
+  document.getElementById('puanPersonId').value   = p ? p.id : '';
+  document.getElementById('puanPersonTitle').textContent = p ? 'Personel Düzenle' : 'Personel Ekle';
+  document.getElementById('ppDelBtn').style.display = p ? '' : 'none';
+  document.getElementById('ppFullName').value  = p?.full_name      || '';
+  document.getElementById('ppTcNo').value      = p?.tc_no          || '';
+  entitySel.value     = p ? `${p.entity_type}_${p.entity_id}` : 'own_0';
+  catSel.value        = p?.category_id ? String(p.category_id) : '';
+  document.getElementById('ppHireDate').value  = p?.hire_date      || '';
+  document.getElementById('ppLeaveDate').value = p?.leave_date     || '';
+  document.getElementById('ppIban').value      = p?.iban           || '';
+  document.getElementById('ppPhone').value     = p?.phone          || '';
+  document.getElementById('ppSalary').value    = p?.monthly_salary || '';
+  document.getElementById('ppCurrency').value  = p?.currency       || 'TRY';
+  openModal('modalPuanPerson');
+}
+
+async function submitPuanPerson() {
+  const sid = S.site.id;
+  const pid = document.getElementById('puanPersonId').value;
+  const fn  = document.getElementById('ppFullName').value.trim();
+  if (!fn) { toast('Ad-Soyad zorunlu', 'error'); return; }
+  const [etype, eid] = document.getElementById('ppEntity').value.split('_');
+  const body = {
+    entity_type:    etype,
+    entity_id:      parseInt(eid),
+    category_id:    parseInt(document.getElementById('ppCategory').value) || null,
+    full_name:      fn,
+    tc_no:          document.getElementById('ppTcNo').value.trim(),
+    hire_date:      document.getElementById('ppHireDate').value,
+    leave_date:     document.getElementById('ppLeaveDate').value,
+    iban:           document.getElementById('ppIban').value.trim(),
+    phone:          document.getElementById('ppPhone').value.trim(),
+    monthly_salary: parseFloat(document.getElementById('ppSalary').value) || 0,
+    currency:       document.getElementById('ppCurrency').value,
+  };
+  if (pid) {
+    await api('PUT', `/api/sites/${sid}/puantaj/persons/${pid}`, body);
+  } else {
+    await api('POST', `/api/sites/${sid}/puantaj/persons`, body);
+  }
+  closeModal('modalPuanPerson');
+  await renderPuanDetailTable();
+  loadAndRenderPuanMonthly();
+  toast(pid ? 'Personel güncellendi' : 'Personel eklendi');
+}
+
+async function deletePuanPerson() {
+  const pid = document.getElementById('puanPersonId').value;
+  if (!pid) return;
+  if (!confirm('Bu personel listeden çıkarılsın mı? (Geçmiş veriler korunur)')) return;
+  await api('DELETE', `/api/sites/${S.site.id}/puantaj/persons/${pid}`);
+  closeModal('modalPuanPerson');
+  await renderPuanDetailTable();
+  loadAndRenderPuanMonthly();
+  toast('Personel silindi');
+}
+
+// ── PUANTAJ AYLIK ÖZET ────────────────────────────────────────────────
+let puanCurrentMonth = null;
+
+function puanMonthShift(delta) {
+  const m = puanCurrentMonth || (S.puantaj?.date || new Date().toISOString().slice(0,10)).slice(0,7);
+  const [y, mo] = m.split('-').map(Number);
+  const d = new Date(y, mo - 1 + delta, 1);
+  puanCurrentMonth = `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`;
+  loadAndRenderPuanMonthly();
+}
+
+async function loadAndRenderPuanMonthly() {
+  const sid   = S.site.id;
+  const month = puanCurrentMonth || (S.puantaj?.date || new Date().toISOString().slice(0,10)).slice(0,7);
+  puanCurrentMonth = month;
+  const MONTHS = ['Ocak','Şubat','Mart','Nisan','Mayıs','Haziran',
+                  'Temmuz','Ağustos','Eylül','Ekim','Kasım','Aralık'];
+  const [y, mo] = month.split('-').map(Number);
+  document.getElementById('puanMonthLabel').textContent = `${MONTHS[mo-1]} ${y}`;
+
+  const data = await api('GET', `/api/sites/${sid}/puantaj/monthly?month=${month}`);
+  const persons = data.persons || [];
+  const days = data.days_in_month || 30;
+
+  if (!persons.length) {
+    document.getElementById('puanMonthlyWrap').innerHTML =
+      `<div style="color:var(--muted);font-size:0.85rem;padding:16px 0;text-align:center">Bu ay için kayıt bulunamadı.</div>`;
+    return;
+  }
+
+  const STATUS_CHAR = {
+    worked: 'Ç', paid_leave: 'Üİ', unpaid_leave: 'ÜZ',
+    sick: 'R', absent: 'G', holiday_worked: 'T',
+  };
+
+  const dayCols = Array.from({length: days}, (_, i) => i + 1);
+  const html = `
+    <div class="puan-monthly-tablewrap">
+      <table class="puan-monthly-table">
+        <thead>
+          <tr>
+            <th class="puan-mn-name">Personel</th>
+            <th class="puan-mn-firm">Firma</th>
+            ${dayCols.map(d => `<th class="puan-mn-day">${d}</th>`).join('')}
+            <th class="puan-mn-tot">Çalıştı</th>
+            <th class="puan-mn-tot">Gelmedi</th>
+            <th class="puan-mn-tot">FM</th>
+            <th class="puan-mn-earn">Hak Ediş</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${persons.map(p => {
+            const symCur = p.currency === 'TRY' ? '₺' : (p.currency === 'EUR' ? '€' : '$');
+            return `
+            <tr>
+              <td class="puan-mn-name" style="font-weight:600">${p.full_name}</td>
+              <td class="puan-mn-firm" style="color:var(--text2);font-size:0.75rem">${p.entity_name || '—'}</td>
+              ${p.days.map(d => {
+                const ch = STATUS_CHAR[d.status] || '';
+                const co = puanStatusColor(d.status);
+                return `<td class="puan-mn-day" title="${d.date}: ${puanStatusLabel(d.status)}${d.overtime?` (+${d.overtime}sa)`:''}"
+                            style="color:${ch?co:'transparent'};font-weight:700">${ch || '·'}</td>`;
+              }).join('')}
+              <td class="puan-mn-tot">${(p.counts?.worked || 0) + (p.counts?.holiday_worked || 0)}</td>
+              <td class="puan-mn-tot">${(p.counts?.absent || 0) + (p.counts?.unpaid_leave || 0)}</td>
+              <td class="puan-mn-tot">${p.ot_total || 0}</td>
+              <td class="puan-mn-earn">${symCur}${(p.earnings || 0).toLocaleString('tr-TR', {minimumFractionDigits: 2, maximumFractionDigits: 2})}</td>
+            </tr>`;
+          }).join('')}
+        </tbody>
+      </table>
+      <div style="font-size:0.7rem;color:var(--muted);margin-top:8px">
+        <strong>Ç</strong> Çalıştı · <strong>Üİ</strong> Ücretli İzin · <strong>ÜZ</strong> Ücretsiz İzin ·
+        <strong>R</strong> Raporlu · <strong>G</strong> Gelmedi · <strong>T</strong> Resmi Tatil Çalıştı · <strong>FM</strong> Fazla Mesai (saat)
+      </div>
+    </div>`;
+  document.getElementById('puanMonthlyWrap').innerHTML = html;
 }
 
 // ── MODÜL YÖNETİMİ ────────────────────────────────────────────────────
