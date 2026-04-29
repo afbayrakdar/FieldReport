@@ -1356,12 +1356,14 @@ def get_bom(sid):
         shipped     = row['t']
         shipped_ton = row['tt']
         i = dict(item)
+        plan_qty = i.get('planned_qty') or 0
+        plan_ton = i.get('planned_ton') or 0
         i['shipped']       = shipped
-        i['remaining']     = item['planned_qty'] - shipped
-        i['pct']           = round(shipped / item['planned_qty'] * 100 if item['planned_qty'] > 0 else 0, 1)
+        i['remaining']     = plan_qty - shipped
+        i['pct']           = round(shipped / plan_qty * 100 if plan_qty > 0 else 0, 1)
         i['shipped_ton']   = shipped_ton
-        i['remaining_ton'] = (item.get('planned_ton') or 0) - shipped_ton
-        i['pct_ton']       = round(shipped_ton / item['planned_ton'] * 100 if (item.get('planned_ton') or 0) > 0 else 0, 1)
+        i['remaining_ton'] = plan_ton - shipped_ton
+        i['pct_ton']       = round(shipped_ton / plan_ton * 100 if plan_ton > 0 else 0, 1)
         result.append(i)
     conn.close()
     return jsonify(result)
