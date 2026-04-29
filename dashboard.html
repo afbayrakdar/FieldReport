@@ -565,7 +565,10 @@ input:focus,select:focus,textarea:focus{
 .puan-table-wrap{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);overflow:auto;margin-bottom:16px}
 .puan-table{width:100%;border-collapse:collapse;min-width:400px}
 .puan-th-cat{background:var(--surface2);color:var(--muted);font-size:0.68rem;font-weight:700;text-transform:uppercase;letter-spacing:0.06em;padding:10px 16px;text-align:left;border-bottom:1px solid var(--border);min-width:150px}
-.puan-th-entity{background:var(--surface2);color:var(--text2);font-size:0.75rem;font-weight:700;padding:10px 12px;text-align:center;border-bottom:1px solid var(--border);min-width:90px}
+.puan-th-entity{background:var(--surface2);color:var(--text2);font-size:0.75rem;font-weight:700;padding:10px 12px;text-align:center;border-bottom:1px solid var(--border);min-width:90px;position:relative}
+.puan-th-entity:hover .puan-sub-del{opacity:1}
+.puan-sub-del{background:none;border:none;color:var(--muted);cursor:pointer;font-size:0.7rem;margin-left:6px;padding:0 3px;opacity:0;transition:opacity 0.15s;vertical-align:middle}
+.puan-sub-del:hover{color:var(--danger)}
 .puan-th-total{background:var(--surface2);color:var(--primary);font-size:0.75rem;font-weight:700;padding:10px 12px;text-align:center;border-bottom:1px solid var(--border);min-width:70px}
 .puan-td-cat{padding:7px 16px;font-size:0.82rem;color:var(--text2);border-bottom:1px solid var(--border2)}
 .puan-td-cat:hover .puan-cat-del{opacity:1}
@@ -1642,6 +1645,28 @@ input:focus,select:focus,textarea:focus{
   </div>
 </div>
 
+<!-- ── MODAL: PUANTAJ TAŞERONLAR ── -->
+<div class="modal-overlay" id="modalPuanSubs">
+  <div class="modal">
+    <div class="modal-title">
+      Taşeronlar
+      <button class="modal-close" onclick="closeModal('modalPuanSubs')"><i class="ph ph-x"></i></button>
+    </div>
+    <div style="font-size:0.74rem;color:var(--muted);margin-bottom:10px">
+      Buradan eklenen taşeronlar Finans modülünde de görünür. Sadece isim kaydedilir; oran ve para birimini Finans modülünden düzenleyebilirsiniz.
+    </div>
+    <div id="puanSubList" style="margin-bottom:16px"></div>
+    <div style="display:flex;gap:8px">
+      <input type="text" id="puanSubNewName" placeholder="Yeni taşeron adı…" style="flex:1"
+             onkeydown="if(event.key==='Enter') addPuanSub()">
+      <button class="btn-primary btn-sm" onclick="addPuanSub()">Ekle</button>
+    </div>
+    <div class="modal-footer">
+      <button class="btn-ghost" onclick="closeModal('modalPuanSubs')">Kapat</button>
+    </div>
+  </div>
+</div>
+
 <!-- ── TOAST ── -->
 <div class="toast" id="toast"></div>
 
@@ -2438,6 +2463,7 @@ function renderPuantajTab() {
         <span class="puan-gt-num" id="puanGT">${grandTotal}</span>
       </div>
       <div style="display:flex;gap:8px;margin-left:auto">
+        <button class="btn-ghost btn-sm" onclick="openPuanSubs()"><i class="ph ph-buildings"></i> Taşeronlar</button>
         <button class="btn-ghost btn-sm" onclick="openPuanCategories()"><i class="ph ph-gear-six"></i> Kategoriler</button>
         <button class="btn-primary btn-sm" onclick="savePuantaj()"><i class="ph ph-floppy-disk"></i> Kaydet</button>
       </div>
@@ -2463,7 +2489,11 @@ function renderPuantajTab() {
         <thead>
           <tr>
             <th class="puan-th-cat">Kategori</th>
-            ${entities.map(e => `<th class="puan-th-entity">${e.name}</th>`).join('')}
+            ${entities.map(e => `
+              <th class="puan-th-entity">
+                <span>${e.name}</span>
+                ${e.type === 'sub' ? `<button class="puan-sub-del" onclick="deletePuanSub(${e.id})" title="Taşeronu sil"><i class="ph ph-x"></i></button>` : ''}
+              </th>`).join('')}
             <th class="puan-th-total">Toplam</th>
           </tr>
         </thead>
@@ -2606,6 +2636,60 @@ async function deletePuanCategory(cid) {
   renderPuanCatList();
   renderPuantajTab();
   toast('Kategori silindi');
+}
+
+// ── PUANTAJ TAŞERON YÖNETİMİ ──────────────────────────────────────────
+function openPuanSubs() {
+  renderPuanSubList();
+  document.getElementById('puanSubNewName').value = '';
+  openModal('modalPuanSubs');
+}
+
+function renderPuanSubList() {
+  const subs = S.puantaj?.subcontractors || [];
+  document.getElementById('puanSubList').innerHTML = subs.length
+    ? subs.map(s => `
+        <div class="puan-cat-item">
+          <span class="puan-cat-item-name">${s.name}</span>
+          <button class="fpayment-del" onclick="deletePuanSub(${s.id})"><i class="ph ph-x"></i></button>
+        </div>`).join('')
+    : `<div style="color:var(--muted);font-size:0.8rem;padding:6px 0">Henüz taşeron eklenmedi</div>`;
+}
+
+async function addPuanSub() {
+  const inp  = document.getElementById('puanSubNewName');
+  const name = inp.value.trim();
+  if (!name) return;
+  await api('POST', `/api/sites/${S.site.id}/subcontractors`, {
+    name,
+    price_type: 'per_mwp',
+    rate: 0,
+    currency: 'USD'
+  });
+  inp.value = '';
+  await refreshPuantajAndFinance();
+  renderPuanSubList();
+  renderPuantajTab();
+  toast('Taşeron eklendi');
+}
+
+async function deletePuanSub(subId) {
+  const sub = (S.puantaj?.subcontractors || []).find(s => s.id === subId);
+  const name = sub?.name || 'Bu taşeron';
+  if (!confirm(`"${name}" silinsin mi?\n\nDikkat: Finans modülündeki ödeme kayıtları da silinecek.`)) return;
+  await api('DELETE', `/api/sites/${S.site.id}/subcontractors/${subId}`);
+  await refreshPuantajAndFinance();
+  renderPuanSubList();
+  renderPuantajTab();
+  toast('Taşeron silindi');
+}
+
+async function refreshPuantajAndFinance() {
+  const sid  = S.site.id;
+  const date = S.puantaj?.date || new Date().toISOString().slice(0,10);
+  S.puantaj = await api('GET', `/api/sites/${sid}/puantaj?date=${date}`);
+  // Finans cache'i güvende tutmak için sıfırla — tab açıldığında yeniden çekilir
+  S.finance = null;
 }
 
 // ── MODÜL YÖNETİMİ ────────────────────────────────────────────────────
