@@ -685,6 +685,63 @@ input:focus,select:focus,textarea:focus{
 .beton-total-trips-num{font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:1.3rem;color:var(--text);line-height:1}
 .beton-total-trips-lbl{font-size:0.68rem;color:var(--muted)}
 .beton-list{display:flex;flex-direction:column;gap:8px;margin-bottom:16px}
+
+/* ── BETON KPI KARTLARI ── */
+.beton-kpi-row{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin-bottom:18px}
+.beton-kpi-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-sm);padding:14px}
+.beton-kpi-card.beton-kpi-primary{border-color:rgba(14,165,233,0.4);background:rgba(14,165,233,0.05)}
+.beton-kpi-label{font-size:0.7rem;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:0.05em;margin-bottom:6px}
+.beton-kpi-val{font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:1.6rem;color:var(--text);line-height:1.1}
+.beton-kpi-card.beton-kpi-primary .beton-kpi-val{color:#0EA5E9}
+.beton-kpi-unit{font-size:0.74rem;color:var(--muted);font-weight:500;margin-left:4px}
+.beton-kpi-sub{font-size:0.7rem;color:var(--muted);margin-top:4px}
+@media (max-width: 768px){.beton-kpi-row{grid-template-columns:repeat(2,1fr)}}
+
+/* ── BETON DETAY TABLOSU ── */
+.beton-tablewrap{overflow-x:auto;border:1px solid var(--border);border-radius:var(--radius-sm)}
+.beton-table{width:100%;border-collapse:collapse;font-size:0.78rem}
+.beton-table th{background:var(--surface2);color:var(--text2);font-size:0.68rem;font-weight:700;padding:8px 8px;text-align:left;border-bottom:1px solid var(--border);text-transform:uppercase;letter-spacing:0.04em;white-space:nowrap}
+.beton-table td{padding:6px 8px;border-bottom:1px solid var(--border2);color:var(--text);white-space:nowrap}
+.beton-table tr:hover td{background:var(--surface2)}
+
+/* ── BETON GRAFİKLER ── */
+.beton-charts-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.beton-chart-box{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-sm);padding:16px}
+.beton-chart-title{font-size:0.78rem;font-weight:700;color:var(--text2);text-transform:uppercase;letter-spacing:0.05em;margin-bottom:14px}
+
+/* Donut chart */
+.beton-donut-wrap{display:flex;align-items:center;gap:18px;flex-wrap:wrap}
+.beton-donut{width:160px;height:160px;border-radius:50%;position:relative;flex-shrink:0}
+.beton-donut::before{content:'';position:absolute;inset:25%;background:var(--bg);border-radius:50%}
+.beton-donut-center{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;z-index:1}
+.beton-donut-total{font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:1.4rem;color:var(--text)}
+.beton-donut-unit{font-size:0.7rem;color:var(--muted)}
+.beton-donut-legend{display:flex;flex-direction:column;gap:6px;flex:1;min-width:0}
+.beton-legend-item{display:flex;align-items:center;gap:8px;font-size:0.78rem}
+.beton-legend-dot{width:10px;height:10px;border-radius:3px;flex-shrink:0}
+.beton-legend-name{color:var(--text);font-weight:600;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.beton-legend-val{color:var(--text2);font-family:'Roboto Mono',monospace;font-size:0.74rem;white-space:nowrap}
+
+/* Horizontal bar chart */
+.beton-hbar-list{display:flex;flex-direction:column;gap:8px}
+.beton-hbar-row{display:grid;grid-template-columns:120px 1fr 80px;gap:10px;align-items:center;font-size:0.78rem}
+.beton-hbar-name{color:var(--text);font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.beton-hbar-track{height:14px;background:var(--surface2);border-radius:4px;overflow:hidden}
+.beton-hbar-fill{height:100%;background:linear-gradient(90deg,#0EA5E9,#3b82f6);transition:width 0.3s}
+.beton-hbar-val{color:var(--text2);font-family:'Roboto Mono',monospace;font-size:0.74rem;text-align:right}
+
+/* Daily bars */
+.beton-daily-wrap{overflow-x:auto}
+.beton-daily-bars{display:flex;gap:3px;align-items:flex-end;min-width:100%;padding:4px}
+.beton-day-col{display:flex;flex-direction:column;align-items:center;flex:1;min-width:18px}
+.beton-day-bar-track{width:100%;height:120px;display:flex;align-items:flex-end;border-radius:3px;background:var(--surface2)}
+.beton-day-bar-fill{width:100%;background:linear-gradient(180deg,#0EA5E9,#3b82f6);border-radius:3px;transition:height 0.3s}
+.beton-day-num{font-size:0.62rem;color:var(--muted);margin-top:4px}
+
+@media (max-width: 768px){
+  .beton-charts-grid{grid-template-columns:1fr}
+  .beton-hbar-row{grid-template-columns:90px 1fr 60px;font-size:0.72rem}
+}
 .beton-row{background:var(--surface);border:1px solid var(--border2);border-radius:var(--radius);padding:14px 18px;display:flex;align-items:center;gap:16px;transition:border 0.15s}
 .beton-row:hover{border-color:var(--border)}
 .beton-row-m3{font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:1.5rem;color:#0EA5E9;line-height:1;min-width:70px;flex-shrink:0}
@@ -1412,37 +1469,92 @@ input:focus,select:focus,textarea:focus{
   </div>
 </div>
 
-<!-- ── MODAL: BETON TESLİMAT EKLE ── -->
+<!-- ── MODAL: BETON TESLİMAT EKLE/DÜZENLE ── -->
 <div class="modal-overlay" id="modalBetonEntry">
-  <div class="modal">
+  <div class="modal modal-lg">
     <div class="modal-title">
-      Beton Teslimatı Ekle
+      <span id="betonModalTitle">Beton Teslimatı Ekle</span>
       <button class="modal-close" onclick="closeModal('modalBetonEntry')"><i class="ph ph-x"></i></button>
+    </div>
+    <input type="hidden" id="bEntId" value="">
+    <div class="form-row">
+      <div class="form-group">
+        <label>Tarih *</label>
+        <input type="date" id="bEntDate">
+      </div>
+      <div class="form-group">
+        <label>Beton Sınıfı</label>
+        <input type="text" id="bEntClass" placeholder="C30/37" list="betonClassList">
+        <datalist id="betonClassList">
+          <option value="C16/20"><option value="C20/25"><option value="C25/30">
+          <option value="C30/37"><option value="C35/45"><option value="C40/50">
+          <option value="C45/55"><option value="C50/60">
+        </datalist>
+      </div>
     </div>
     <div class="form-row">
       <div class="form-group">
-        <label>Miktar (m³) *</label>
+        <label>Söylendi (m³)</label>
+        <input type="number" id="bEntOrdered" placeholder="15.0" min="0" step="0.5">
+      </div>
+      <div class="form-group">
+        <label>Geldi (m³) *</label>
         <input type="number" id="bEntM3" placeholder="15.0" min="0" step="0.5">
       </div>
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label>Santral</label>
+        <input type="text" id="bEntPlant" placeholder="Akçansa, Limak…" list="betonPlantList">
+        <datalist id="betonPlantList"></datalist>
+      </div>
+      <div class="form-group">
+        <label>İsteyen</label>
+        <input type="text" id="bEntReq" placeholder="Saha Şefi" list="betonReqList">
+        <datalist id="betonReqList"></datalist>
+      </div>
+    </div>
+    <div class="form-row">
       <div class="form-group">
         <label>İrsaliye No</label>
         <input type="text" id="bEntIrs" placeholder="2025/0142">
       </div>
-    </div>
-    <div class="form-group">
-      <label>Araç Plakası</label>
-      <input type="text" id="bEntPlaka" placeholder="34 XY 567" style="text-transform:uppercase">
+      <div class="form-group">
+        <label>Araç Plakası</label>
+        <input type="text" id="bEntPlaka" placeholder="34 XY 567" style="text-transform:uppercase">
+      </div>
     </div>
     <div class="form-group">
       <label>Kullanım Yeri *</label>
       <input type="text" id="bEntKullanim" placeholder="A-Blok Temel Betonu…" list="betonKullanımList">
       <datalist id="betonKullanımList"></datalist>
     </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label>Slump (cm)</label>
+        <input type="number" id="bEntSlump" placeholder="12" min="0" step="0.5">
+      </div>
+      <div class="form-group">
+        <label>Slump Uygun mu?</label>
+        <select id="bEntSlumpOk">
+          <option value="">— Belirtilmedi —</option>
+          <option value="1">Evet, Uygun</option>
+          <option value="0">Hayır, Uygun Değil</option>
+        </select>
+      </div>
+    </div>
+    <div class="form-group">
+      <label style="display:flex;align-items:center;gap:8px;cursor:pointer">
+        <input type="checkbox" id="bEntSample" style="width:auto">
+        <span>Numune (örnek) alındı</span>
+      </label>
+    </div>
     <div class="form-group">
       <label>Not <span style="color:var(--muted);font-weight:400">(opsiyonel)</span></label>
-      <input type="text" id="bEntNotes" placeholder="Dayanım sınıfı, katkı maddesi…">
+      <input type="text" id="bEntNotes" placeholder="Katkı maddesi, hava koşulları…">
     </div>
     <div class="modal-footer">
+      <button class="btn-danger" id="bEntDelBtn" onclick="deleteBetonEntryFromModal()" style="display:none">Sil</button>
       <button class="btn-ghost" onclick="closeModal('modalBetonEntry')">İptal</button>
       <button class="btn-primary" onclick="submitBetonEntry()">Kaydet</button>
     </div>
@@ -2175,8 +2287,9 @@ async function loadTabData(tab) {
     S.muhasebe = await api('GET', `/api/sites/${sid}/muhasebe?date=${date}`);
     renderMuhasebeTab();
   } else if (tab === 'beton') {
-    const date = S.beton?.date || new Date().toISOString().slice(0,10);
-    S.beton = await api('GET', `/api/sites/${sid}/beton?date=${date}`);
+    const month = S.betonMonth || new Date().toISOString().slice(0,7);
+    S.beton = await api('GET', `/api/sites/${sid}/beton/monthly?month=${month}`);
+    S.betonMonth = month;
     renderBetonTab();
   } else if (tab === 'makine') {
     const date = S.makine?.date || new Date().toISOString().slice(0,10);
@@ -3312,141 +3425,330 @@ async function toggleModule(name) {
 // ── TAB: BETON ────────────────────────────────────────────────────────
 
 function renderBetonTab() {
-  const B       = S.beton   || {};
-  const date    = B.date    || new Date().toISOString().slice(0,10);
-  const entries = B.entries || [];
-  const totalM3 = B.total_m3 || 0;
-  const count   = B.count    || 0;
+  const B       = S.beton    || {};
+  const month   = B.month    || new Date().toISOString().slice(0,7);
+  const entries = B.entries  || [];
+  const totals  = B.totals   || {};
+  const byClass = B.by_class || {};
+  const byPlant = B.by_plant || {};
+  const byDay   = B.by_day   || {};
+  const days    = B.days_in_month || 30;
 
   const MONTHS = ['Ocak','Şubat','Mart','Nisan','Mayıs','Haziran',
                   'Temmuz','Ağustos','Eylül','Ekim','Kasım','Aralık'];
-  function fmtBetonDate(d) {
-    const [y,m,day] = d.split('-');
-    return `${parseInt(day)} ${MONTHS[parseInt(m)-1]} ${y}`;
-  }
-  function fmtTime(ts) {
-    if (!ts) return '';
-    return (ts.split(' ')[1] || '').slice(0,5);
-  }
+  const [yy, mm] = month.split('-').map(Number);
+  const monthLabel = `${MONTHS[mm-1]} ${yy}`;
+
   function fmtM3(v) {
-    return Number(v).toLocaleString('tr-TR', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+    return Number(v || 0).toLocaleString('tr-TR', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+  }
+  function pct(num, denom) {
+    return denom > 0 ? Math.round(num / denom * 100) : 0;
   }
 
-  function entryCard(e) {
-    const metaItems = [
-      e.irsaliye_no ? `<span class="beton-meta-item"><span class="beton-meta-label">İRS:</span> <span class="beton-meta-val">${e.irsaliye_no}</span></span>` : '',
-      e.plaka       ? `<span class="beton-meta-item"><span class="beton-meta-label"><i class="ph ph-truck"></i></span> <span class="beton-meta-val">${e.plaka}</span></span>` : '',
-      e.notes       ? `<span class="beton-meta-item"><span class="beton-meta-val" style="font-style:italic">${e.notes}</span></span>` : '',
-    ].filter(Boolean).join('');
+  // KPI hesapları
+  const slumpPct  = pct(totals.slump_ok || 0, totals.slump_total || 0);
+  const samplePct = pct(totals.sample_taken || 0, totals.sample_total || 0);
+  const deliveryPct = totals.ordered > 0 ? Math.round((totals.delivered / totals.ordered) * 100) : 0;
 
-    return `
-      <div class="beton-row">
-        <div>
-          <div class="beton-row-m3">${fmtM3(e.m3)}</div>
-          <div class="beton-row-m3-unit">m³</div>
-        </div>
-        <div class="beton-row-details">
-          <div class="beton-row-kullanim">${e.kullanim || '<span style="color:var(--muted);font-style:italic">Kullanım yeri belirtilmedi</span>'}</div>
-          ${metaItems ? `<div class="beton-row-meta">${metaItems}</div>` : ''}
-        </div>
-        <div class="beton-row-time">${fmtTime(e.created_at)}</div>
-        <button class="fpayment-del" onclick="deleteBetonEntry(${e.id})" title="Sil"><i class="ph ph-x"></i></button>
-      </div>`;
-  }
+  // Detay tablo
+  const tableHtml = !entries.length
+    ? `<div style="text-align:center;color:var(--muted);padding:30px 10px;font-size:0.85rem">
+         Bu ay için kayıt yok. Yukarıdaki butonla ekle.
+       </div>`
+    : `<div class="beton-tablewrap">
+        <table class="beton-table">
+          <thead>
+            <tr>
+              <th>Tarih</th>
+              <th>Sınıf</th>
+              <th style="text-align:right">Söylendi</th>
+              <th style="text-align:right">Geldi</th>
+              <th>Santral</th>
+              <th>İsteyen</th>
+              <th>Kullanım</th>
+              <th>İrsaliye</th>
+              <th>Plaka</th>
+              <th title="Slump">Slmp</th>
+              <th title="Numune">Num</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody>
+            ${entries.map(e => {
+              const slumpIcon = e.slump_ok === 1 ? '<span style="color:var(--success)">✓</span>'
+                              : e.slump_ok === 0 ? '<span style="color:var(--danger)">✗</span>'
+                              : '<span style="color:var(--muted)">—</span>';
+              const sampleIcon = e.sample_taken ? '<span style="color:var(--success)">✓</span>'
+                                                 : '<span style="color:var(--muted)">—</span>';
+              const dDay = e.date.slice(-2);
+              const dM = parseInt(e.date.split('-')[1]);
+              return `<tr onclick="openBetonEntry(${e.id})" style="cursor:pointer">
+                <td style="white-space:nowrap;font-weight:600">${dDay} ${MONTHS[dM-1].slice(0,3)}</td>
+                <td>${e.concrete_class || '<span style="color:var(--muted)">—</span>'}</td>
+                <td style="text-align:right;color:var(--text2)">${e.ordered_m3 ? fmtM3(e.ordered_m3) : '—'}</td>
+                <td style="text-align:right;font-weight:700;color:var(--primary)">${fmtM3(e.m3)}</td>
+                <td style="color:var(--text2);font-size:0.78rem">${e.plant || '—'}</td>
+                <td style="color:var(--text2);font-size:0.78rem">${e.requested_by || '—'}</td>
+                <td style="color:var(--text2);font-size:0.78rem">${e.kullanim || '—'}</td>
+                <td style="color:var(--text2);font-size:0.78rem">${e.irsaliye_no || '—'}</td>
+                <td style="font-family:monospace;font-size:0.74rem">${e.plaka || '—'}</td>
+                <td style="text-align:center" title="${e.slump_cm ? `${e.slump_cm} cm` : ''}">${slumpIcon}</td>
+                <td style="text-align:center">${sampleIcon}</td>
+                <td><button class="fpayment-del" onclick="event.stopPropagation();deleteBetonEntry(${e.id})"><i class="ph ph-x"></i></button></td>
+              </tr>`;
+            }).join('')}
+          </tbody>
+        </table>
+       </div>`;
 
   document.getElementById('tabContent').innerHTML = `
-    <div class="beton-header">
+    <!-- HEADER + AY NAVİGASYONU + EKLE -->
+    <div class="puan-header">
       <div class="puan-date-nav">
-        <button class="btn-ghost btn-sm" onclick="betonShift(-1)"><i class="ph ph-caret-left"></i></button>
-        <span class="puan-date-display">${fmtBetonDate(date)}</span>
-        <button class="btn-ghost btn-sm" onclick="betonShift(1)"><i class="ph ph-caret-right"></i></button>
-        <input type="date" id="betonDatePicker" value="${date}"
-               onchange="betonGoDate(this.value)"
-               style="opacity:0;position:absolute;pointer-events:none;width:0;height:0">
-        <button class="btn-ghost btn-sm" style="padding:5px 8px"
-                onclick="document.getElementById('betonDatePicker').showPicker?.() || document.getElementById('betonDatePicker').click()"><i class="ph ph-calendar-blank"></i></button>
+        <button class="btn-ghost btn-sm" onclick="betonMonthShift(-1)"><i class="ph ph-caret-left"></i></button>
+        <span class="puan-date-display">${monthLabel}</span>
+        <button class="btn-ghost btn-sm" onclick="betonMonthShift(1)"><i class="ph ph-caret-right"></i></button>
       </div>
-
-      <div class="beton-total-card">
-        <div>
-          <div class="beton-total-m3">${fmtM3(totalM3)}</div>
-          <div class="beton-total-unit">m³ toplam</div>
-        </div>
-        <div class="beton-total-sep"></div>
-        <div class="beton-total-trips">
-          <div class="beton-total-trips-num">${count}</div>
-          <div class="beton-total-trips-lbl">teslimat</div>
-        </div>
-      </div>
-
-      <button class="btn-primary btn-sm" style="margin-left:auto" onclick="openBetonEntry()">+ Teslimat Ekle</button>
+      <button class="btn-primary btn-sm" style="margin-left:auto" onclick="openBetonEntry()"><i class="ph ph-plus"></i> Teslimat Ekle</button>
     </div>
 
-    ${entries.length ? `
-      <div class="beton-list">
-        ${entries.map(e => entryCard(e)).join('')}
+    <!-- KPI KARTLARI -->
+    <div class="beton-kpi-row">
+      <div class="beton-kpi-card">
+        <div class="beton-kpi-label">Söylenen</div>
+        <div class="beton-kpi-val">${fmtM3(totals.ordered || 0)}<span class="beton-kpi-unit">m³</span></div>
       </div>
-      <div class="beton-total-row">
-        <span class="beton-total-row-label">Günlük Toplam</span>
-        <span class="beton-total-row-val">${fmtM3(totalM3)} m³ · ${count} sefer</span>
-      </div>` : `
-      <div class="beton-empty">
-        <div style="font-size:2.5rem;opacity:0.25;margin-bottom:12px"><i class="ph ph-truck"></i></div>
-        Bu gün için beton teslimat kaydı yok.<br><br>
-        <button class="btn-primary btn-sm" onclick="openBetonEntry()">+ Teslimat Ekle</button>
-      </div>`}
+      <div class="beton-kpi-card beton-kpi-primary">
+        <div class="beton-kpi-label">Gelen</div>
+        <div class="beton-kpi-val">${fmtM3(totals.delivered || 0)}<span class="beton-kpi-unit">m³</span></div>
+        ${totals.ordered > 0 ? `<div class="beton-kpi-sub">%${deliveryPct} teslim oranı</div>` : ''}
+      </div>
+      <div class="beton-kpi-card">
+        <div class="beton-kpi-label">Sefer Sayısı</div>
+        <div class="beton-kpi-val">${totals.count || 0}</div>
+      </div>
+      <div class="beton-kpi-card">
+        <div class="beton-kpi-label">Slump Uygunluk</div>
+        <div class="beton-kpi-val">${totals.slump_total ? `%${slumpPct}` : '—'}</div>
+        ${totals.slump_total ? `<div class="beton-kpi-sub">${totals.slump_ok}/${totals.slump_total} uygun</div>` : `<div class="beton-kpi-sub">veri yok</div>`}
+      </div>
+      <div class="beton-kpi-card">
+        <div class="beton-kpi-label">Numune Alındı</div>
+        <div class="beton-kpi-val">%${samplePct}</div>
+        <div class="beton-kpi-sub">${totals.sample_taken || 0}/${totals.count || 0}</div>
+      </div>
+    </div>
+
+    <!-- DETAYLI TABLO -->
+    <div class="puan-detail-section">
+      <div class="puan-detail-header">
+        <h3 class="puan-detail-title">Detaylı Teslimat Listesi <span style="color:var(--muted);font-weight:400;font-size:0.8rem">(${monthLabel})</span></h3>
+      </div>
+      ${tableHtml}
+    </div>
+
+    <!-- GRAFİKLER -->
+    <div class="puan-detail-section">
+      <div class="puan-detail-header">
+        <h3 class="puan-detail-title">Aylık Grafikler</h3>
+      </div>
+      ${entries.length ? `
+        <div class="beton-charts-grid">
+          <div class="beton-chart-box">
+            <div class="beton-chart-title">Beton Sınıfı Dağılımı (m³)</div>
+            ${renderDonutChart(byClass)}
+          </div>
+          <div class="beton-chart-box">
+            <div class="beton-chart-title">Santral Bazında Dağılım (m³)</div>
+            ${renderHBarChart(byPlant)}
+          </div>
+          <div class="beton-chart-box" style="grid-column:1/-1">
+            <div class="beton-chart-title">Günlük Teslimat Trendi (m³)</div>
+            ${renderDailyBars(byDay, days)}
+          </div>
+        </div>
+      ` : `<div style="color:var(--muted);font-size:0.85rem;padding:16px 0;text-align:center">Grafik için yeterli veri yok.</div>`}
+    </div>
   `;
 }
 
-function openBetonEntry() {
-  document.getElementById('bEntM3').value       = '';
-  document.getElementById('bEntIrs').value      = '';
-  document.getElementById('bEntPlaka').value    = '';
-  document.getElementById('bEntKullanim').value = '';
-  document.getElementById('bEntNotes').value    = '';
-  // Geçmiş kullanım yerlerini datalist'e doldur
-  const dl   = document.getElementById('betonKullanımList');
-  const past = S.beton?.past_kullanim || [];
-  dl.innerHTML = past.map(k => `<option value="${k}">`).join('');
+// ── BETON GRAFİKLERİ (SVG/CSS bazlı) ──────────────────────────────────
+function renderDonutChart(data) {
+  const entries = Object.entries(data).filter(([_, v]) => v > 0);
+  if (!entries.length) return '<div style="color:var(--muted);text-align:center;padding:20px">Veri yok</div>';
+  const total = entries.reduce((a, [_, v]) => a + v, 0);
+  const colors = ['#3b82f6', '#10b981', '#f59e0b', '#a855f7', '#ef4444', '#06b6d4', '#ec4899', '#84cc16'];
+  // conic-gradient stops
+  let cum = 0;
+  const stops = entries.map(([_, v], i) => {
+    const start = (cum / total) * 360;
+    cum += v;
+    const end = (cum / total) * 360;
+    return `${colors[i % colors.length]} ${start}deg ${end}deg`;
+  }).join(', ');
+  return `
+    <div class="beton-donut-wrap">
+      <div class="beton-donut" style="background:conic-gradient(${stops})">
+        <div class="beton-donut-center">
+          <div class="beton-donut-total">${total.toFixed(1)}</div>
+          <div class="beton-donut-unit">m³</div>
+        </div>
+      </div>
+      <div class="beton-donut-legend">
+        ${entries.map(([k, v], i) => `
+          <div class="beton-legend-item">
+            <span class="beton-legend-dot" style="background:${colors[i % colors.length]}"></span>
+            <span class="beton-legend-name">${k}</span>
+            <span class="beton-legend-val">${v.toFixed(1)} m³ <span style="color:var(--muted)">(%${Math.round(v/total*100)})</span></span>
+          </div>`).join('')}
+      </div>
+    </div>`;
+}
+
+function renderHBarChart(data) {
+  const entries = Object.entries(data).filter(([_, v]) => v > 0).sort((a,b) => b[1] - a[1]);
+  if (!entries.length) return '<div style="color:var(--muted);text-align:center;padding:20px">Veri yok</div>';
+  const max = Math.max(...entries.map(([_, v]) => v));
+  return `
+    <div class="beton-hbar-list">
+      ${entries.map(([k, v]) => {
+        const w = max > 0 ? (v / max) * 100 : 0;
+        return `
+          <div class="beton-hbar-row">
+            <div class="beton-hbar-name">${k}</div>
+            <div class="beton-hbar-track">
+              <div class="beton-hbar-fill" style="width:${w}%"></div>
+            </div>
+            <div class="beton-hbar-val">${v.toFixed(1)} m³</div>
+          </div>`;
+      }).join('')}
+    </div>`;
+}
+
+function renderDailyBars(byDay, daysInMonth) {
+  const cols = [];
+  let max = 0;
+  for (let i = 1; i <= daysInMonth; i++) {
+    const key = String(i).padStart(2, '0');
+    const v = byDay[key] || 0;
+    if (v > max) max = v;
+    cols.push({ day: i, val: v });
+  }
+  if (max === 0) return '<div style="color:var(--muted);text-align:center;padding:20px">Bu ay teslimat yok</div>';
+  return `
+    <div class="beton-daily-wrap">
+      <div class="beton-daily-bars">
+        ${cols.map(c => {
+          const h = max > 0 ? (c.val / max) * 100 : 0;
+          return `
+            <div class="beton-day-col" title="${c.day}: ${c.val ? c.val.toFixed(1) + ' m³' : 'yok'}">
+              <div class="beton-day-bar-track">
+                ${c.val > 0 ? `<div class="beton-day-bar-fill" style="height:${h}%"></div>` : ''}
+              </div>
+              <div class="beton-day-num">${c.day}</div>
+            </div>`;
+        }).join('')}
+      </div>
+    </div>`;
+}
+
+// ── BETON ENTRY MODAL ─────────────────────────────────────────────────
+function openBetonEntry(eid) {
+  const e = eid ? (S.beton?.entries || []).find(x => x.id === eid) : null;
+  // Datalist'leri doldur
+  document.getElementById('betonKullanımList').innerHTML =
+    (S.beton?.past_kullanim || []).map(k => `<option value="${k}">`).join('');
+  document.getElementById('betonPlantList').innerHTML =
+    (S.beton?.past_plants || []).map(k => `<option value="${k}">`).join('');
+  document.getElementById('betonReqList').innerHTML =
+    (S.beton?.past_requesters || []).map(k => `<option value="${k}">`).join('');
+
+  document.getElementById('bEntId').value = e ? e.id : '';
+  document.getElementById('betonModalTitle').textContent = e ? 'Beton Teslimatı Düzenle' : 'Beton Teslimatı Ekle';
+  document.getElementById('bEntDelBtn').style.display = e ? '' : 'none';
+
+  document.getElementById('bEntDate').value     = e?.date || new Date().toISOString().slice(0,10);
+  document.getElementById('bEntClass').value    = e?.concrete_class || '';
+  document.getElementById('bEntOrdered').value  = e?.ordered_m3 || '';
+  document.getElementById('bEntM3').value       = e?.m3 || '';
+  document.getElementById('bEntPlant').value    = e?.plant || '';
+  document.getElementById('bEntReq').value      = e?.requested_by || '';
+  document.getElementById('bEntIrs').value      = e?.irsaliye_no || '';
+  document.getElementById('bEntPlaka').value    = e?.plaka || '';
+  document.getElementById('bEntKullanim').value = e?.kullanim || '';
+  document.getElementById('bEntSlump').value    = e?.slump_cm || '';
+  document.getElementById('bEntSlumpOk').value  = e?.slump_ok === 1 ? '1' : (e?.slump_ok === 0 ? '0' : '');
+  document.getElementById('bEntSample').checked = !!e?.sample_taken;
+  document.getElementById('bEntNotes').value    = e?.notes || '';
+
   openModal('modalBetonEntry');
-  setTimeout(() => document.getElementById('bEntM3').focus(), 100);
+  if (!e) setTimeout(() => document.getElementById('bEntM3').focus(), 100);
 }
 
 async function submitBetonEntry() {
-  const m3      = parseFloat(document.getElementById('bEntM3').value);
-  const irsaliye = document.getElementById('bEntIrs').value.trim();
-  const plaka    = document.getElementById('bEntPlaka').value.trim().toUpperCase();
+  const eid = document.getElementById('bEntId').value;
+  const m3  = parseFloat(document.getElementById('bEntM3').value);
   const kullanim = document.getElementById('bEntKullanim').value.trim();
-  const notes    = document.getElementById('bEntNotes').value.trim();
-  if (!m3 || m3 <= 0) { toast('Geçerli bir miktar girin', 'error'); return; }
-  if (!kullanim)       { toast('Kullanım yeri zorunlu', 'error');    return; }
-  const date = S.beton?.date || new Date().toISOString().slice(0,10);
-  await api('POST', `/api/sites/${S.site.id}/beton/entries`,
-    { m3, irsaliye_no: irsaliye, plaka, kullanim, notes, date });
+  if (!m3 || m3 <= 0) { toast('Geldi miktarı zorunlu', 'error'); return; }
+  if (!kullanim)       { toast('Kullanım yeri zorunlu', 'error'); return; }
+
+  const slumpOkRaw = document.getElementById('bEntSlumpOk').value;
+  const body = {
+    date:           document.getElementById('bEntDate').value,
+    m3,
+    ordered_m3:     parseFloat(document.getElementById('bEntOrdered').value) || 0,
+    concrete_class: document.getElementById('bEntClass').value.trim(),
+    plant:          document.getElementById('bEntPlant').value.trim(),
+    requested_by:   document.getElementById('bEntReq').value.trim(),
+    irsaliye_no:    document.getElementById('bEntIrs').value.trim(),
+    plaka:          document.getElementById('bEntPlaka').value.trim().toUpperCase(),
+    kullanim,
+    slump_cm:       parseFloat(document.getElementById('bEntSlump').value) || null,
+    slump_ok:       slumpOkRaw === '1' ? 1 : (slumpOkRaw === '0' ? 0 : null),
+    sample_taken:   document.getElementById('bEntSample').checked ? 1 : 0,
+    notes:          document.getElementById('bEntNotes').value.trim(),
+  };
+  const sid = S.site.id;
+  if (eid) {
+    await api('PUT', `/api/sites/${sid}/beton/entries/${eid}`, body);
+  } else {
+    await api('POST', `/api/sites/${sid}/beton/entries`, body);
+  }
   closeModal('modalBetonEntry');
-  S.beton = await api('GET', `/api/sites/${S.site.id}/beton?date=${date}`);
-  renderBetonTab();
-  toast('Teslimat kaydedildi');
+  await refreshBeton();
+  toast(eid ? 'Teslimat güncellendi' : 'Teslimat kaydedildi');
 }
 
 async function deleteBetonEntry(eid) {
   if (!confirm('Bu teslimat kaydı silinsin mi?')) return;
-  const date = S.beton?.date || new Date().toISOString().slice(0,10);
   await api('DELETE', `/api/sites/${S.site.id}/beton/entries/${eid}`);
-  S.beton = await api('GET', `/api/sites/${S.site.id}/beton?date=${date}`);
-  renderBetonTab();
+  await refreshBeton();
   toast('Kayıt silindi');
 }
 
-async function betonShift(delta) {
-  const d = new Date((S.beton?.date || new Date().toISOString().slice(0,10)) + 'T12:00:00');
-  d.setDate(d.getDate() + delta);
-  await betonGoDate(d.toISOString().slice(0,10));
+async function deleteBetonEntryFromModal() {
+  const eid = document.getElementById('bEntId').value;
+  if (!eid) return;
+  if (!confirm('Bu teslimat kaydı silinsin mi?')) return;
+  await api('DELETE', `/api/sites/${S.site.id}/beton/entries/${eid}`);
+  closeModal('modalBetonEntry');
+  await refreshBeton();
+  toast('Kayıt silindi');
 }
 
-async function betonGoDate(date) {
-  S.beton = await api('GET', `/api/sites/${S.site.id}/beton?date=${date}`);
+async function refreshBeton() {
+  const month = S.betonMonth || new Date().toISOString().slice(0,7);
+  S.beton = await api('GET', `/api/sites/${S.site.id}/beton/monthly?month=${month}`);
   renderBetonTab();
+}
+
+function betonMonthShift(delta) {
+  const m = S.betonMonth || new Date().toISOString().slice(0,7);
+  const [y, mo] = m.split('-').map(Number);
+  const d = new Date(y, mo - 1 + delta, 1);
+  S.betonMonth = `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`;
+  refreshBeton();
 }
 
 // ── TAB: MAKİNE ───────────────────────────────────────────────────────

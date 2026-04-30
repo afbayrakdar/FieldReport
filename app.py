@@ -346,15 +346,22 @@ def migrate_db():
     if 'beton_entries' not in tables:
         conn.execute('''
             CREATE TABLE beton_entries (
-                id           INTEGER PRIMARY KEY AUTOINCREMENT,
-                site_id      INTEGER NOT NULL,
-                date         TEXT    NOT NULL,
-                m3           REAL    DEFAULT 0,
-                irsaliye_no  TEXT    DEFAULT '',
-                plaka        TEXT    DEFAULT '',
-                kullanim     TEXT    DEFAULT '',
-                notes        TEXT    DEFAULT '',
-                created_at   TEXT    DEFAULT (datetime('now','localtime')),
+                id              INTEGER PRIMARY KEY AUTOINCREMENT,
+                site_id         INTEGER NOT NULL,
+                date            TEXT    NOT NULL,
+                m3              REAL    DEFAULT 0,
+                ordered_m3      REAL    DEFAULT 0,
+                concrete_class  TEXT    DEFAULT '',
+                plant           TEXT    DEFAULT '',
+                requested_by    TEXT    DEFAULT '',
+                irsaliye_no     TEXT    DEFAULT '',
+                plaka           TEXT    DEFAULT '',
+                kullanim        TEXT    DEFAULT '',
+                slump_cm        REAL,
+                slump_ok        INTEGER,
+                sample_taken    INTEGER DEFAULT 0,
+                notes           TEXT    DEFAULT '',
+                created_at      TEXT    DEFAULT (datetime('now','localtime')),
                 FOREIGN KEY (site_id) REFERENCES sites(id) ON DELETE CASCADE
             )''')
     if 'muhasebe_categories' not in tables:
@@ -537,6 +544,20 @@ def migrate_db():
         conn.execute("ALTER TABLE shipments ADD COLUMN plate TEXT DEFAULT ''")
     if 'waybill_no' not in ship_cols:
         conn.execute("ALTER TABLE shipments ADD COLUMN waybill_no TEXT DEFAULT ''")
+
+    # Beton tablosu yeni alanlar
+    beton_cols = [r[1] for r in conn.execute("PRAGMA table_info(beton_entries)").fetchall()]
+    for col, sql in [
+        ('ordered_m3',     'REAL DEFAULT 0'),
+        ('concrete_class', "TEXT DEFAULT ''"),
+        ('plant',          "TEXT DEFAULT ''"),
+        ('requested_by',   "TEXT DEFAULT ''"),
+        ('slump_cm',       'REAL'),
+        ('slump_ok',       'INTEGER'),
+        ('sample_taken',   'INTEGER DEFAULT 0'),
+    ]:
+        if col not in beton_cols:
+            conn.execute(f"ALTER TABLE beton_entries ADD COLUMN {col} {sql}")
 
     # Yeni varsayılan iş kalemleri — mevcut sahalar için eksik olanları ekle
     new_default_items = [
@@ -2486,15 +2507,64 @@ def get_beton(sid):
         'past_kullanim': [r['kullanim'] for r in past_kullanim],
     })
 
+def _beton_body(d):
+    """request.json -> ortak alan map'i (POST/PUT için)"""
+    def opt_num(k):
+        v = d.get(k)
+        if v is None or v == '': return None
+        try: return float(v)
+        except: return None
+    def opt_int(k):
+        v = d.get(k)
+        if v is None or v == '': return None
+        try: return int(v)
+        except: return None
+    return {
+        'date':           d.get('date'),
+        'm3':             float(d.get('m3') or 0),
+        'ordered_m3':     float(d.get('ordered_m3') or 0),
+        'concrete_class': (d.get('concrete_class') or '').strip(),
+        'plant':          (d.get('plant') or '').strip(),
+        'requested_by':   (d.get('requested_by') or '').strip(),
+        'irsaliye_no':    (d.get('irsaliye_no') or '').strip(),
+        'plaka':          (d.get('plaka') or '').strip().upper(),
+        'kullanim':       (d.get('kullanim') or '').strip(),
+        'slump_cm':       opt_num('slump_cm'),
+        'slump_ok':       opt_int('slump_ok'),
+        'sample_taken':   1 if d.get('sample_taken') else 0,
+        'notes':          (d.get('notes') or '').strip(),
+    }
+
 @app.route('/api/sites/<int:sid>/beton/entries', methods=['POST'])
 def add_beton_entry(sid):
-    d    = request.json or {}
+    b = _beton_body(request.json or {})
     conn = get_db()
     conn.execute(
-        'INSERT INTO beton_entries (site_id, date, m3, irsaliye_no, plaka, kullanim, notes) VALUES (?,?,?,?,?,?,?)',
-        (sid, d.get('date'), float(d.get('m3', 0)),
-         d.get('irsaliye_no', ''), d.get('plaka', '').upper(),
-         d.get('kullanim', ''), d.get('notes', ''))
+        '''INSERT INTO beton_entries
+           (site_id, date, m3, ordered_m3, concrete_class, plant, requested_by,
+            irsaliye_no, plaka, kullanim, slump_cm, slump_ok, sample_taken, notes)
+           VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)''',
+        (sid, b['date'], b['m3'], b['ordered_m3'], b['concrete_class'], b['plant'],
+         b['requested_by'], b['irsaliye_no'], b['plaka'], b['kullanim'],
+         b['slump_cm'], b['slump_ok'], b['sample_taken'], b['notes'])
+    )
+    conn.commit()
+    conn.close()
+    return jsonify({'ok': True})
+
+@app.route('/api/sites/<int:sid>/beton/entries/<int:eid>', methods=['PUT'])
+def update_beton_entry(sid, eid):
+    b = _beton_body(request.json or {})
+    conn = get_db()
+    conn.execute(
+        '''UPDATE beton_entries SET
+             date=?, m3=?, ordered_m3=?, concrete_class=?, plant=?, requested_by=?,
+             irsaliye_no=?, plaka=?, kullanim=?, slump_cm=?, slump_ok=?,
+             sample_taken=?, notes=?
+           WHERE id=? AND site_id=?''',
+        (b['date'], b['m3'], b['ordered_m3'], b['concrete_class'], b['plant'],
+         b['requested_by'], b['irsaliye_no'], b['plaka'], b['kullanim'],
+         b['slump_cm'], b['slump_ok'], b['sample_taken'], b['notes'], eid, sid)
     )
     conn.commit()
     conn.close()
@@ -2507,6 +2577,76 @@ def delete_beton_entry(sid, eid):
     conn.commit()
     conn.close()
     return jsonify({'ok': True})
+
+@app.route('/api/sites/<int:sid>/beton/monthly', methods=['GET'])
+def get_beton_monthly(sid):
+    """Aylık beton verileri + agregat (grafikler için)"""
+    month = request.args.get('month', datetime.now().strftime('%Y-%m'))
+    try:
+        year, mon = month.split('-')
+        year, mon = int(year), int(mon)
+    except Exception:
+        return jsonify({'error': 'invalid month format (YYYY-MM)'}), 400
+    import calendar
+    days_in_month = calendar.monthrange(year, mon)[1]
+    start = f'{year:04d}-{mon:02d}-01'
+    end   = f'{year:04d}-{mon:02d}-{days_in_month:02d}'
+
+    conn = get_db()
+    entries = conn.execute(
+        '''SELECT * FROM beton_entries
+           WHERE site_id=? AND date BETWEEN ? AND ?
+           ORDER BY date DESC, created_at DESC''',
+        (sid, start, end)
+    ).fetchall()
+    # Autocomplete listeleri (tüm geçmişten)
+    past_kullanim = [r['kullanim'] for r in conn.execute(
+        "SELECT DISTINCT kullanim FROM beton_entries WHERE site_id=? AND kullanim != '' ORDER BY created_at DESC LIMIT 30",
+        (sid,)).fetchall()]
+    past_plants = [r['plant'] for r in conn.execute(
+        "SELECT DISTINCT plant FROM beton_entries WHERE site_id=? AND plant != '' ORDER BY created_at DESC LIMIT 30",
+        (sid,)).fetchall()]
+    past_requesters = [r['requested_by'] for r in conn.execute(
+        "SELECT DISTINCT requested_by FROM beton_entries WHERE site_id=? AND requested_by != '' ORDER BY created_at DESC LIMIT 30",
+        (sid,)).fetchall()]
+    conn.close()
+
+    entries_list = [dict(e) for e in entries]
+    by_class, by_plant, by_day = {}, {}, {}
+    totals = {
+        'ordered': 0.0, 'delivered': 0.0, 'count': len(entries_list),
+        'slump_total': 0, 'slump_ok': 0,
+        'sample_total': len(entries_list), 'sample_taken': 0,
+    }
+    for e in entries_list:
+        cls   = e.get('concrete_class') or 'Belirtilmemiş'
+        plant = e.get('plant')          or 'Belirtilmemiş'
+        day   = e['date'][-2:]
+        m3    = e.get('m3') or 0
+        by_class[cls]   = by_class.get(cls, 0)   + m3
+        by_plant[plant] = by_plant.get(plant, 0) + m3
+        by_day[day]     = by_day.get(day, 0)     + m3
+        totals['ordered']   += e.get('ordered_m3') or 0
+        totals['delivered'] += m3
+        if e.get('slump_ok') is not None:
+            totals['slump_total'] += 1
+            if e['slump_ok']:
+                totals['slump_ok'] += 1
+        if e.get('sample_taken'):
+            totals['sample_taken'] += 1
+
+    return jsonify({
+        'month':           month,
+        'days_in_month':   days_in_month,
+        'entries':         entries_list,
+        'by_class':        by_class,
+        'by_plant':        by_plant,
+        'by_day':          by_day,
+        'totals':          totals,
+        'past_kullanim':   past_kullanim,
+        'past_plants':     past_plants,
+        'past_requesters': past_requesters,
+    })
 
 # ─── MUHASEBE ──────────────────────────────────────────────────────────
 
