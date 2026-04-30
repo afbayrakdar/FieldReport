@@ -567,6 +567,14 @@ input:focus,select:focus,textarea:focus{
 .puan-th-cat{background:var(--surface2);color:var(--muted);font-size:0.68rem;font-weight:700;text-transform:uppercase;letter-spacing:0.06em;padding:10px 16px;text-align:left;border-bottom:1px solid var(--border);min-width:150px}
 .puan-th-entity{background:var(--surface2);color:var(--text2);font-size:0.75rem;font-weight:700;padding:10px 12px;text-align:center;border-bottom:1px solid var(--border);min-width:90px;position:relative}
 
+.puan-td-readonly{font-weight:700;color:var(--text);text-align:center;padding:10px 8px}
+
+/* ── PERSONEL KART MODAL ── */
+.ppc-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px 16px;margin-bottom:14px}
+.ppc-row{display:flex;flex-direction:column;gap:2px}
+.ppc-label{font-size:0.68rem;color:var(--muted);text-transform:uppercase;letter-spacing:0.05em;font-weight:600}
+.ppc-val{font-size:0.88rem;color:var(--text);font-weight:500}
+
 /* ── DETAYLI PUANTAJ TABLOSU ── */
 .puan-detail-section{margin-top:24px;padding-top:18px;border-top:1px solid var(--border)}
 .puan-detail-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;flex-wrap:wrap;gap:8px}
@@ -1670,6 +1678,38 @@ input:focus,select:focus,textarea:focus{
   </div>
 </div>
 
+<!-- ── MODAL: PUANTAJ PERSONEL KARTI (salt okunur) ── -->
+<div class="modal-overlay" id="modalPuanPersonCard">
+  <div class="modal">
+    <div class="modal-title">
+      <i class="ph ph-user-circle"></i> <span id="ppcName">Personel Kartı</span>
+      <button class="modal-close" onclick="closeModal('modalPuanPersonCard')"><i class="ph ph-x"></i></button>
+    </div>
+    <div class="ppc-grid">
+      <div class="ppc-row"><span class="ppc-label">Firma</span><span class="ppc-val" id="ppcFirm">—</span></div>
+      <div class="ppc-row"><span class="ppc-label">Görev</span><span class="ppc-val" id="ppcRole">—</span></div>
+      <div class="ppc-row"><span class="ppc-label">TC No</span><span class="ppc-val" id="ppcTc">—</span></div>
+      <div class="ppc-row"><span class="ppc-label">Telefon</span><span class="ppc-val" id="ppcPhone">—</span></div>
+      <div class="ppc-row"><span class="ppc-label">IBAN</span><span class="ppc-val" id="ppcIban">—</span></div>
+      <div class="ppc-row"><span class="ppc-label">İşe Giriş</span><span class="ppc-val" id="ppcHire">—</span></div>
+      <div class="ppc-row"><span class="ppc-label">Ayrılış</span><span class="ppc-val" id="ppcLeave">—</span></div>
+      <div class="ppc-row"><span class="ppc-label">Aylık Maaş</span><span class="ppc-val" id="ppcSalary">—</span></div>
+      <div class="ppc-row" style="grid-column:1/-1;border-top:1px solid var(--border);padding-top:10px;margin-top:6px">
+        <span class="ppc-label">Bu Ay Hak Ediş</span>
+        <span class="ppc-val" id="ppcEarn" style="color:var(--success);font-weight:700;font-size:1.05rem">—</span>
+      </div>
+      <div class="ppc-row" style="grid-column:1/-1">
+        <span class="ppc-label">Çalıştı / Gelmedi / Fazla Mesai</span>
+        <span class="ppc-val" id="ppcCounts">—</span>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn-ghost" onclick="closeModal('modalPuanPersonCard')">Kapat</button>
+      <button class="btn-primary" id="ppcEditBtn" onclick="openPuanPersonFromCard()"><i class="ph ph-pencil"></i> Düzenle</button>
+    </div>
+  </div>
+</div>
+
 <!-- ── MODAL: PUANTAJ PERSONEL EKLE/DÜZENLE ── -->
 <div class="modal-overlay" id="modalPuanPerson">
   <div class="modal modal-lg">
@@ -2565,7 +2605,6 @@ function renderPuantajTab() {
       <div style="display:flex;gap:8px;margin-left:auto">
         <button class="btn-ghost btn-sm" onclick="openPuanSubs()"><i class="ph ph-buildings"></i> Taşeronlar</button>
         <button class="btn-ghost btn-sm" onclick="openPuanCategories()"><i class="ph ph-gear-six"></i> Kategoriler</button>
-        <button class="btn-primary btn-sm" onclick="savePuantaj()"><i class="ph ph-floppy-disk"></i> Kaydet</button>
       </div>
     </div>
 
@@ -2604,14 +2643,12 @@ function renderPuantajTab() {
                 ${c.name}
                 <button class="puan-cat-del" onclick="deletePuanCategory(${c.id})" title="Sil"><i class="ph ph-x"></i></button>
               </td>
-              ${entities.map(e => `
-                <td class="puan-td-num">
-                  <input type="number" class="puan-input" min="0" step="1"
-                    id="pe_${e.type}_${e.id}_${c.id}"
-                    value="${getVal(e.type, e.id, c.id) || ''}"
-                    placeholder="0"
-                    oninput="updatePuanTotals()">
-                </td>`).join('')}
+              ${entities.map(e => {
+                const v = getVal(e.type, e.id, c.id);
+                return `<td class="puan-td-num puan-td-readonly">
+                  ${v || '<span style="color:var(--muted)">—</span>'}
+                </td>`;
+              }).join('')}
               <td class="puan-td-row" id="puanRow_${c.id}">${rowTotals[ci]}</td>
             </tr>`).join('')}
         </tbody>
@@ -3004,6 +3041,7 @@ async function loadAndRenderPuanMonthly() {
   document.getElementById('puanMonthLabel').textContent = `${MONTHS[mo-1]} ${y}`;
 
   const data = await api('GET', `/api/sites/${sid}/puantaj/monthly?month=${month}`);
+  S.puanMonthly = data;
   const persons = data.persons || [];
   const days = data.days_in_month || 30;
 
@@ -3038,7 +3076,10 @@ async function loadAndRenderPuanMonthly() {
             const symCur = p.currency === 'TRY' ? '₺' : (p.currency === 'EUR' ? '€' : '$');
             return `
             <tr>
-              <td class="puan-mn-name" style="font-weight:600">${p.full_name}</td>
+              <td class="puan-mn-name" style="font-weight:600">
+                <a href="javascript:void(0)" onclick="showPuanPersonCard(${p.id})"
+                   style="color:var(--primary);text-decoration:none;cursor:pointer">${p.full_name}</a>
+              </td>
               <td class="puan-mn-firm" style="color:var(--text2);font-size:0.75rem">${p.entity_name || '—'}</td>
               ${p.days.map(d => {
                 const ch = STATUS_CHAR[d.status] || '';
@@ -3060,6 +3101,52 @@ async function loadAndRenderPuanMonthly() {
       </div>
     </div>`;
   document.getElementById('puanMonthlyWrap').innerHTML = html;
+}
+
+// ── PUANTAJ PERSONEL KART (salt-okunur detay) ─────────────────────────
+let puanCardCurrentPid = null;
+
+function showPuanPersonCard(pid) {
+  const monthly = S.puanMonthly || {};
+  const p = (monthly.persons || []).find(x => x.id === pid);
+  if (!p) return;
+  puanCardCurrentPid = pid;
+
+  const sym = p.currency === 'TRY' ? '₺' : (p.currency === 'EUR' ? '€' : '$');
+  const fmtMoney = v => sym + (v || 0).toLocaleString('tr-TR', {minimumFractionDigits: 2, maximumFractionDigits: 2});
+  const cnt = p.counts || {};
+  const workedDays = (cnt.worked || 0) + (cnt.holiday_worked || 0);
+  const absentDays = (cnt.absent || 0) + (cnt.unpaid_leave || 0);
+
+  document.getElementById('ppcName').textContent   = p.full_name;
+  document.getElementById('ppcFirm').textContent   = p.entity_name || '—';
+  document.getElementById('ppcRole').textContent   = p.category_name || p.role || '—';
+  document.getElementById('ppcTc').textContent     = p.tc_no  || '—';
+  document.getElementById('ppcPhone').textContent  = p.phone  || '—';
+  document.getElementById('ppcIban').textContent   = p.iban   || '—';
+  document.getElementById('ppcHire').textContent   = p.hire_date  || '—';
+  document.getElementById('ppcLeave').textContent  = p.leave_date || '—';
+  document.getElementById('ppcSalary').textContent = p.monthly_salary ? fmtMoney(p.monthly_salary) : '—';
+  document.getElementById('ppcEarn').textContent   = fmtMoney(p.earnings || 0);
+  document.getElementById('ppcCounts').textContent =
+    `${workedDays} gün çalıştı · ${absentDays} gün gelmedi · ${p.ot_total || 0} saat fazla mesai`;
+
+  openModal('modalPuanPersonCard');
+}
+
+function openPuanPersonFromCard() {
+  const pid = puanCardCurrentPid;
+  if (!pid) return;
+  closeModal('modalPuanPersonCard');
+  // S.puanPersons (detay tablodan) gerekli olduğu için emin olalım
+  const monthly = S.puanMonthly || {};
+  const p = (monthly.persons || []).find(x => x.id === pid);
+  if (p) {
+    // openPuanPerson S.puanPersons'da arıyor — onu güncelle
+    if (!S.puanPersons) S.puanPersons = [];
+    if (!S.puanPersons.find(x => x.id === pid)) S.puanPersons.push(p);
+  }
+  openPuanPerson(pid);
 }
 
 // ── MODÜL YÖNETİMİ ────────────────────────────────────────────────────

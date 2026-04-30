@@ -2395,10 +2395,11 @@ def get_puantaj_monthly(sid):
                 cnt[entry['status']] = cnt.get(entry['status'], 0) + 1
                 ot_total += entry['overtime'] or 0
             days_arr.append({'date': dstr, **(entry or {'status': '', 'overtime': 0})})
-        # Hak ediş: maaş - (maaş/30 * (gelmediği + ücretsiz izin))
-        salary = p['monthly_salary'] or 0
-        deduction_days = cnt['absent'] + cnt['unpaid_leave']
-        earnings = salary - (salary / 30.0 * deduction_days) if salary > 0 else 0
+        # Hak ediş: ücretli sayılan günler × günlük yevmiye
+        # Ücretli: çalıştı + ücretli izin + raporlu + resmi tatil çalıştı
+        salary    = p['monthly_salary'] or 0
+        paid_days = cnt['worked'] + cnt['paid_leave'] + cnt['sick'] + cnt['holiday_worked']
+        earnings  = (salary / 30.0) * paid_days if salary > 0 else 0
         pd['days']        = days_arr
         pd['counts']      = cnt
         pd['ot_total']    = ot_total
