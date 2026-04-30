@@ -184,6 +184,17 @@ button{cursor:pointer;font-family:inherit}
 .sum-sub-label{flex:1;font-size:0.75rem;font-weight:600;color:var(--text2)}
 .sum-sub-pct{font-size:0.75rem;font-weight:700}
 .sum-sub-bar{height:4px;background:var(--bg);border-radius:2px;overflow:hidden;margin-bottom:6px}
+.sum-bom-header{cursor:pointer;user-select:none;border-radius:4px;padding:2px 4px;margin-left:-4px;transition:background 0.12s}
+.sum-bom-header:hover{background:rgba(14,165,233,0.08)}
+.sum-bom-chev{display:inline-flex;width:14px;height:14px;align-items:center;justify-content:center;color:var(--muted);transition:transform 0.18s;font-size:0.7rem}
+.sum-bom-header:hover .sum-bom-chev{color:#0EA5E9}
+.sum-bom-chev.open{transform:rotate(90deg);color:#0EA5E9}
+.sum-bom-items{padding:4px 0 6px 18px;display:flex;flex-direction:column;gap:2px;border-left:2px solid rgba(14,165,233,0.15);margin-left:8px}
+.sum-bom-item{display:grid;grid-template-columns:1fr auto auto;gap:12px;font-size:0.74rem;padding:3px 8px;border-radius:4px;color:var(--text2);align-items:center}
+.sum-bom-item:hover{background:rgba(14,165,233,0.06)}
+.sum-bom-name{color:var(--text);font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sum-bom-vals{font-family:'Roboto Mono',monospace;color:var(--text2);font-size:0.72rem}
+.sum-bom-pct{color:#0EA5E9;font-weight:700;min-width:38px;text-align:right;font-size:0.74rem}
 .sum-sub-bar-fill{height:100%;border-radius:2px;transition:width 0.5s}
 .sum-sub-items{display:flex;flex-direction:column;gap:3px}
 .sum-sub-item{display:flex;justify-content:space-between;font-size:0.72rem}
@@ -2106,6 +2117,15 @@ async function loadTabData(tab) {
 }
 
 // ── TAB: ÖZET ─────────────────────────────────────────────────────────
+function toggleSumBomCat(idx) {
+  const items = document.getElementById(`sumBomItems_${idx}`);
+  const chev  = document.getElementById(`sumBomChev_${idx}`);
+  if (!items) return;
+  const open = items.style.display !== 'none';
+  items.style.display = open ? 'none' : '';
+  chev?.classList.toggle('open', !open);
+}
+
 function renderSummaryTab() {
   const wi  = S.workItems;
   const bom = S.bom || [];
@@ -2159,10 +2179,10 @@ function renderSummaryTab() {
   const catMap    = {};
   bom.forEach(item => {
     const cat = item.category || 'Diğer';
-    if (!catMap[cat]) catMap[cat] = { plan: 0, ship: 0, count: 0 };
+    if (!catMap[cat]) catMap[cat] = { plan: 0, ship: 0, items: [] };
     catMap[cat].plan += item.planned_qty || 0;
     catMap[cat].ship += item.shipped     || 0;
-    catMap[cat].count++;
+    catMap[cat].items.push(item);
   });
   const sevkiyatCard = `
     <div class="sum-main-card">
@@ -2174,14 +2194,26 @@ function renderSummaryTab() {
       <div class="sum-main-bar"><div class="sum-main-bar-fill" style="width:${bomPct}%;background:#0EA5E9"></div></div>
       ${!bom.length
         ? `<div style="font-size:0.78rem;color:var(--muted);margin-top:8px">BOM henüz yüklenmedi.</div>`
-        : Object.entries(catMap).map(([cat, cs]) => {
+        : Object.entries(catMap).map(([cat, cs], idx) => {
             const pct = cs.plan > 0 ? Math.min(100, Math.round(cs.ship / cs.plan * 100)) : 0;
+            const itemsHtml = cs.items.map(it => {
+              const ipct = it.planned_qty > 0 ? Math.min(100, Math.round((it.shipped || 0) / it.planned_qty * 100)) : 0;
+              return `
+                <div class="sum-bom-item">
+                  <span class="sum-bom-name">${it.material_name}</span>
+                  <span class="sum-bom-vals">${fmt(it.shipped || 0)} / ${fmt(it.planned_qty || 0)}</span>
+                  <span class="sum-bom-pct">%${ipct}</span>
+                </div>`;
+            }).join('');
             return `<div class="sum-sub-sec" style="margin-top:10px">
-              <div class="sum-sub-header">
+              <div class="sum-sub-header sum-bom-header" onclick="toggleSumBomCat(${idx})">
+                <span class="sum-bom-chev" id="sumBomChev_${idx}"><i class="ph ph-caret-right"></i></span>
                 <span class="sum-sub-label">${cat}</span>
-                <span class="sum-sub-pct" style="color:#0EA5E9">%${pct}</span>
+                <span style="font-size:0.7rem;color:var(--muted);margin-left:6px">${cs.items.length} kalem</span>
+                <span class="sum-sub-pct" style="color:#0EA5E9;margin-left:auto">%${pct}</span>
               </div>
               <div class="sum-sub-bar"><div class="sum-sub-bar-fill" style="width:${pct}%;background:#0EA5E9"></div></div>
+              <div class="sum-bom-items" id="sumBomItems_${idx}" style="display:none">${itemsHtml}</div>
             </div>`;
           }).join('')}
     </div>`;
