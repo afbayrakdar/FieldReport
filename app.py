@@ -223,6 +223,8 @@ def init_db():
             date         TEXT    NOT NULL,
             quantity     REAL    DEFAULT 0,
             quantity_ton REAL    DEFAULT 0,
+            waybill_no   TEXT    DEFAULT '',
+            plate        TEXT    DEFAULT '',
             notes        TEXT    DEFAULT '',
             FOREIGN KEY (site_id)     REFERENCES sites(id)     ON DELETE CASCADE,
             FOREIGN KEY (bom_item_id) REFERENCES bom_items(id) ON DELETE CASCADE
@@ -498,6 +500,10 @@ def migrate_db():
         conn.execute("ALTER TABLE bom_items ADD COLUMN planned_ton REAL DEFAULT 0")
     if 'quantity_ton' not in ship_cols:
         conn.execute("ALTER TABLE shipments ADD COLUMN quantity_ton REAL DEFAULT 0")
+    if 'plate' not in ship_cols:
+        conn.execute("ALTER TABLE shipments ADD COLUMN plate TEXT DEFAULT ''")
+    if 'waybill_no' not in ship_cols:
+        conn.execute("ALTER TABLE shipments ADD COLUMN waybill_no TEXT DEFAULT ''")
 
     # Yeni varsayılan iş kalemleri — mevcut sahalar için eksik olanları ekle
     new_default_items = [
@@ -1482,6 +1488,7 @@ def delete_bom_item(sid, item_id):
 
 @app.route('/api/sites/<int:sid>/shipments', methods=['GET'])
 def get_shipments(sid):
+    import re
     conn = get_db()
     rows = conn.execute('''
         SELECT s.*, b.material_name, b.unit, b.part_code
@@ -1490,7 +1497,17 @@ def get_shipments(sid):
         WHERE s.site_id=? ORDER BY s.date DESC, s.id DESC
     ''', (sid,)).fetchall()
     conn.close()
-    return jsonify([dict(r) for r in rows])
+    result = []
+    for r in rows:
+        d = dict(r)
+        # Geriye dönük: eski kayıtlar 'İrsaliye: X | not' formatını notes'ta tutuyordu
+        if not d.get('waybill_no') and d.get('notes'):
+            m = re.match(r'İrsaliye:\s*([^|]+?)(?:\s*\|\s*(.*))?$', d['notes'])
+            if m:
+                d['waybill_no'] = m.group(1).strip()
+                d['notes']      = (m.group(2) or '').strip()
+        result.append(d)
+    return jsonify(result)
 
 @app.route('/api/sites/<int:sid>/shipments', methods=['POST'])
 def add_shipment(sid):
@@ -1512,17 +1529,11 @@ def add_bulk_shipment(sid):
 
     date       = d.get('date', '')
     waybill_no = (d.get('waybill_no') or '').strip()
+    plate      = (d.get('plate')      or '').strip().upper()
     notes      = (d.get('notes')      or '').strip()
 
     if not date:
         return jsonify({'ok': False, 'error': 'Tarih boş'}), 400
-
-    note_parts = []
-    if waybill_no:
-        note_parts.append(f"İrsaliye: {waybill_no}")
-    if notes:
-        note_parts.append(notes)
-    note_str = ' | '.join(note_parts)
 
     conn  = get_db()
     count = 0
@@ -1538,8 +1549,10 @@ def add_bulk_shipment(sid):
                 qty_ton = 0
             if qty > 0 or qty_ton > 0:
                 conn.execute(
-                    'INSERT INTO shipments (site_id, bom_item_id, date, quantity, quantity_ton, notes) VALUES (?,?,?,?,?,?)',
-                    (sid, int(item['bom_item_id']), date, qty, qty_ton, note_str)
+                    '''INSERT INTO shipments
+                       (site_id, bom_item_id, date, quantity, quantity_ton, waybill_no, plate, notes)
+                       VALUES (?,?,?,?,?,?,?,?)''',
+                    (sid, int(item['bom_item_id']), date, qty, qty_ton, waybill_no, plate, notes)
                 )
                 count += 1
         conn.commit()

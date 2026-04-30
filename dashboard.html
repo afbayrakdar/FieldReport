@@ -284,6 +284,34 @@ tr:hover td{background:rgba(59,130,246,0.04)}
 /* ── BOM SATIRI TIKLAMA ── */
 .bom-row-click{cursor:pointer}
 .bom-row-click:hover td{background:rgba(59,130,246,0.08)!important}
+.bom-row{cursor:pointer;transition:background 0.12s}
+.bom-row:hover td{background:rgba(59,130,246,0.06)}
+.bom-row.expanded td{background:rgba(59,130,246,0.10)}
+.bom-chev-cell{text-align:center;padding:0!important;width:32px}
+.bom-chev{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:6px;color:var(--text2);transition:transform 0.18s,background 0.15s}
+.bom-row:hover .bom-chev{background:rgba(59,130,246,0.14);color:var(--primary)}
+.bom-chev.open{transform:rotate(90deg);color:var(--primary);background:rgba(59,130,246,0.14)}
+.bom-detail-row td{padding:0!important;background:rgba(0,0,0,0.18)!important;border-top:0}
+.bom-detail-cell{padding:0!important}
+.bom-detail-empty{font-size:0.78rem;color:var(--muted);padding:14px 18px;font-style:italic}
+.bom-ship-list{display:flex;flex-direction:column;padding:6px 14px 10px}
+.bom-ship-line{display:flex;align-items:center;gap:14px;padding:8px 10px;border-bottom:1px solid var(--border2);font-size:0.8rem;flex-wrap:wrap}
+.bom-ship-line:last-child{border-bottom:none}
+.bom-ship-line:hover{background:rgba(59,130,246,0.05);border-radius:6px}
+.bom-ship-date{display:flex;align-items:center;gap:5px;color:var(--text);font-weight:600;min-width:130px}
+.bom-ship-date i{color:var(--primary)}
+.bom-ship-num{font-size:0.7rem;font-weight:700;background:rgba(245,158,11,0.18);color:#f59e0b;padding:2px 7px;border-radius:6px;letter-spacing:0.04em}
+.bom-ship-waybill{display:flex;align-items:center;gap:5px;color:var(--text2);min-width:130px}
+.bom-ship-waybill i{color:var(--text2)}
+.bom-ship-plate{display:flex;align-items:center;gap:5px;color:var(--text2);font-family:'Roboto Mono',monospace;font-size:0.78rem;letter-spacing:0.04em;min-width:120px}
+.bom-ship-plate i{color:var(--text2)}
+.bom-ship-empty{color:var(--muted);font-style:italic;font-weight:400}
+.bom-ship-qty{margin-left:auto;color:var(--primary);font-weight:700;font-size:0.86rem}
+.bom-ship-qty strong{color:var(--primary)}
+.bom-ship-qty2{color:var(--muted);font-weight:400;font-size:0.74rem;margin-left:4px}
+.bom-ship-note{flex-basis:100%;font-size:0.72rem;color:var(--muted);padding-left:18px;font-style:italic}
+.bom-ship-del{padding:4px 7px!important;color:var(--muted)}
+.bom-ship-del:hover{color:var(--danger)}
 
 /* ── ÜRÜN GEÇMİŞ POPUP ── */
 .item-history-header{display:flex;align-items:center;gap:12px;padding:14px 18px;background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.07);border-radius:var(--radius-sm);margin-bottom:16px}
@@ -1083,10 +1111,14 @@ input:focus,select:focus,textarea:focus{
         <label>İrsaliye No <span style="color:var(--muted);font-weight:400">(opsiyonel)</span></label>
         <input type="text" id="irsWaybill" placeholder="2025/001">
       </div>
+      <div class="form-group">
+        <label>Plaka <span style="color:var(--muted);font-weight:400">(opsiyonel)</span></label>
+        <input type="text" id="irsPlate" placeholder="34 ABC 123" style="text-transform:uppercase">
+      </div>
     </div>
     <div class="form-group">
       <label>Not <span style="color:var(--muted);font-weight:400">(opsiyonel)</span></label>
-      <input type="text" id="irsNote" placeholder="Taşıyıcı, araç plakası…">
+      <input type="text" id="irsNote" placeholder="Taşıyıcı, sürücü vb.">
     </div>
     <div class="divider"></div>
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
@@ -4163,6 +4195,7 @@ function renderBomTab() {
             <div class="bom-table-wrap">
               <table>
                 <thead><tr>
+                  <th style="width:32px"></th>
                   ${hasCode ? '<th>Parça Kodu</th>' : ''}
                   <th>Parça Adı</th>
                   <th style="text-align:right">Planlanan${bomView==='ton'?' (ton)':''}</th>
@@ -4179,7 +4212,9 @@ function renderBomTab() {
                     const pct    = isTon ? (item.pct_ton       || 0) : (item.pct         || 0);
                     const done   = pct >= 100;
                     const warn   = pct >= 75 && !done;
-                    return `<tr class="bom-row-click" onclick="openItemDetail(${item.id})" title="Sevkiyat geçmişini gör">
+                    const colSpan = (hasCode ? 7 : 6);
+                    return `<tr class="bom-row" id="bomRow_${item.id}" onclick="togglePartShipments(${item.id})">
+                      <td class="bom-chev-cell"><span class="bom-chev" id="bomChev_${item.id}"><i class="ph ph-caret-right"></i></span></td>
                       ${hasCode ? `<td>${item.part_code ? `<span class="part-code">${item.part_code}</span>` : '<span style="color:var(--muted)">—</span>'}</td>` : ''}
                       <td style="font-weight:600;color:var(--text)">${item.material_name}</td>
                       <td style="text-align:right">${fmt(plan)}</td>
@@ -4191,6 +4226,9 @@ function renderBomTab() {
                           <span class="badge ${done?'badge-done':warn?'badge-warn':'badge-info'}">${pct}%</span>
                         </div>
                       </td>
+                    </tr>
+                    <tr class="bom-detail-row" id="bomDetail_${item.id}" style="display:none">
+                      <td colspan="${colSpan}" class="bom-detail-cell" id="bomDetailCell_${item.id}"></td>
                     </tr>`;
                   }).join('')}
                 </tbody>
@@ -4252,11 +4290,90 @@ function renderBomTab() {
 
 function setBomView(v) { bomView = v; renderBomTab(); }
 
+// ── PARÇA SEVKİYAT DETAY (açılır) ─────────────────────────────────────
+function togglePartShipments(itemId) {
+  const detailRow  = document.getElementById(`bomDetail_${itemId}`);
+  const detailCell = document.getElementById(`bomDetailCell_${itemId}`);
+  const chev       = document.getElementById(`bomChev_${itemId}`);
+  const row        = document.getElementById(`bomRow_${itemId}`);
+  if (!detailRow) return;
+
+  const isOpen = detailRow.style.display !== 'none';
+  if (isOpen) {
+    detailRow.style.display = 'none';
+    chev?.classList.remove('open');
+    row?.classList.remove('expanded');
+    return;
+  }
+
+  // İlk açılışta içeriği oluştur
+  if (!detailCell.dataset.rendered) {
+    detailCell.innerHTML = renderPartShipmentsHtml(itemId);
+    detailCell.dataset.rendered = '1';
+  }
+  detailRow.style.display = '';
+  chev?.classList.add('open');
+  row?.classList.add('expanded');
+}
+
+function renderPartShipmentsHtml(itemId) {
+  const ships = (S.shipments || []).filter(s => s.bom_item_id === itemId);
+  if (!ships.length) {
+    return `<div class="bom-detail-empty">Bu parça için henüz sevkiyat kaydı yok.</div>`;
+  }
+  // Tarihe göre desc, aynı tarihte id asc → numaralandırma
+  const sorted = ships.slice().sort((a, b) => {
+    if (a.date !== b.date) return b.date.localeCompare(a.date);
+    return a.id - b.id;
+  });
+  // Aynı tarihteki kayıt sayısı
+  const dateCount = {};
+  sorted.forEach(s => { dateCount[s.date] = (dateCount[s.date] || 0) + 1; });
+  // Tarih başına sıra sayacı
+  const dateIdx = {};
+  const isTon = bomView === 'ton';
+
+  const rows = sorted.map(s => {
+    dateIdx[s.date] = (dateIdx[s.date] || 0) + 1;
+    const total = dateCount[s.date];
+    const idx   = dateIdx[s.date];
+    const numBadge = total > 1 ? `<span class="bom-ship-num">#${idx}/${total}</span>` : '';
+    const qtyMain  = isTon
+      ? (s.quantity_ton ? `${fmt(s.quantity_ton, 3)} ton` : `${fmt(s.quantity)} ${s.unit || ''}`)
+      : `${fmt(s.quantity)} ${s.unit || ''}`;
+    const qtySecondary = isTon
+      ? (s.quantity ? `${fmt(s.quantity)} ${s.unit || 'adet'}` : '')
+      : (s.quantity_ton ? `${fmt(s.quantity_ton, 3)} ton` : '');
+    return `
+      <div class="bom-ship-line">
+        <div class="bom-ship-date"><i class="ph ph-calendar-blank"></i> ${fmtDate(s.date)}</div>
+        ${numBadge}
+        <div class="bom-ship-waybill">
+          ${s.waybill_no ? `<i class="ph ph-receipt"></i> ${s.waybill_no}` : '<span class="bom-ship-empty">İrsaliye —</span>'}
+        </div>
+        <div class="bom-ship-plate">
+          ${s.plate ? `<i class="ph ph-truck"></i> ${s.plate}` : '<span class="bom-ship-empty">Plaka —</span>'}
+        </div>
+        <div class="bom-ship-qty">
+          <strong>${qtyMain}</strong>
+          ${qtySecondary ? `<span class="bom-ship-qty2">(${qtySecondary})</span>` : ''}
+        </div>
+        ${s.notes ? `<div class="bom-ship-note">${s.notes}</div>` : ''}
+        <button class="btn-ghost btn-xs bom-ship-del" onclick="event.stopPropagation();deleteShipment(${s.id});" title="Sevkiyatı sil">
+          <i class="ph ph-trash"></i>
+        </button>
+      </div>`;
+  }).join('');
+
+  return `<div class="bom-ship-list">${rows}</div>`;
+}
+
 function openIrsaliyeModal() {
   const bom = S.bom;
   irsView = 'adet';
   document.getElementById('irsDate').value    = today();
   document.getElementById('irsWaybill').value = '';
+  document.getElementById('irsPlate').value   = '';
   document.getElementById('irsNote').value    = '';
   document.getElementById('irsCounter').textContent = '0 kalem girildi';
 
@@ -4355,6 +4472,7 @@ function onIrsQtyInput(el) {
 async function submitIrsaliye() {
   const date    = document.getElementById('irsDate').value;
   const waybill = document.getElementById('irsWaybill').value.trim();
+  const plate   = document.getElementById('irsPlate').value.trim().toUpperCase();
   const notes   = document.getElementById('irsNote').value.trim();
   if (!date) { toast('Tarih zorunlu', 'error'); return; }
 
@@ -4385,7 +4503,7 @@ async function submitIrsaliye() {
   if (btn) { btn.disabled = true; btn.textContent = 'Kaydediliyor…'; }
 
   const res = await api('POST', `/api/sites/${S.site.id}/shipments/bulk`,
-    { date, waybill_no: waybill, notes, items });
+    { date, waybill_no: waybill, plate, notes, items });
 
   if (btn) { btn.disabled = false; btn.textContent = 'Kaydet'; }
 
