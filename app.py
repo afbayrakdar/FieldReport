@@ -480,6 +480,39 @@ def migrate_db():
                 FOREIGN KEY (site_id)     REFERENCES sites(id)           ON DELETE CASCADE,
                 FOREIGN KEY (category_id) REFERENCES makine_categories(id) ON DELETE CASCADE
             )''')
+    if 'makine_assets' not in tables:
+        conn.execute('''
+            CREATE TABLE makine_assets (
+                id              INTEGER PRIMARY KEY AUTOINCREMENT,
+                site_id         INTEGER NOT NULL,
+                entity_type     TEXT    NOT NULL DEFAULT 'own',
+                entity_id       INTEGER NOT NULL DEFAULT 0,
+                category_id     INTEGER,
+                name            TEXT    NOT NULL,
+                model           TEXT    DEFAULT '',
+                plate           TEXT    DEFAULT '',
+                operator_name   TEXT    DEFAULT '',
+                fuel_unit       TEXT    DEFAULT 'L',
+                active          INTEGER DEFAULT 1,
+                created_at      TEXT    DEFAULT (datetime('now','localtime')),
+                FOREIGN KEY (site_id)     REFERENCES sites(id)             ON DELETE CASCADE,
+                FOREIGN KEY (category_id) REFERENCES makine_categories(id) ON DELETE SET NULL
+            )''')
+    if 'makine_asset_days' not in tables:
+        conn.execute('''
+            CREATE TABLE makine_asset_days (
+                id           INTEGER PRIMARY KEY AUTOINCREMENT,
+                site_id      INTEGER NOT NULL,
+                asset_id     INTEGER NOT NULL,
+                date         TEXT    NOT NULL,
+                status       TEXT    NOT NULL DEFAULT 'idle',
+                day_part     TEXT    DEFAULT 'full',
+                fuel_amount  REAL    DEFAULT 0,
+                notes        TEXT    DEFAULT '',
+                UNIQUE(asset_id, date),
+                FOREIGN KEY (site_id)  REFERENCES sites(id)         ON DELETE CASCADE,
+                FOREIGN KEY (asset_id) REFERENCES makine_assets(id) ON DELETE CASCADE
+            )''')
     report_cols = [r[1] for r in conn.execute("PRAGMA table_info(daily_reports)").fetchall()]
     if 'weather' not in report_cols:
         conn.execute("ALTER TABLE daily_reports ADD COLUMN weather TEXT DEFAULT ''")
@@ -2583,6 +2616,7 @@ def get_makine(sid):
     date = request.args.get('date', datetime.now().strftime('%Y-%m-%d'))
     conn = get_db()
     cats    = conn.execute('SELECT * FROM makine_categories WHERE site_id=? ORDER BY sort_order, id', (sid,)).fetchall()
+    subs    = conn.execute('SELECT id, name FROM subcontractors WHERE site_id=? ORDER BY id', (sid,)).fetchall()
     entries = conn.execute(
         '''SELECT e.*, c.name AS cat_name
            FROM makine_entries e
@@ -2590,7 +2624,20 @@ def get_makine(sid):
            WHERE e.site_id=? AND e.date=?
            ORDER BY e.created_at ASC''', (sid, date)
     ).fetchall()
-    # Build per-category summary
+    # Asset-bazlı otomatik özet: çalışan makinelerin firma×kategori sayımı (yarım=0.5)
+    asset_rows = conn.execute(
+        '''SELECT a.entity_type, a.entity_id, a.category_id, d.day_part
+           FROM makine_asset_days d
+           JOIN makine_assets a ON a.id = d.asset_id
+           WHERE d.site_id=? AND d.date=? AND d.status='worked'
+             AND a.active=1 AND a.category_id IS NOT NULL''',
+        (sid, date)
+    ).fetchall()
+    asset_entries = {}
+    for r in asset_rows:
+        key = f"{r['entity_type']}_{r['entity_id']}_{r['category_id']}"
+        asset_entries[key] = asset_entries.get(key, 0) + (0.5 if r['day_part'] == 'half' else 1.0)
+    # Eski summary (manuel girişler) — geriye dönük uyumluluk
     summary = {}
     for e in entries:
         cid = e['category_id']
@@ -2600,10 +2647,12 @@ def get_makine(sid):
         summary[cid]['entries'].append(dict(e))
     conn.close()
     return jsonify({
-        'date':       date,
-        'categories': [dict(c) for c in cats],
-        'entries':    [dict(e) for e in entries],
-        'summary':    list(summary.values()),
+        'date':           date,
+        'categories':     [dict(c) for c in cats],
+        'subcontractors': [dict(s) for s in subs],
+        'entries':        [dict(e) for e in entries],
+        'summary':        list(summary.values()),
+        'asset_entries':  asset_entries,
     })
 
 @app.route('/api/sites/<int:sid>/makine/entries', methods=['POST'])
@@ -2627,6 +2676,196 @@ def delete_makine_entry(sid, eid):
     conn.commit()
     conn.close()
     return jsonify({'ok': True})
+
+# ─── MAKİNE VARLIKLARI (Asset bazlı puantaj) ───────────────────────────
+MAKINE_WORKING_STATUSES = ('worked',)  # üst tablo otomatik dolduran statüler
+
+@app.route('/api/sites/<int:sid>/makine/assets', methods=['GET'])
+def get_makine_assets(sid):
+    date = request.args.get('date', datetime.now().strftime('%Y-%m-%d'))
+    conn = get_db()
+    assets = conn.execute(
+        '''SELECT a.*, c.name AS category_name FROM makine_assets a
+           LEFT JOIN makine_categories c ON c.id = a.category_id
+           WHERE a.site_id=? AND a.active=1
+           ORDER BY a.entity_type, a.entity_id, a.name''',
+        (sid,)
+    ).fetchall()
+    days = conn.execute(
+        'SELECT asset_id, status, day_part, fuel_amount, notes FROM makine_asset_days WHERE site_id=? AND date=?',
+        (sid, date)
+    ).fetchall()
+    subs = {s['id']: s['name'] for s in conn.execute(
+        'SELECT id, name FROM subcontractors WHERE site_id=?', (sid,)).fetchall()}
+    conn.close()
+    day_map = {d['asset_id']: dict(d) for d in days}
+    result = []
+    for a in assets:
+        d = dict(a)
+        day = day_map.get(a['id'])
+        d['day_status']    = day['status']      if day else ''
+        d['day_part']      = day['day_part']    if day else 'full'
+        d['fuel_amount']   = day['fuel_amount'] if day else 0
+        d['day_notes']     = day['notes']       if day else ''
+        d['entity_name']   = subs.get(a['entity_id']) if a['entity_type'] == 'sub' else 'Kendi Bünyemiz'
+        result.append(d)
+    return jsonify({'date': date, 'assets': result})
+
+@app.route('/api/sites/<int:sid>/makine/assets', methods=['POST'])
+def add_makine_asset(sid):
+    d = request.json or {}
+    if not d.get('name', '').strip():
+        return jsonify({'error': 'name required'}), 400
+    conn = get_db()
+    c = conn.cursor()
+    c.execute(
+        '''INSERT INTO makine_assets
+           (site_id, entity_type, entity_id, category_id, name, model, plate,
+            operator_name, fuel_unit)
+           VALUES (?,?,?,?,?,?,?,?,?)''',
+        (sid,
+         d.get('entity_type', 'own'),
+         int(d.get('entity_id', 0)),
+         d.get('category_id') or None,
+         d['name'].strip(),
+         d.get('model', '').strip(),
+         d.get('plate', '').strip().upper(),
+         d.get('operator_name', '').strip(),
+         d.get('fuel_unit', 'L'))
+    )
+    conn.commit()
+    aid = c.lastrowid
+    conn.close()
+    return jsonify({'ok': True, 'id': aid})
+
+@app.route('/api/sites/<int:sid>/makine/assets/<int:aid>', methods=['PUT'])
+def update_makine_asset(sid, aid):
+    d = request.json or {}
+    conn = get_db()
+    conn.execute(
+        '''UPDATE makine_assets SET
+             entity_type=?, entity_id=?, category_id=?, name=?, model=?,
+             plate=?, operator_name=?, fuel_unit=?
+           WHERE id=? AND site_id=?''',
+        (d.get('entity_type', 'own'),
+         int(d.get('entity_id', 0)),
+         d.get('category_id') or None,
+         d.get('name', '').strip(),
+         d.get('model', '').strip(),
+         d.get('plate', '').strip().upper(),
+         d.get('operator_name', '').strip(),
+         d.get('fuel_unit', 'L'),
+         aid, sid)
+    )
+    conn.commit()
+    conn.close()
+    return jsonify({'ok': True})
+
+@app.route('/api/sites/<int:sid>/makine/assets/<int:aid>', methods=['DELETE'])
+def delete_makine_asset(sid, aid):
+    conn = get_db()
+    conn.execute('UPDATE makine_assets SET active=0 WHERE id=? AND site_id=?', (aid, sid))
+    conn.commit()
+    conn.close()
+    return jsonify({'ok': True})
+
+@app.route('/api/sites/<int:sid>/makine/assets/day-status', methods=['POST'])
+def save_makine_asset_day(sid):
+    d = request.json or {}
+    date = d.get('date')
+    updates = d.get('updates', [])
+    if not date:
+        return jsonify({'error': 'date required'}), 400
+    conn = get_db()
+    for u in updates:
+        aid    = int(u['asset_id'])
+        status = u.get('status', '')
+        part   = u.get('day_part', 'full')
+        fuel   = float(u.get('fuel_amount', 0) or 0)
+        notes  = u.get('notes', '')
+        if status:
+            conn.execute(
+                '''INSERT INTO makine_asset_days (site_id, asset_id, date, status, day_part, fuel_amount, notes)
+                   VALUES (?,?,?,?,?,?,?)
+                   ON CONFLICT(asset_id, date) DO UPDATE SET
+                     status=excluded.status,
+                     day_part=excluded.day_part,
+                     fuel_amount=excluded.fuel_amount,
+                     notes=excluded.notes''',
+                (sid, aid, date, status, part, fuel, notes)
+            )
+        else:
+            conn.execute('DELETE FROM makine_asset_days WHERE asset_id=? AND date=?', (aid, date))
+    conn.commit()
+    conn.close()
+    return jsonify({'ok': True})
+
+@app.route('/api/sites/<int:sid>/makine/monthly', methods=['GET'])
+def get_makine_monthly(sid):
+    """YYYY-MM ay için makine başına günlük statü matrisi + toplam saat ve yakıt."""
+    month = request.args.get('month', datetime.now().strftime('%Y-%m'))
+    try:
+        year, mon = month.split('-')
+        year, mon = int(year), int(mon)
+    except Exception:
+        return jsonify({'error': 'invalid month format (YYYY-MM)'}), 400
+    import calendar
+    days_in_month = calendar.monthrange(year, mon)[1]
+    start = f'{year:04d}-{mon:02d}-01'
+    end   = f'{year:04d}-{mon:02d}-{days_in_month:02d}'
+
+    conn = get_db()
+    assets = conn.execute(
+        '''SELECT a.*, c.name AS category_name FROM makine_assets a
+           LEFT JOIN makine_categories c ON c.id = a.category_id
+           WHERE a.site_id=? AND a.active=1
+           ORDER BY a.entity_type, a.entity_id, a.name''',
+        (sid,)
+    ).fetchall()
+    days_rows = conn.execute(
+        '''SELECT asset_id, date, status, day_part, fuel_amount
+           FROM makine_asset_days WHERE site_id=? AND date BETWEEN ? AND ?''',
+        (sid, start, end)
+    ).fetchall()
+    subs = {s['id']: s['name'] for s in conn.execute(
+        'SELECT id, name FROM subcontractors WHERE site_id=?', (sid,)).fetchall()}
+    conn.close()
+
+    by_asset = {}
+    for r in days_rows:
+        by_asset.setdefault(r['asset_id'], {})[r['date']] = {
+            'status': r['status'], 'day_part': r['day_part'], 'fuel': r['fuel_amount']
+        }
+
+    result = []
+    for a in assets:
+        ad = dict(a)
+        statuses = by_asset.get(a['id'], {})
+        cnt = {'worked': 0.0, 'idle': 0, 'maintenance': 0, 'waiting': 0}
+        fuel_total = 0.0
+        days_arr = []
+        for day in range(1, days_in_month + 1):
+            dstr = f'{year:04d}-{mon:02d}-{day:02d}'
+            entry = statuses.get(dstr)
+            if entry:
+                # Çalıştı için yarım/tam günü kesirli say
+                if entry['status'] == 'worked':
+                    cnt['worked'] += 0.5 if entry.get('day_part') == 'half' else 1.0
+                else:
+                    cnt[entry['status']] = cnt.get(entry['status'], 0) + 1
+                fuel_total += entry['fuel'] or 0
+            days_arr.append({'date': dstr, **(entry or {'status': '', 'day_part': 'full', 'fuel': 0})})
+        ad['days']        = days_arr
+        ad['counts']      = cnt
+        ad['fuel_total']  = fuel_total
+        ad['entity_name'] = subs.get(a['entity_id']) if a['entity_type'] == 'sub' else 'Kendi Bünyemiz'
+        result.append(ad)
+
+    return jsonify({
+        'month':         month,
+        'days_in_month': days_in_month,
+        'assets':        result,
+    })
 
 # ─── DEPO ──────────────────────────────────────────────────────────────
 

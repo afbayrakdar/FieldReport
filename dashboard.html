@@ -627,6 +627,11 @@ input:focus,select:focus,textarea:focus{
 .puan-status-sel:focus{outline:1px solid var(--primary)}
 .puan-ot-input{background:var(--surface2);border:1px solid var(--border);color:var(--text);padding:4px 6px;border-radius:6px;font-size:0.82rem;text-align:center;outline:none;width:70px}
 .puan-ot-input:focus{border-color:var(--primary)}
+.mak-part-sel{background:var(--surface2);border:1px solid var(--border);color:var(--text);padding:4px 6px;border-radius:6px;font-size:0.78rem;outline:none;min-width:70px}
+.mak-part-sel:disabled{opacity:0.4;cursor:not-allowed}
+.mak-part-sel:focus{border-color:var(--primary)}
+.mak-fuel-input{background:var(--surface2);border:1px solid var(--border);color:var(--text);padding:4px 6px;border-radius:6px;font-size:0.82rem;text-align:center;outline:none;width:60px}
+.mak-fuel-input:focus{border-color:var(--primary)}
 
 /* ── AYLIK ÖZET ── */
 .puan-monthly-tablewrap{overflow-x:auto;border:1px solid var(--border);border-radius:var(--radius-sm)}
@@ -1445,38 +1450,110 @@ input:focus,select:focus,textarea:focus{
 </div>
 
 <!-- ── MODAL: MAKİNE GİRİŞ EKLE ── -->
-<div class="modal-overlay" id="modalMakineEntry">
-  <div class="modal">
+<!-- ── MODAL: MAKİNE EKLE/DÜZENLE ── -->
+<div class="modal-overlay" id="modalMakineAsset">
+  <div class="modal modal-lg">
     <div class="modal-title">
-      Makine Girişi Ekle
-      <button class="modal-close" onclick="closeModal('modalMakineEntry')"><i class="ph ph-x"></i></button>
+      <span id="makAssetTitle">Makine Ekle</span>
+      <button class="modal-close" onclick="closeModal('modalMakineAsset')"><i class="ph ph-x"></i></button>
     </div>
-    <div class="form-group">
-      <label>Makine Türü *</label>
-      <select id="makEntCat"></select>
+    <input type="hidden" id="makAssetId" value="">
+    <div class="form-row">
+      <div class="form-group">
+        <label>Makine Adı *</label>
+        <input type="text" id="maName" placeholder="Sarı Kepçe">
+      </div>
+      <div class="form-group">
+        <label>Kategori</label>
+        <select id="maCategory"></select>
+      </div>
     </div>
     <div class="form-row">
       <div class="form-group">
-        <label>Adet *</label>
-        <input type="number" id="mEntAdet" placeholder="1" min="1" step="1" value="1">
+        <label>Model</label>
+        <input type="text" id="maModel" placeholder="JCB 3CX">
       </div>
       <div class="form-group">
-        <label>Çalışma Süresi</label>
-        <div style="display:flex;align-items:center;gap:8px;margin-top:4px">
-          <input type="number" id="mEntSaat" placeholder="—" min="0.5" max="24" step="0.5" style="flex:1" onclick="onMakineSaatFocus()" onfocus="onMakineSaatFocus()">
-          <label style="display:flex;align-items:center;gap:5px;font-size:0.8rem;color:var(--muted);white-space:nowrap;cursor:pointer">
-            <input type="checkbox" id="mEntTamGun" onchange="toggleMakineFullDay()"> Tam Gün
-          </label>
-        </div>
+        <label>Plaka / Seri No</label>
+        <input type="text" id="maPlate" placeholder="34 ABC 123" style="text-transform:uppercase">
       </div>
     </div>
-    <div class="form-group">
-      <label>Not <span style="color:var(--muted);font-weight:400">(opsiyonel)</span></label>
-      <input type="text" id="mEntNotes" placeholder="Plaka, operatör, görev noktası…">
+    <div class="form-row">
+      <div class="form-group">
+        <label>Operatör</label>
+        <input type="text" id="maOperator" placeholder="Ahmet Yılmaz">
+      </div>
+      <div class="form-group">
+        <label>Firma *</label>
+        <select id="maEntity"></select>
+      </div>
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label>Yakıt Birimi</label>
+        <select id="maFuelUnit">
+          <option value="L">Litre</option>
+          <option value="kg">Kg</option>
+        </select>
+      </div>
+      <div class="form-group"></div>
     </div>
     <div class="modal-footer">
-      <button class="btn-ghost" onclick="closeModal('modalMakineEntry')">İptal</button>
-      <button class="btn-primary" onclick="submitMakineEntry()">Kaydet</button>
+      <button class="btn-danger" id="maDelBtn" onclick="deleteMakineAsset()" style="display:none">Sil</button>
+      <button class="btn-ghost" onclick="closeModal('modalMakineAsset')">İptal</button>
+      <button class="btn-primary" onclick="submitMakineAsset()">Kaydet</button>
+    </div>
+  </div>
+</div>
+
+<!-- ── MODAL: MAKİNE KARTI (salt okunur) ── -->
+<div class="modal-overlay" id="modalMakineCard">
+  <div class="modal">
+    <div class="modal-title">
+      <i class="ph ph-truck"></i> <span id="mcName">Makine Kartı</span>
+      <button class="modal-close" onclick="closeModal('modalMakineCard')"><i class="ph ph-x"></i></button>
+    </div>
+    <div class="ppc-grid">
+      <div class="ppc-row"><span class="ppc-label">Firma</span><span class="ppc-val" id="mcFirm">—</span></div>
+      <div class="ppc-row"><span class="ppc-label">Kategori</span><span class="ppc-val" id="mcCat">—</span></div>
+      <div class="ppc-row"><span class="ppc-label">Model</span><span class="ppc-val" id="mcModel">—</span></div>
+      <div class="ppc-row"><span class="ppc-label">Plaka</span><span class="ppc-val" id="mcPlate">—</span></div>
+      <div class="ppc-row"><span class="ppc-label">Operatör</span><span class="ppc-val" id="mcOp">—</span></div>
+      <div class="ppc-row"><span class="ppc-label">Yakıt Birimi</span><span class="ppc-val" id="mcFuelUnit">—</span></div>
+      <div class="ppc-row" style="grid-column:1/-1;border-top:1px solid var(--border);padding-top:10px;margin-top:6px">
+        <span class="ppc-label">Bu Ay Toplam Yakıt</span>
+        <span class="ppc-val" id="mcFuelTot" style="color:var(--success);font-weight:700;font-size:1.05rem">—</span>
+      </div>
+      <div class="ppc-row" style="grid-column:1/-1">
+        <span class="ppc-label">Çalıştı / Bakım / Bekleme / Çalışmadı</span>
+        <span class="ppc-val" id="mcCounts">—</span>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn-ghost" onclick="closeModal('modalMakineCard')">Kapat</button>
+      <button class="btn-primary" onclick="openMakineAssetFromCard()"><i class="ph ph-pencil"></i> Düzenle</button>
+    </div>
+  </div>
+</div>
+
+<!-- ── MODAL: MAKİNE TAŞERONLAR ── -->
+<div class="modal-overlay" id="modalMakineSubs">
+  <div class="modal">
+    <div class="modal-title">
+      Taşeronlar
+      <button class="modal-close" onclick="closeModal('modalMakineSubs')"><i class="ph ph-x"></i></button>
+    </div>
+    <div style="font-size:0.74rem;color:var(--muted);margin-bottom:10px">
+      Buradan eklenen taşeronlar Finans modülünde de görünür.
+    </div>
+    <div id="makineSubList" style="margin-bottom:16px"></div>
+    <div style="display:flex;gap:8px">
+      <input type="text" id="makineSubNewName" placeholder="Yeni taşeron adı…" style="flex:1"
+             onkeydown="if(event.key==='Enter') addMakineSub()">
+      <button class="btn-primary btn-sm" onclick="addMakineSub()">Ekle</button>
+    </div>
+    <div class="modal-footer">
+      <button class="btn-ghost" onclick="closeModal('modalMakineSubs')">Kapat</button>
     </div>
   </div>
 </div>
@@ -3373,71 +3450,49 @@ async function betonGoDate(date) {
 }
 
 // ── TAB: MAKİNE ───────────────────────────────────────────────────────
+const MAK_STATUS_OPTS = [
+  { val: '',            label: '—',         color: '#6b7280' },
+  { val: 'worked',      label: 'Çalıştı',   color: '#10b981' },
+  { val: 'idle',        label: 'Çalışmadı', color: '#ef4444' },
+  { val: 'maintenance', label: 'Bakım',     color: '#f59e0b' },
+  { val: 'waiting',     label: 'Bekleme',   color: '#a855f7' },
+];
+function makStatusLabel(v) { return (MAK_STATUS_OPTS.find(o => o.val === v) || MAK_STATUS_OPTS[0]).label; }
+function makStatusColor(v) { return (MAK_STATUS_OPTS.find(o => o.val === v) || MAK_STATUS_OPTS[0]).color; }
 
 function renderMakineTab() {
-  const M       = S.makine   || {};
-  const date    = M.date     || new Date().toISOString().slice(0,10);
-  const entries = M.entries  || [];
-  const summary = M.summary  || [];
+  const M       = S.makine    || {};
+  const date    = M.date      || new Date().toISOString().slice(0,10);
+  const cats    = M.categories     || [];
+  const subs    = M.subcontractors || [];
+  const auto    = M.asset_entries  || {};
 
   const MONTHS = ['Ocak','Şubat','Mart','Nisan','Mayıs','Haziran',
                   'Temmuz','Ağustos','Eylül','Ekim','Kasım','Aralık'];
-  function fmtDate(d) {
+  function fmtMakDate(d) {
     const [y,mo,day] = d.split('-');
     return `${parseInt(day)} ${MONTHS[parseInt(mo)-1]} ${y}`;
   }
-  function fmtSaat(s) {
-    if (s === null || s === undefined) return 'Tam Gün';
-    return `${s} saat`;
-  }
-  function fmtTime(ts) {
-    if (!ts) return '';
-    const t = ts.split(' ')[1] || ts.split('T')[1] || '';
-    return t.slice(0,5);
-  }
 
-  const summaryHtml = summary.length ? summary.map(g => {
-    const fullAdet    = g.entries.filter(e => e.saat === null).reduce((s,e) => s + e.adet, 0);
-    const partials    = g.entries.filter(e => e.saat !== null);
-    const lines = [];
-    if (fullAdet > 0)    lines.push(`${fullAdet} adet tam gün`);
-    partials.forEach(e => lines.push(`${e.adet} adet · ${e.saat} saat`));
-    return `
-      <div class="mak-summary-card">
-        <div class="mak-summary-name">${g.cat_name}</div>
-        <div>
-          <span class="mak-summary-adet">${g.total_adet}</span>
-          <span class="mak-summary-adet-lbl"> adet</span>
-        </div>
-        <div class="mak-summary-saat">${lines.join('<br>')}</div>
-      </div>`;
-  }).join('') : '';
+  // Üst tablo kolonları: Kendi Bünyemiz + taşeronlar
+  const entities = [
+    { type: 'own', id: 0, name: 'Kendi Bünyemiz' },
+    ...subs.map(s => ({ type: 'sub', id: s.id, name: s.name }))
+  ];
+  function getCnt(etype, eid, cid) { return auto[`${etype}_${eid}_${cid}`] || 0; }
 
-  const listHtml = entries.length ? entries.map(e => `
-    <div class="mak-row">
-      <div style="text-align:center;flex-shrink:0">
-        <div class="mak-row-adet">${e.adet}</div>
-        <div class="mak-row-adet-lbl">adet</div>
-      </div>
-      <div class="mak-row-body">
-        <div class="mak-row-name">${e.cat_name}</div>
-        <div class="mak-row-saat">${fmtSaat(e.saat)}</div>
-        ${e.notes ? `<div class="mak-row-notes">${e.notes}</div>` : ''}
-      </div>
-      <div class="mak-row-time">${fmtTime(e.created_at)}</div>
-      <button class="fpayment-del" onclick="deleteMakineEntry(${e.id})" title="Sil"><i class="ph ph-x"></i></button>
-    </div>`).join('') : `
-    <div class="mak-empty">
-      <div style="font-size:2.5rem;opacity:0.25;margin-bottom:12px"><i class="ph ph-truck"></i></div>
-      Bu gün için makine kaydı yok.<br><br>
-      <button class="btn-primary btn-sm" onclick="openMakineEntry()">+ Makine Ekle</button>
-    </div>`;
+  // Satır/Sütun toplamları
+  const rowTotals = cats.map(c => entities.reduce((sum, e) => sum + getCnt(e.type, e.id, c.id), 0));
+  const colTotals = entities.map(e => cats.reduce((sum, c) => sum + getCnt(e.type, e.id, c.id), 0));
+  const grandTotal = colTotals.reduce((a,b) => a+b, 0);
+  const fmtMak = v => v % 1 === 0 ? String(v) : v.toFixed(1);
 
   document.getElementById('tabContent').innerHTML = `
-    <div class="mak-header">
+    <!-- ── HEADER & TARİH ── -->
+    <div class="puan-header">
       <div class="puan-date-nav">
         <button class="btn-ghost btn-sm" onclick="makineShift(-1)"><i class="ph ph-caret-left"></i></button>
-        <span class="puan-date-display">${fmtDate(date)}</span>
+        <span class="puan-date-display">${fmtMakDate(date)}</span>
         <button class="btn-ghost btn-sm" onclick="makineShift(1)"><i class="ph ph-caret-right"></i></button>
         <input type="date" id="makineDatePicker" value="${date}"
                onchange="makineGoDate(this.value)"
@@ -3445,12 +3500,84 @@ function renderMakineTab() {
         <button class="btn-ghost btn-sm" style="padding:5px 8px"
                 onclick="document.getElementById('makineDatePicker').showPicker?.() || document.getElementById('makineDatePicker').click()"><i class="ph ph-calendar-blank"></i></button>
       </div>
-      <button class="btn-ghost btn-sm" onclick="openMakineCategories()">Makine Türleri</button>
-      <button class="btn-primary btn-sm" style="margin-left:auto" onclick="openMakineEntry()">+ Ekle</button>
+      <div class="puan-grand-total">
+        <span class="puan-gt-label">Çalışan Makine</span>
+        <span class="puan-gt-num">${fmtMak(grandTotal)}</span>
+      </div>
+      <div style="display:flex;gap:8px;margin-left:auto">
+        <button class="btn-ghost btn-sm" onclick="openMakineSubs()"><i class="ph ph-buildings"></i> Taşeronlar</button>
+        <button class="btn-ghost btn-sm" onclick="openMakineCategories()"><i class="ph ph-gear-six"></i> Kategoriler</button>
+      </div>
     </div>
-    ${summary.length ? `<div class="mak-summary">${summaryHtml}</div>` : ''}
-    <div class="mak-list">${listHtml}</div>
+
+    <!-- ── ÜST ÖZET TABLOSU (otomatik) ── -->
+    ${!cats.length ? `
+      <div class="puan-empty">
+        Henüz makine kategorisi tanımlanmamış.<br><br>
+        <button class="btn-primary btn-sm" onclick="openMakineCategories()"><i class="ph ph-gear-six"></i> Kategorileri Ayarla</button>
+      </div>` : `
+    <div class="puan-table-wrap">
+      <table class="puan-table">
+        <thead>
+          <tr>
+            <th class="puan-th-cat">Kategori</th>
+            ${entities.map(e => `
+              <th class="puan-th-entity">
+                <span>${e.name}</span>
+                ${e.type === 'sub' ? `<button class="puan-sub-del" onclick="deleteMakineSub(${e.id})" title="Taşeronu sil"><i class="ph ph-x"></i></button>` : ''}
+              </th>`).join('')}
+            <th class="puan-th-total">Toplam</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${cats.map((c, ci) => `
+            <tr>
+              <td class="puan-td-cat">
+                ${c.name}
+                <button class="puan-cat-del" onclick="deleteMakineCategory(${c.id})" title="Sil"><i class="ph ph-x"></i></button>
+              </td>
+              ${entities.map(e => {
+                const v = getCnt(e.type, e.id, c.id);
+                return `<td class="puan-td-num puan-td-readonly">${v ? fmtMak(v) : '<span style="color:var(--muted)">—</span>'}</td>`;
+              }).join('')}
+              <td class="puan-td-row">${fmtMak(rowTotals[ci])}</td>
+            </tr>`).join('')}
+        </tbody>
+        <tfoot class="puan-tfoot">
+          <tr>
+            <td class="puan-td-cat">Toplam</td>
+            ${entities.map((e,i) => `<td class="puan-td-col">${fmtMak(colTotals[i])}</td>`).join('')}
+            <td class="puan-td-grand">${fmtMak(grandTotal)}</td>
+          </tr>
+        </tfoot>
+      </table>
+    </div>`}
+
+    <!-- ── DETAYLI MAKİNE TABLOSU ── -->
+    <div class="puan-detail-section">
+      <div class="puan-detail-header">
+        <h3 class="puan-detail-title">Detaylı Makine Listesi <span style="color:var(--muted);font-weight:400;font-size:0.8rem">(${fmtMakDate(date)})</span></h3>
+        <button class="btn-primary btn-sm" onclick="openMakineAsset()"><i class="ph ph-plus"></i> Makine Ekle</button>
+      </div>
+      <div id="makDetailWrap"></div>
+    </div>
+
+    <!-- ── AYLIK ÖZET ── -->
+    <div class="puan-detail-section">
+      <div class="puan-detail-header">
+        <h3 class="puan-detail-title">Aylık Özet ve Yakıt</h3>
+        <div style="display:flex;gap:8px;align-items:center">
+          <button class="btn-ghost btn-sm" onclick="makMonthShift(-1)"><i class="ph ph-caret-left"></i></button>
+          <span id="makMonthLabel" style="font-weight:600">—</span>
+          <button class="btn-ghost btn-sm" onclick="makMonthShift(1)"><i class="ph ph-caret-right"></i></button>
+        </div>
+      </div>
+      <div id="makMonthlyWrap"></div>
+    </div>
   `;
+
+  renderMakDetailTable();
+  loadAndRenderMakMonthly();
 }
 
 function toggleMakineFullDay() {
@@ -3533,11 +3660,342 @@ async function addMakineCategory() {
 }
 
 async function deleteMakineCategory(cid) {
+  if (!confirm('Bu kategori silinsin mi?')) return;
   await api('DELETE', `/api/sites/${S.site.id}/makine/categories/${cid}`);
-  await openMakineCategories();
   S.makine = await api('GET', `/api/sites/${S.site.id}/makine?date=${S.makine?.date || new Date().toISOString().slice(0,10)}`);
   renderMakineTab();
   toast('Kategori silindi');
+}
+
+// ── MAKİNE TAŞERON YÖNETİMİ ───────────────────────────────────────────
+function openMakineSubs() {
+  renderMakineSubList();
+  document.getElementById('makineSubNewName').value = '';
+  openModal('modalMakineSubs');
+}
+
+function renderMakineSubList() {
+  const subs = S.makine?.subcontractors || [];
+  document.getElementById('makineSubList').innerHTML = subs.length
+    ? subs.map(s => `
+        <div class="puan-cat-item">
+          <span class="puan-cat-item-name">${s.name}</span>
+          <button class="fpayment-del" onclick="deleteMakineSub(${s.id})"><i class="ph ph-x"></i></button>
+        </div>`).join('')
+    : `<div style="color:var(--muted);font-size:0.8rem;padding:6px 0">Henüz taşeron eklenmedi</div>`;
+}
+
+async function addMakineSub() {
+  const inp  = document.getElementById('makineSubNewName');
+  const name = inp.value.trim();
+  if (!name) return;
+  await api('POST', `/api/sites/${S.site.id}/subcontractors`, {
+    name, price_type: 'per_mwp', rate: 0, currency: 'USD'
+  });
+  inp.value = '';
+  await refreshMakineState();
+  renderMakineSubList();
+  renderMakineTab();
+  toast('Taşeron eklendi');
+}
+
+async function deleteMakineSub(subId) {
+  const sub = (S.makine?.subcontractors || []).find(s => s.id === subId);
+  const name = sub?.name || 'Bu taşeron';
+  if (!confirm(`"${name}" silinsin mi?\n\nDikkat: Finans modülündeki ödemeler de silinir.`)) return;
+  await api('DELETE', `/api/sites/${S.site.id}/subcontractors/${subId}`);
+  await refreshMakineState();
+  renderMakineSubList();
+  renderMakineTab();
+  toast('Taşeron silindi');
+}
+
+async function refreshMakineState() {
+  const sid  = S.site.id;
+  const date = S.makine?.date || new Date().toISOString().slice(0,10);
+  S.makine = await api('GET', `/api/sites/${sid}/makine?date=${date}`);
+  S.finance = null; // Finans cache'i sıfırla
+}
+
+// ── MAKİNE DETAYLI VARLIK TABLOSU ─────────────────────────────────────
+async function renderMakDetailTable() {
+  const sid  = S.site.id;
+  const date = S.makine?.date || new Date().toISOString().slice(0,10);
+  const data = await api('GET', `/api/sites/${sid}/makine/assets?date=${date}`);
+  S.makineAssets = data.assets || [];
+  const assets = S.makineAssets;
+
+  if (!assets.length) {
+    document.getElementById('makDetailWrap').innerHTML =
+      `<div style="color:var(--muted);font-size:0.85rem;padding:16px 0;text-align:center;border:1px dashed var(--border);border-radius:var(--radius-sm)">
+         Henüz makine eklenmedi. Yukarıdaki butonla ekle.
+       </div>`;
+    return;
+  }
+
+  const html = `
+    <div class="puan-detail-tablewrap">
+      <table class="puan-detail-table">
+        <thead>
+          <tr>
+            <th>Makine</th>
+            <th>Plaka</th>
+            <th>Operatör</th>
+            <th>Firma</th>
+            <th>Kategori</th>
+            <th>Durum</th>
+            <th>Gün</th>
+            <th>Yakıt</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody>
+          ${assets.map(a => {
+            const isWorked = a.day_status === 'worked';
+            return `
+            <tr>
+              <td style="font-weight:600">${a.name}${a.model ? `<div style="font-size:0.7rem;color:var(--muted);font-weight:400">${a.model}</div>` : ''}</td>
+              <td style="font-family:monospace;color:var(--text2);font-size:0.78rem">${a.plate || '—'}</td>
+              <td style="color:var(--text2)">${a.operator_name || '—'}</td>
+              <td style="color:var(--text2)">${a.entity_name}</td>
+              <td style="color:var(--text2)">${a.category_name || '—'}</td>
+              <td>
+                <select class="puan-status-sel mak-stat-sel" data-aid="${a.id}"
+                        onchange="onMakStatusChange(this)"
+                        style="border-color:${makStatusColor(a.day_status)}">
+                  ${MAK_STATUS_OPTS.map(o => `
+                    <option value="${o.val}" ${a.day_status === o.val ? 'selected' : ''}>${o.label}</option>`).join('')}
+                </select>
+              </td>
+              <td>
+                <select class="mak-part-sel" data-aid="${a.id}" ${isWorked ? '' : 'disabled'}>
+                  <option value="full" ${a.day_part === 'full' ? 'selected' : ''}>Tam</option>
+                  <option value="half" ${a.day_part === 'half' ? 'selected' : ''}>Yarım</option>
+                </select>
+              </td>
+              <td>
+                <input type="number" class="mak-fuel-input" data-aid="${a.id}"
+                       min="0" step="0.5" placeholder="0"
+                       value="${a.fuel_amount || ''}">
+                <span style="font-size:0.7rem;color:var(--muted);margin-left:3px">${a.fuel_unit || 'L'}</span>
+              </td>
+              <td>
+                <button class="btn-ghost btn-xs" onclick="openMakineAsset(${a.id})" title="Düzenle"><i class="ph ph-pencil"></i></button>
+              </td>
+            </tr>`;
+          }).join('')}
+        </tbody>
+      </table>
+      <div style="display:flex;justify-content:flex-end;margin-top:10px">
+        <button class="btn-primary btn-sm" onclick="saveMakineAssetDays()"><i class="ph ph-floppy-disk"></i> Günlük Durumları Kaydet</button>
+      </div>
+    </div>`;
+  document.getElementById('makDetailWrap').innerHTML = html;
+}
+
+function onMakStatusChange(sel) {
+  sel.style.borderColor = makStatusColor(sel.value);
+  // Yarım/Tam gün sadece "Çalıştı" için
+  const aid     = sel.dataset.aid;
+  const partSel = document.querySelector(`.mak-part-sel[data-aid="${aid}"]`);
+  if (partSel) partSel.disabled = sel.value !== 'worked';
+}
+
+async function saveMakineAssetDays() {
+  const sid  = S.site.id;
+  const date = S.makine?.date || new Date().toISOString().slice(0,10);
+  const updates = [];
+  document.querySelectorAll('.mak-stat-sel').forEach(sel => {
+    const aid    = parseInt(sel.dataset.aid);
+    const part   = document.querySelector(`.mak-part-sel[data-aid="${aid}"]`)?.value || 'full';
+    const fuel   = parseFloat(document.querySelector(`.mak-fuel-input[data-aid="${aid}"]`)?.value || 0) || 0;
+    updates.push({ asset_id: aid, status: sel.value, day_part: part, fuel_amount: fuel });
+  });
+  await api('POST', `/api/sites/${sid}/makine/assets/day-status`, { date, updates });
+  // Üst tablo otomatik yenilensin
+  S.makine = await api('GET', `/api/sites/${sid}/makine?date=${date}`);
+  renderMakineTab();
+  toast('Günlük durumlar kaydedildi');
+}
+
+// ── MAKİNE EKLE/DÜZENLE MODAL ─────────────────────────────────────────
+function openMakineAsset(aid) {
+  const subs = S.makine?.subcontractors || [];
+  const cats = S.makine?.categories     || [];
+  const eSel = document.getElementById('maEntity');
+  const cSel = document.getElementById('maCategory');
+  eSel.innerHTML = `<option value="own_0">Kendi Bünyemiz</option>` +
+    subs.map(s => `<option value="sub_${s.id}">${s.name}</option>`).join('');
+  cSel.innerHTML = `<option value="">— Kategori seç —</option>` +
+    cats.map(c => `<option value="${c.id}">${c.name}</option>`).join('');
+
+  const a = aid ? (S.makineAssets || []).find(x => x.id === aid) : null;
+  document.getElementById('makAssetId').value     = a ? a.id : '';
+  document.getElementById('makAssetTitle').textContent = a ? 'Makine Düzenle' : 'Makine Ekle';
+  document.getElementById('maDelBtn').style.display = a ? '' : 'none';
+  document.getElementById('maName').value      = a?.name          || '';
+  document.getElementById('maModel').value     = a?.model         || '';
+  document.getElementById('maPlate').value     = a?.plate         || '';
+  document.getElementById('maOperator').value  = a?.operator_name || '';
+  document.getElementById('maFuelUnit').value  = a?.fuel_unit     || 'L';
+  eSel.value = a ? `${a.entity_type}_${a.entity_id}` : 'own_0';
+  cSel.value = a?.category_id ? String(a.category_id) : '';
+  openModal('modalMakineAsset');
+}
+
+async function submitMakineAsset() {
+  const sid = S.site.id;
+  const aid = document.getElementById('makAssetId').value;
+  const name = document.getElementById('maName').value.trim();
+  if (!name) { toast('Makine adı zorunlu', 'error'); return; }
+  const [etype, eid] = document.getElementById('maEntity').value.split('_');
+  const body = {
+    entity_type:   etype,
+    entity_id:     parseInt(eid),
+    category_id:   parseInt(document.getElementById('maCategory').value) || null,
+    name,
+    model:         document.getElementById('maModel').value.trim(),
+    plate:         document.getElementById('maPlate').value.trim().toUpperCase(),
+    operator_name: document.getElementById('maOperator').value.trim(),
+    fuel_unit:     document.getElementById('maFuelUnit').value,
+  };
+  if (aid) {
+    await api('PUT', `/api/sites/${sid}/makine/assets/${aid}`, body);
+  } else {
+    await api('POST', `/api/sites/${sid}/makine/assets`, body);
+  }
+  closeModal('modalMakineAsset');
+  await renderMakDetailTable();
+  loadAndRenderMakMonthly();
+  toast(aid ? 'Makine güncellendi' : 'Makine eklendi');
+}
+
+async function deleteMakineAsset() {
+  const aid = document.getElementById('makAssetId').value;
+  if (!aid) return;
+  if (!confirm('Bu makine listeden çıkarılsın mı? (Geçmiş veriler korunur)')) return;
+  await api('DELETE', `/api/sites/${S.site.id}/makine/assets/${aid}`);
+  closeModal('modalMakineAsset');
+  await renderMakDetailTable();
+  loadAndRenderMakMonthly();
+  toast('Makine silindi');
+}
+
+// ── MAKİNE AYLIK ÖZET ─────────────────────────────────────────────────
+let makCurrentMonth = null;
+
+function makMonthShift(delta) {
+  const m = makCurrentMonth || (S.makine?.date || new Date().toISOString().slice(0,10)).slice(0,7);
+  const [y, mo] = m.split('-').map(Number);
+  const d = new Date(y, mo - 1 + delta, 1);
+  makCurrentMonth = `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`;
+  loadAndRenderMakMonthly();
+}
+
+async function loadAndRenderMakMonthly() {
+  const sid   = S.site.id;
+  const month = makCurrentMonth || (S.makine?.date || new Date().toISOString().slice(0,10)).slice(0,7);
+  makCurrentMonth = month;
+  const MONTHS = ['Ocak','Şubat','Mart','Nisan','Mayıs','Haziran',
+                  'Temmuz','Ağustos','Eylül','Ekim','Kasım','Aralık'];
+  const [y, mo] = month.split('-').map(Number);
+  document.getElementById('makMonthLabel').textContent = `${MONTHS[mo-1]} ${y}`;
+
+  const data = await api('GET', `/api/sites/${sid}/makine/monthly?month=${month}`);
+  S.makineMonthly = data;
+  const assets = data.assets || [];
+  const days = data.days_in_month || 30;
+
+  if (!assets.length) {
+    document.getElementById('makMonthlyWrap').innerHTML =
+      `<div style="color:var(--muted);font-size:0.85rem;padding:16px 0;text-align:center">Bu ay için kayıt bulunamadı.</div>`;
+    return;
+  }
+
+  const STATUS_CHAR = { worked: 'Ç', idle: 'X', maintenance: 'B', waiting: 'W' };
+  const dayCols = Array.from({length: days}, (_, i) => i + 1);
+  const html = `
+    <div class="puan-monthly-tablewrap">
+      <table class="puan-monthly-table">
+        <thead>
+          <tr>
+            <th class="puan-mn-name">Makine</th>
+            <th class="puan-mn-firm">Firma</th>
+            ${dayCols.map(d => `<th class="puan-mn-day">${d}</th>`).join('')}
+            <th class="puan-mn-tot">Çalıştı</th>
+            <th class="puan-mn-tot">Bakım</th>
+            <th class="puan-mn-tot">Bekleme</th>
+            <th class="puan-mn-earn">Yakıt (${assets[0]?.fuel_unit || 'L'})</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${assets.map(a => {
+            const fmtMakV = v => v % 1 === 0 ? String(v) : v.toFixed(1);
+            return `
+            <tr>
+              <td class="puan-mn-name" style="font-weight:600">
+                <a href="javascript:void(0)" onclick="showMakineCard(${a.id})"
+                   style="color:var(--primary);text-decoration:none;cursor:pointer">${a.name}</a>
+                ${a.plate ? `<div style="font-size:0.65rem;color:var(--muted);font-family:monospace">${a.plate}</div>` : ''}
+              </td>
+              <td class="puan-mn-firm" style="color:var(--text2);font-size:0.75rem">${a.entity_name || '—'}</td>
+              ${a.days.map(d => {
+                const ch = STATUS_CHAR[d.status] || '';
+                const co = makStatusColor(d.status);
+                const half = d.status === 'worked' && d.day_part === 'half';
+                return `<td class="puan-mn-day" title="${d.date}: ${makStatusLabel(d.status)}${half?' (yarım)':''}${d.fuel?` · ${d.fuel} ${a.fuel_unit||'L'}`:''}"
+                            style="color:${ch?co:'transparent'};font-weight:700;${half?'font-style:italic;opacity:0.7':''}">${ch || '·'}</td>`;
+              }).join('')}
+              <td class="puan-mn-tot">${fmtMakV(a.counts?.worked || 0)}</td>
+              <td class="puan-mn-tot">${a.counts?.maintenance || 0}</td>
+              <td class="puan-mn-tot">${a.counts?.waiting || 0}</td>
+              <td class="puan-mn-earn">${(a.fuel_total || 0).toLocaleString('tr-TR', {maximumFractionDigits: 1})}</td>
+            </tr>`;
+          }).join('')}
+        </tbody>
+      </table>
+      <div style="font-size:0.7rem;color:var(--muted);margin-top:8px">
+        <strong>Ç</strong> Çalıştı (italik = yarım gün) · <strong>X</strong> Çalışmadı · <strong>B</strong> Bakım · <strong>W</strong> Bekleme
+      </div>
+    </div>`;
+  document.getElementById('makMonthlyWrap').innerHTML = html;
+}
+
+// ── MAKİNE KART (salt-okunur) ─────────────────────────────────────────
+let makCardCurrentAid = null;
+
+function showMakineCard(aid) {
+  const monthly = S.makineMonthly || {};
+  const a = (monthly.assets || []).find(x => x.id === aid);
+  if (!a) return;
+  makCardCurrentAid = aid;
+  document.getElementById('mcName').textContent     = a.name;
+  document.getElementById('mcFirm').textContent     = a.entity_name || '—';
+  document.getElementById('mcCat').textContent      = a.category_name || '—';
+  document.getElementById('mcModel').textContent    = a.model || '—';
+  document.getElementById('mcPlate').textContent    = a.plate || '—';
+  document.getElementById('mcOp').textContent       = a.operator_name || '—';
+  document.getElementById('mcFuelUnit').textContent = a.fuel_unit || 'L';
+  document.getElementById('mcFuelTot').textContent  =
+    (a.fuel_total || 0).toLocaleString('tr-TR', {maximumFractionDigits: 1}) + ' ' + (a.fuel_unit || 'L');
+  const cnt = a.counts || {};
+  const fmtMakV = v => v % 1 === 0 ? String(v) : v.toFixed(1);
+  document.getElementById('mcCounts').textContent =
+    `${fmtMakV(cnt.worked || 0)} gün çalıştı · ${cnt.maintenance || 0} bakım · ${cnt.waiting || 0} bekleme · ${cnt.idle || 0} çalışmadı`;
+  openModal('modalMakineCard');
+}
+
+function openMakineAssetFromCard() {
+  const aid = makCardCurrentAid;
+  if (!aid) return;
+  closeModal('modalMakineCard');
+  const monthly = S.makineMonthly || {};
+  const a = (monthly.assets || []).find(x => x.id === aid);
+  if (a) {
+    if (!S.makineAssets) S.makineAssets = [];
+    if (!S.makineAssets.find(x => x.id === aid)) S.makineAssets.push(a);
+  }
+  openMakineAsset(aid);
 }
 
 // ── TAB: DEPO ─────────────────────────────────────────────────────────
