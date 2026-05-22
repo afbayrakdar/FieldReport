@@ -686,6 +686,75 @@ input:focus,select:focus,textarea:focus{
 .beton-total-trips-lbl{font-size:0.68rem;color:var(--muted)}
 .beton-list{display:flex;flex-direction:column;gap:8px;margin-bottom:16px}
 
+/* ── KONU TAKİBİ ── */
+.issue-filter-row{display:flex;align-items:center;gap:8px;margin-bottom:14px;flex-wrap:wrap}
+.issue-filter-label{font-size:0.74rem;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:0.04em}
+.issue-chip{background:var(--surface);border:1px solid var(--border);color:var(--text2);padding:5px 12px;border-radius:999px;font-size:0.78rem;font-weight:600;cursor:pointer;transition:all 0.15s}
+.issue-chip:hover{border-color:var(--primary);color:var(--text)}
+.issue-list{display:flex;flex-direction:column;gap:8px}
+.issue-card{background:var(--surface);border:1px solid var(--border);border-left:4px solid var(--primary);border-radius:var(--radius-sm);padding:12px 16px;cursor:pointer;transition:border-color 0.15s,background 0.15s}
+.issue-card:hover{background:var(--surface2)}
+.issue-card-head{display:flex;align-items:center;gap:10px;margin-bottom:6px;flex-wrap:wrap}
+.issue-pri{font-size:0.74rem;font-weight:700;display:inline-flex;align-items:center;gap:4px;text-transform:uppercase;letter-spacing:0.04em}
+.issue-status{font-size:0.72rem;font-weight:700;padding:2px 8px;border-radius:6px;letter-spacing:0.04em}
+.issue-note-badge{font-size:0.7rem;color:var(--text2);background:var(--surface2);padding:2px 7px;border-radius:6px;display:inline-flex;align-items:center;gap:4px}
+.issue-overdue{font-size:0.7rem;color:#ef4444;background:rgba(239,68,68,0.12);padding:2px 7px;border-radius:6px;display:inline-flex;align-items:center;gap:4px;font-weight:700;margin-left:auto}
+.issue-title{font-size:0.92rem;font-weight:600;color:var(--text);margin-bottom:4px;line-height:1.35}
+.issue-meta{display:flex;gap:14px;font-size:0.72rem;color:var(--text2);flex-wrap:wrap;margin-bottom:4px}
+.issue-meta i{color:var(--muted);margin-right:3px}
+.issue-desc{font-size:0.78rem;color:var(--text2);background:rgba(0,0,0,0.15);border-left:2px solid var(--primary);padding:6px 10px;border-radius:0 4px 4px 0;margin-top:6px;line-height:1.45;white-space:pre-wrap}
+.issue-mn-row{padding:6px 8px;background:var(--surface2);border-radius:4px;margin-bottom:6px}
+.issue-mn-date{font-size:0.7rem;color:var(--muted);font-weight:600;margin-bottom:3px}
+.issue-mn-note{font-size:0.8rem;color:var(--text);white-space:pre-wrap}
+
+/* ── TOPLANTI NOTLARI ── */
+.mt-list{display:flex;flex-direction:column;gap:8px;margin-top:14px}
+.mt-card{display:grid;grid-template-columns:90px 1fr;gap:14px;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-sm);padding:12px 14px;cursor:pointer;transition:border-color 0.15s,background 0.15s}
+.mt-card:hover{border-color:rgba(59,130,246,0.5);background:rgba(59,130,246,0.04)}
+.mt-card-date{font-weight:700;color:var(--primary);font-size:0.84rem;display:flex;align-items:center}
+.mt-card-body{display:flex;flex-direction:column;gap:4px;min-width:0}
+.mt-card-title{font-size:0.9rem;font-weight:600;color:var(--text)}
+.mt-card-parts{font-size:0.72rem;color:var(--text2)}
+.mt-card-summary{font-size:0.78rem;color:var(--text2);line-height:1.4}
+.mt-card-meta{display:flex;gap:14px;font-size:0.7rem;color:var(--muted);margin-top:2px;flex-wrap:wrap}
+.mt-card-meta i{margin-right:3px}
+.mt-note-row{display:grid;grid-template-columns:200px 1fr 30px;gap:8px;align-items:start;padding:6px 0;border-bottom:1px solid var(--border2)}
+.mt-note-issue{background:var(--surface2);border:1px solid var(--border);color:var(--text);padding:5px 7px;border-radius:6px;font-size:0.74rem;outline:none}
+.mt-note-text{background:var(--surface2);border:1px solid var(--border);color:var(--text);padding:5px 8px;border-radius:6px;font-size:0.78rem;outline:none;resize:vertical;min-height:38px;font-family:inherit}
+.mt-note-text:focus, .mt-note-issue:focus{border-color:var(--primary)}
+
+/* ── GÜNLÜK İMALAT ── */
+.prod-sec{margin:14px 0;border:1px solid var(--border);border-radius:var(--radius-sm);overflow:hidden}
+.prod-sec-header{display:flex;align-items:center;gap:8px;padding:8px 14px;background:var(--surface2);border-left:4px solid;font-weight:700;font-size:0.84rem;color:var(--text)}
+.prod-sec-icon{width:10px;height:10px;border-radius:3px;display:none}
+.prod-sec-items{display:flex;flex-direction:column;padding:8px 12px}
+.prod-row{display:grid;grid-template-columns:1fr 200px 90px;gap:12px;align-items:center;padding:8px 4px;border-bottom:1px solid var(--border2);font-size:0.82rem}
+.prod-row:last-child{border-bottom:none}
+.prod-row-name{display:flex;flex-direction:column;gap:2px}
+.prod-row-name > span:first-child{font-weight:600;color:var(--text)}
+.prod-row-meta{font-size:0.7rem;color:var(--muted)}
+.prod-row-bar{height:8px;background:var(--surface2);border-radius:4px;overflow:hidden}
+.prod-row-bar-fill{height:100%;transition:width 0.3s}
+.prod-qty-input{background:var(--surface2);border:1px solid var(--border);color:var(--text);padding:6px 8px;border-radius:6px;font-size:0.85rem;font-weight:600;text-align:center;outline:none;width:100%}
+.prod-qty-input:focus{border-color:var(--primary)}
+.prod-qty-input:not(:placeholder-shown){border-color:var(--primary);background:rgba(59,130,246,0.08)}
+
+.prod-chart-box{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-sm);padding:16px;margin-bottom:14px}
+.prod-stacked-wrap{display:flex;flex-direction:column;gap:8px}
+.prod-stacked-bars{display:flex;gap:3px;align-items:flex-end;padding:4px;height:160px}
+.prod-day-col{display:flex;flex-direction:column;align-items:center;flex:1;min-width:18px;height:100%;justify-content:flex-end}
+.prod-stacked-bar{width:100%;display:flex;flex-direction:column-reverse;border-radius:3px;overflow:hidden;background:var(--surface2)}
+.prod-stack-seg{width:100%;transition:height 0.3s}
+.prod-day-num{font-size:0.62rem;color:var(--muted);margin-top:4px}
+.prod-legend{display:flex;gap:14px;flex-wrap:wrap;padding-top:6px;border-top:1px solid var(--border2)}
+.prod-legend-item{display:flex;align-items:center;gap:5px;font-size:0.74rem;color:var(--text2)}
+.prod-legend-dot{width:10px;height:10px;border-radius:3px}
+
+@media (max-width: 768px){
+  .prod-row{grid-template-columns:1fr 70px;gap:8px}
+  .prod-row-bar{display:none}
+}
+
 /* ── SAHA PARAMETRELERİ ── */
 .param-section{margin:18px 0}
 .param-section-title{font-size:0.72rem;font-weight:700;color:var(--text2);text-transform:uppercase;letter-spacing:0.06em;margin-bottom:10px;padding-bottom:5px;border-bottom:1px solid var(--border)}
@@ -1926,8 +1995,194 @@ input:focus,select:focus,textarea:focus{
         <span class="tog-slider"></span>
       </label>
     </div>
+    <div class="module-row">
+      <div class="module-row-info">
+        <div class="module-row-label">Ekstra İşler</div>
+        <div class="module-row-desc">Profil delme/kesme, galvaniz sprey, sökülen ayak, tekrar çakım/beton, delgi geri dönüş — uygulama + yevmiye takibi</div>
+      </div>
+      <label class="tog-wrap" style="margin-left:20px">
+        <input type="checkbox" id="modExtraWorksToggle" onchange="toggleModule('extra_works')">
+        <span class="tog-slider"></span>
+      </label>
+    </div>
+    <div class="module-row">
+      <div class="module-row-info">
+        <div class="module-row-label">Konu Takibi</div>
+        <div class="module-row-desc">Sahadaki konuların takibi — önem, durum, sorumlu, hedef tarih</div>
+      </div>
+      <label class="tog-wrap" style="margin-left:20px">
+        <input type="checkbox" id="modIssuesToggle" onchange="toggleModule('issues')">
+        <span class="tog-slider"></span>
+      </label>
+    </div>
+    <div class="module-row">
+      <div class="module-row-info">
+        <div class="module-row-label">Toplantı Notları</div>
+        <div class="module-row-desc">Toplantı kayıtları — katılımcılar, gündem, kararlar; her konuya birden fazla toplantı notu eklenebilir</div>
+      </div>
+      <label class="tog-wrap" style="margin-left:20px">
+        <input type="checkbox" id="modMeetingsToggle" onchange="toggleModule('meetings')">
+        <span class="tog-slider"></span>
+      </label>
+    </div>
     <div class="modal-footer">
       <button class="btn-ghost" onclick="closeModal('modalModules')">Kapat</button>
+    </div>
+  </div>
+</div>
+
+<!-- ── MODAL: TOPLANTI EKLE/DÜZENLE ── -->
+<div class="modal-overlay" id="modalMeeting">
+  <div class="modal modal-lg">
+    <div class="modal-title">
+      <span id="meetingModalTitle">Toplantı Ekle</span>
+      <button class="modal-close" onclick="closeModal('modalMeeting')"><i class="ph ph-x"></i></button>
+    </div>
+    <input type="hidden" id="mtId" value="">
+    <div class="form-row">
+      <div class="form-group">
+        <label>Tarih *</label>
+        <input type="date" id="mtDate">
+      </div>
+      <div class="form-group">
+        <label>Başlık</label>
+        <input type="text" id="mtTitle" placeholder="Haftalık koordinasyon, beton tedariği vb.">
+      </div>
+      <div class="form-group">
+        <label>Yer</label>
+        <input type="text" id="mtLocation" placeholder="Saha ofisi / Zoom">
+      </div>
+    </div>
+    <div class="form-group">
+      <label>Katılımcılar</label>
+      <input type="text" id="mtParticipants" placeholder="Virgülle ayır: Merve Karagöz, Aykut Akdemir…">
+    </div>
+    <div class="form-group">
+      <label>Özet / Genel Notlar</label>
+      <textarea id="mtSummary" rows="2" style="resize:vertical" placeholder="Genel toplantı notu"></textarea>
+    </div>
+
+    <div id="mtNotesSection" style="display:none">
+      <div style="font-size:0.74rem;color:var(--muted);margin:14px 0 8px;text-transform:uppercase;letter-spacing:0.05em;font-weight:600">
+        Konu Notları
+        <button class="btn-ghost btn-xs" onclick="addMeetingNoteRow()" style="margin-left:10px"><i class="ph ph-plus"></i> Not Ekle</button>
+      </div>
+      <div id="mtNotesList"></div>
+    </div>
+
+    <div class="modal-footer">
+      <button class="btn-danger" id="mtDelBtn" onclick="deleteMeeting()" style="display:none">Sil</button>
+      <button class="btn-ghost" onclick="closeModal('modalMeeting')">İptal</button>
+      <button class="btn-primary" onclick="submitMeeting()">Kaydet</button>
+    </div>
+  </div>
+</div>
+
+<!-- ── MODAL: KONU EKLE/DÜZENLE ── -->
+<div class="modal-overlay" id="modalIssue">
+  <div class="modal modal-lg">
+    <div class="modal-title">
+      <span id="issueModalTitle">Konu Ekle</span>
+      <button class="modal-close" onclick="closeModal('modalIssue')"><i class="ph ph-x"></i></button>
+    </div>
+    <input type="hidden" id="isId" value="">
+    <div class="form-group">
+      <label>Başlık *</label>
+      <input type="text" id="isTitle" placeholder="Beton tedariği, ayak betonlama, panel kurulumu...">
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label>Önem Derecesi *</label>
+        <select id="isPriority">
+          <option value="urgent">Çok Acil</option>
+          <option value="high">Acil</option>
+          <option value="normal" selected>Önemli</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label>Durum *</label>
+        <select id="isStatus" onchange="onIssueStatusChange()">
+          <option value="open" selected>Açık</option>
+          <option value="in_progress">Devam Ediyor</option>
+          <option value="closed">Kapandı</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label>Sorumlu</label>
+        <input type="text" id="isAssignee" placeholder="Kişi / firma" list="isAssigneeList">
+        <datalist id="isAssigneeList"></datalist>
+      </div>
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label>Açılış Tarihi</label>
+        <input type="date" id="isOpenedDate">
+      </div>
+      <div class="form-group">
+        <label>Hedef Tarih</label>
+        <input type="date" id="isTargetDate">
+      </div>
+      <div class="form-group" id="isClosedDateGroup" style="display:none">
+        <label>Kapanış Tarihi</label>
+        <input type="date" id="isClosedDate">
+      </div>
+    </div>
+    <div class="form-group">
+      <label>Açıklama</label>
+      <textarea id="isDescription" rows="3" style="resize:vertical" placeholder="Konu detayı"></textarea>
+    </div>
+    <div class="form-group">
+      <label>Not</label>
+      <input type="text" id="isNotes" placeholder="Ek açıklama">
+    </div>
+    <div id="isMeetingNotesWrap" style="display:none;margin-top:10px">
+      <div style="font-size:0.72rem;color:var(--muted);margin-bottom:6px;text-transform:uppercase;letter-spacing:0.05em;font-weight:600">Toplantı Notları</div>
+      <div id="isMeetingNotesList"></div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn-danger" id="isDelBtn" onclick="deleteIssue()" style="display:none">Sil</button>
+      <button class="btn-ghost" onclick="closeModal('modalIssue')">İptal</button>
+      <button class="btn-primary" onclick="submitIssue()">Kaydet</button>
+    </div>
+  </div>
+</div>
+
+<!-- ── MODAL: EKSTRA İŞ EKLE/DÜZENLE ── -->
+<div class="modal-overlay" id="modalExtraWork">
+  <div class="modal">
+    <div class="modal-title">
+      <span id="extraModalTitle">Ekstra İş Ekle</span>
+      <button class="modal-close" onclick="closeModal('modalExtraWork')"><i class="ph ph-x"></i></button>
+    </div>
+    <input type="hidden" id="ewId" value="">
+    <div class="form-row">
+      <div class="form-group">
+        <label>Tarih *</label>
+        <input type="date" id="ewDate">
+      </div>
+      <div class="form-group">
+        <label>İş Türü *</label>
+        <select id="ewType"></select>
+      </div>
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label>Uygulama Miktarı</label>
+        <input type="number" id="ewApply" min="0" step="0.5" placeholder="kaç adet/m yapıldı">
+      </div>
+      <div class="form-group">
+        <label>Yevmiye (kişi × gün)</label>
+        <input type="number" id="ewDays" min="0" step="0.5" placeholder="kaç kişi-gün harcandı">
+      </div>
+    </div>
+    <div class="form-group">
+      <label>Not</label>
+      <input type="text" id="ewNotes" placeholder="Ek açıklama">
+    </div>
+    <div class="modal-footer">
+      <button class="btn-danger" id="ewDelBtn" onclick="deleteExtraWork()" style="display:none">Sil</button>
+      <button class="btn-ghost" onclick="closeModal('modalExtraWork')">İptal</button>
+      <button class="btn-primary" onclick="submitExtraWork()">Kaydet</button>
     </div>
   </div>
 </div>
@@ -2529,6 +2784,7 @@ function renderTabs() {
     { id: 'summary',    label: 'Özet' },
     { id: 'parameters', label: 'Parametreler' },
     { id: 'tasks',      label: 'Montaj' },
+    { id: 'production', label: 'Günlük İmalat' },
     { id: 'bom',        label: 'Sevkiyat' },
     { id: 'finans',     label: 'Finans' },
   ];
@@ -2537,8 +2793,11 @@ function renderTabs() {
   if (S.modules?.muhasebe)  OPTIONAL_TABS.push({ id: 'muhasebe', label: 'Muhasebe' });
   if (S.modules?.beton)     OPTIONAL_TABS.push({ id: 'beton',    label: 'Beton'    });
   if (S.modules?.makine)    OPTIONAL_TABS.push({ id: 'makine',   label: 'Makine'   });
-  if (S.modules?.depo)      OPTIONAL_TABS.push({ id: 'depo',     label: 'Depo'     });
-  if (S.modules?.tutanak)   OPTIONAL_TABS.push({ id: 'tutanak',  label: 'Tutanak'  });
+  if (S.modules?.depo)         OPTIONAL_TABS.push({ id: 'depo',         label: 'Depo'             });
+  if (S.modules?.tutanak)      OPTIONAL_TABS.push({ id: 'tutanak',      label: 'Tutanak'          });
+  if (S.modules?.extra_works)  OPTIONAL_TABS.push({ id: 'extra_works',  label: 'Ekstra İşler'     });
+  if (S.modules?.issues)       OPTIONAL_TABS.push({ id: 'issues',       label: 'Konu Takibi'      });
+  if (S.modules?.meetings)     OPTIONAL_TABS.push({ id: 'meetings',     label: 'Toplantı Notları' });
   const END_TABS = [{ id: 'reports', label: 'Rapor' }];
   const allTabs = [...BASE_TABS, ...OPTIONAL_TABS, ...END_TABS];
   document.getElementById('detailTabs').innerHTML =
@@ -2559,6 +2818,11 @@ async function loadTabData(tab) {
   } else if (tab === 'parameters') {
     S.parameters = await api('GET', `/api/sites/${sid}/parameters`);
     renderParametersTab();
+  } else if (tab === 'production') {
+    const date = S.productionDate || new Date().toISOString().slice(0,10);
+    S.production = await api('GET', `/api/sites/${sid}/production?date=${date}`);
+    S.productionDate = date;
+    renderProductionTab();
   } else if (tab === 'tasks') {
     if (!S.workItems) S.workItems = await api('GET', `/api/sites/${sid}/work-items`);
     renderTasksTab();
@@ -2596,6 +2860,17 @@ async function loadTabData(tab) {
   } else if (tab === 'tutanak') {
     S.tutanak = await api('GET', `/api/sites/${sid}/tutanak`);
     renderTutanakTab();
+  } else if (tab === 'extra_works') {
+    const month = S.extraWorksMonth || new Date().toISOString().slice(0,7);
+    S.extraWorks = await api('GET', `/api/sites/${sid}/extra-works?month=${month}`);
+    S.extraWorksMonth = month;
+    renderExtraWorksTab();
+  } else if (tab === 'issues') {
+    S.issues = await api('GET', `/api/sites/${sid}/issues`);
+    renderIssuesTab();
+  } else if (tab === 'meetings') {
+    S.meetings = await api('GET', `/api/sites/${sid}/meetings`);
+    renderMeetingsTab();
   } else if (tab === 'reports') {
     const reportData = await api('GET', `/api/sites/${sid}/reports`);
     S.reports = Array.isArray(reportData?.reports) ? reportData.reports : [];
@@ -3704,12 +3979,15 @@ function openPuanPersonFromCard() {
 // ── MODÜL YÖNETİMİ ────────────────────────────────────────────────────
 
 function openModulesModal() {
-  document.getElementById('modPuantajToggle').checked  = !!S.modules?.puantaj;
-  document.getElementById('modMuhasebeToggle').checked = !!S.modules?.muhasebe;
-  document.getElementById('modBetonToggle').checked    = !!S.modules?.beton;
-  document.getElementById('modMakineToggle').checked   = !!S.modules?.makine;
-  document.getElementById('modDepoToggle').checked     = !!S.modules?.depo;
-  document.getElementById('modTutanakToggle').checked  = !!S.modules?.tutanak;
+  document.getElementById('modPuantajToggle').checked     = !!S.modules?.puantaj;
+  document.getElementById('modMuhasebeToggle').checked    = !!S.modules?.muhasebe;
+  document.getElementById('modBetonToggle').checked       = !!S.modules?.beton;
+  document.getElementById('modMakineToggle').checked      = !!S.modules?.makine;
+  document.getElementById('modDepoToggle').checked        = !!S.modules?.depo;
+  document.getElementById('modTutanakToggle').checked     = !!S.modules?.tutanak;
+  document.getElementById('modExtraWorksToggle').checked  = !!S.modules?.extra_works;
+  document.getElementById('modIssuesToggle').checked      = !!S.modules?.issues;
+  document.getElementById('modMeetingsToggle').checked    = !!S.modules?.meetings;
   openModal('modalModules');
 }
 
@@ -4599,6 +4877,595 @@ function openMakineAssetFromCard() {
   openMakineAsset(aid);
 }
 
+// ── TAB: KONU TAKİBİ ──────────────────────────────────────────────────
+let issueFilter = { status: 'open', priority: '' };
+
+const ISSUE_PRIORITY = {
+  urgent: { label: 'Çok Acil', color: '#ef4444', icon: 'ph-warning-octagon' },
+  high:   { label: 'Acil',     color: '#f59e0b', icon: 'ph-warning' },
+  normal: { label: 'Önemli',   color: '#3b82f6', icon: 'ph-info' },
+};
+const ISSUE_STATUS = {
+  open:        { label: 'Açık',          color: '#10b981' },
+  in_progress: { label: 'Devam Ediyor',  color: '#f59e0b' },
+  closed:      { label: 'Kapandı',       color: '#6b7280' },
+};
+
+function renderIssuesTab() {
+  const data = S.issues || {};
+  const all = data.entries || [];
+  const filtered = all.filter(i => {
+    if (issueFilter.status && i.status !== issueFilter.status) return false;
+    if (issueFilter.priority && i.priority !== issueFilter.priority) return false;
+    return true;
+  });
+
+  const MONTHS = ['Oca','Şub','Mar','Nis','May','Haz','Tem','Ağu','Eyl','Eki','Kas','Ara'];
+  function fmtD(d) {
+    if (!d) return '—';
+    const [y, m, day] = d.split('-');
+    return `${parseInt(day)} ${MONTHS[parseInt(m)-1]} ${y}`;
+  }
+
+  // Stats
+  const stats = { urgent: 0, high: 0, normal: 0, total_open: 0 };
+  all.forEach(i => {
+    if (i.status !== 'closed') {
+      stats[i.priority] = (stats[i.priority] || 0) + 1;
+      stats.total_open++;
+    }
+  });
+  const closedCount = all.filter(i => i.status === 'closed').length;
+
+  function chip(active, val, label, color) {
+    return `<button class="issue-chip${active ? ' active' : ''}" style="${active ? `border-color:${color};background:${color}22;color:${color}` : ''}"
+              onclick="setIssueFilter('${val}')">${label}</button>`;
+  }
+
+  const filterBar = `
+    <div class="issue-filter-row">
+      <div class="issue-filter-label">Durum:</div>
+      ${chip(issueFilter.status === '',           '',           'Hepsi',         '#6b7280')}
+      ${chip(issueFilter.status === 'open',       'open',       'Açık',          ISSUE_STATUS.open.color)}
+      ${chip(issueFilter.status === 'in_progress','in_progress','Devam',         ISSUE_STATUS.in_progress.color)}
+      ${chip(issueFilter.status === 'closed',     'closed',     'Kapandı',       ISSUE_STATUS.closed.color)}
+    </div>`;
+
+  const cardsHtml = !filtered.length
+    ? `<div style="text-align:center;color:var(--muted);padding:40px 20px;font-size:0.88rem">
+         ${all.length ? 'Filtreye uyan konu bulunamadı.' : 'Henüz konu eklenmedi.'}
+       </div>`
+    : `<div class="issue-list">
+        ${filtered.map(i => {
+          const pri = ISSUE_PRIORITY[i.priority] || ISSUE_PRIORITY.normal;
+          const sta = ISSUE_STATUS[i.status] || ISSUE_STATUS.open;
+          const overdue = i.target_date && i.status !== 'closed' && i.target_date < new Date().toISOString().slice(0,10);
+          return `<div class="issue-card" onclick="openIssue(${i.id})" style="border-left-color:${pri.color}">
+            <div class="issue-card-head">
+              <span class="issue-pri" style="color:${pri.color}"><i class="ph ${pri.icon}"></i> ${pri.label}</span>
+              <span class="issue-status" style="background:${sta.color}22;color:${sta.color}">${sta.label}</span>
+              ${i.note_count > 0 ? `<span class="issue-note-badge"><i class="ph ph-chat-circle-text"></i> ${i.note_count}</span>` : ''}
+              ${overdue ? `<span class="issue-overdue"><i class="ph ph-clock-countdown"></i> Gecikti</span>` : ''}
+            </div>
+            <div class="issue-title">${i.title}</div>
+            <div class="issue-meta">
+              ${i.assignee ? `<span><i class="ph ph-user"></i> ${i.assignee}</span>` : ''}
+              <span><i class="ph ph-calendar"></i> ${fmtD(i.opened_date)} →
+                ${i.status === 'closed' ? fmtD(i.closed_date) : fmtD(i.target_date)}</span>
+            </div>
+            ${i.description ? `<div class="issue-desc">${i.description.length > 200 ? i.description.slice(0,200) + '…' : i.description}</div>` : ''}
+          </div>`;
+        }).join('')}
+      </div>`;
+
+  document.getElementById('tabContent').innerHTML = `
+    <div class="puan-header">
+      <div style="font-size:1.05rem;font-weight:700;color:var(--text)">Konu Takibi</div>
+      <button class="btn-primary btn-sm" style="margin-left:auto" onclick="openIssue()"><i class="ph ph-plus"></i> Konu Ekle</button>
+    </div>
+
+    <div class="beton-kpi-row" style="grid-template-columns:repeat(4,1fr)">
+      <div class="beton-kpi-card" style="border-left:3px solid #ef4444">
+        <div class="beton-kpi-label">Çok Acil</div>
+        <div class="beton-kpi-val" style="color:#ef4444">${stats.urgent || 0}</div>
+      </div>
+      <div class="beton-kpi-card" style="border-left:3px solid #f59e0b">
+        <div class="beton-kpi-label">Acil</div>
+        <div class="beton-kpi-val" style="color:#f59e0b">${stats.high || 0}</div>
+      </div>
+      <div class="beton-kpi-card" style="border-left:3px solid #3b82f6">
+        <div class="beton-kpi-label">Önemli</div>
+        <div class="beton-kpi-val" style="color:#3b82f6">${stats.normal || 0}</div>
+      </div>
+      <div class="beton-kpi-card" style="border-left:3px solid #10b981">
+        <div class="beton-kpi-label">Kapanan</div>
+        <div class="beton-kpi-val" style="color:#10b981">${closedCount}</div>
+      </div>
+    </div>
+
+    ${filterBar}
+    ${cardsHtml}
+  `;
+}
+
+function setIssueFilter(status) {
+  issueFilter.status = status;
+  renderIssuesTab();
+}
+
+function onIssueStatusChange() {
+  const status = document.getElementById('isStatus').value;
+  document.getElementById('isClosedDateGroup').style.display = status === 'closed' ? '' : 'none';
+  if (status === 'closed' && !document.getElementById('isClosedDate').value) {
+    document.getElementById('isClosedDate').value = new Date().toISOString().slice(0,10);
+  }
+}
+
+async function openIssue(iid) {
+  document.getElementById('isAssigneeList').innerHTML =
+    (S.issues?.past_assignees || []).map(a => `<option value="${a}">`).join('');
+
+  document.getElementById('isId').value = iid || '';
+  document.getElementById('issueModalTitle').textContent = iid ? 'Konu Düzenle' : 'Konu Ekle';
+  document.getElementById('isDelBtn').style.display = iid ? '' : 'none';
+  document.getElementById('isMeetingNotesWrap').style.display = 'none';
+
+  if (iid) {
+    const data = await api('GET', `/api/sites/${S.site.id}/issues/${iid}`);
+    document.getElementById('isTitle').value       = data.title || '';
+    document.getElementById('isPriority').value    = data.priority || 'normal';
+    document.getElementById('isStatus').value      = data.status || 'open';
+    document.getElementById('isAssignee').value    = data.assignee || '';
+    document.getElementById('isOpenedDate').value  = data.opened_date || '';
+    document.getElementById('isTargetDate').value  = data.target_date || '';
+    document.getElementById('isClosedDate').value  = data.closed_date || '';
+    document.getElementById('isDescription').value = data.description || '';
+    document.getElementById('isNotes').value       = data.notes || '';
+    // Toplantı notları
+    const mns = data.meeting_notes || [];
+    if (mns.length) {
+      document.getElementById('isMeetingNotesWrap').style.display = '';
+      document.getElementById('isMeetingNotesList').innerHTML = mns.map(n => `
+        <div class="issue-mn-row">
+          <div class="issue-mn-date">${n.meeting_date}${n.meeting_title ? ` · ${n.meeting_title}` : ''}</div>
+          <div class="issue-mn-note">${n.note || '—'}</div>
+        </div>`).join('');
+    }
+  } else {
+    document.getElementById('isTitle').value       = '';
+    document.getElementById('isPriority').value    = 'normal';
+    document.getElementById('isStatus').value      = 'open';
+    document.getElementById('isAssignee').value    = '';
+    document.getElementById('isOpenedDate').value  = new Date().toISOString().slice(0,10);
+    document.getElementById('isTargetDate').value  = '';
+    document.getElementById('isClosedDate').value  = '';
+    document.getElementById('isDescription').value = '';
+    document.getElementById('isNotes').value       = '';
+  }
+  onIssueStatusChange();
+  openModal('modalIssue');
+}
+
+async function submitIssue() {
+  const iid = document.getElementById('isId').value;
+  const title = document.getElementById('isTitle').value.trim();
+  if (!title) { toast('Başlık zorunlu', 'error'); return; }
+  const body = {
+    title,
+    priority:    document.getElementById('isPriority').value,
+    status:      document.getElementById('isStatus').value,
+    assignee:    document.getElementById('isAssignee').value.trim(),
+    opened_date: document.getElementById('isOpenedDate').value,
+    target_date: document.getElementById('isTargetDate').value,
+    closed_date: document.getElementById('isClosedDate').value,
+    description: document.getElementById('isDescription').value.trim(),
+    notes:       document.getElementById('isNotes').value.trim(),
+  };
+  const sid = S.site.id;
+  if (iid) {
+    await api('PUT', `/api/sites/${sid}/issues/${iid}`, body);
+  } else {
+    await api('POST', `/api/sites/${sid}/issues`, body);
+  }
+  closeModal('modalIssue');
+  S.issues = await api('GET', `/api/sites/${sid}/issues`);
+  renderIssuesTab();
+  toast(iid ? 'Konu güncellendi' : 'Konu eklendi');
+}
+
+async function deleteIssue() {
+  const iid = document.getElementById('isId').value;
+  if (!iid) return;
+  if (!confirm('Bu konu silinsin mi?')) return;
+  await api('DELETE', `/api/sites/${S.site.id}/issues/${iid}`);
+  closeModal('modalIssue');
+  S.issues = await api('GET', `/api/sites/${S.site.id}/issues`);
+  renderIssuesTab();
+  toast('Konu silindi');
+}
+
+// ── TAB: TOPLANTI NOTLARI ─────────────────────────────────────────────
+let meetingNotesBuffer = []; // Modaldaki notların geçici state'i
+let meetingAvailableIssues = [];
+
+function renderMeetingsTab() {
+  const data = S.meetings || {};
+  const entries = data.entries || [];
+  const MONTHS = ['Oca','Şub','Mar','Nis','May','Haz','Tem','Ağu','Eyl','Eki','Kas','Ara'];
+  function fmtMtDate(d) {
+    if (!d) return '—';
+    const [y, m, day] = d.split('-');
+    return `${parseInt(day)} ${MONTHS[parseInt(m)-1]} ${y}`;
+  }
+
+  const cardsHtml = !entries.length
+    ? `<div style="text-align:center;color:var(--muted);padding:40px 20px;font-size:0.88rem">
+         <div style="font-size:2rem;opacity:0.25;margin-bottom:10px"><i class="ph ph-users-three"></i></div>
+         Henüz toplantı kaydı yok.
+       </div>`
+    : `<div class="mt-list">
+        ${entries.map(m => `
+          <div class="mt-card" onclick="openMeeting(${m.id})">
+            <div class="mt-card-date">${fmtMtDate(m.date)}</div>
+            <div class="mt-card-body">
+              <div class="mt-card-title">${m.title || '(başlıksız toplantı)'}</div>
+              ${m.participants ? `<div class="mt-card-parts"><i class="ph ph-users"></i> ${m.participants}</div>` : ''}
+              ${m.summary ? `<div class="mt-card-summary">${m.summary.length > 200 ? m.summary.slice(0,200) + '…' : m.summary}</div>` : ''}
+              <div class="mt-card-meta">
+                ${m.location ? `<span><i class="ph ph-map-pin"></i> ${m.location}</span>` : ''}
+                ${m.note_count > 0 ? `<span><i class="ph ph-chat-circle-text"></i> ${m.note_count} konu notu</span>` : ''}
+              </div>
+            </div>
+          </div>
+        `).join('')}
+      </div>`;
+
+  document.getElementById('tabContent').innerHTML = `
+    <div class="puan-header">
+      <div style="font-size:1.05rem;font-weight:700;color:var(--text)">Toplantı Notları</div>
+      <div style="font-size:0.78rem;color:var(--muted);margin-left:14px">${entries.length} toplantı</div>
+      <button class="btn-primary btn-sm" style="margin-left:auto" onclick="openMeeting()"><i class="ph ph-plus"></i> Toplantı Ekle</button>
+    </div>
+    ${cardsHtml}
+  `;
+}
+
+async function openMeeting(mid) {
+  document.getElementById('mtId').value = mid || '';
+  document.getElementById('meetingModalTitle').textContent = mid ? 'Toplantı Düzenle' : 'Toplantı Ekle';
+  document.getElementById('mtDelBtn').style.display = mid ? '' : 'none';
+  document.getElementById('mtNotesSection').style.display = mid ? '' : 'none';
+  meetingNotesBuffer = [];
+
+  if (mid) {
+    const data = await api('GET', `/api/sites/${S.site.id}/meetings/${mid}`);
+    document.getElementById('mtDate').value         = data.date || '';
+    document.getElementById('mtTitle').value        = data.title || '';
+    document.getElementById('mtLocation').value     = data.location || '';
+    document.getElementById('mtParticipants').value = data.participants || '';
+    document.getElementById('mtSummary').value      = data.summary || '';
+    meetingAvailableIssues = data.available_issues || [];
+    meetingNotesBuffer = data.notes || [];
+    renderMtNotesList();
+  } else {
+    document.getElementById('mtDate').value         = new Date().toISOString().slice(0,10);
+    document.getElementById('mtTitle').value        = '';
+    document.getElementById('mtLocation').value     = '';
+    document.getElementById('mtParticipants').value = '';
+    document.getElementById('mtSummary').value      = '';
+  }
+  openModal('modalMeeting');
+}
+
+function renderMtNotesList() {
+  const wrap = document.getElementById('mtNotesList');
+  if (!meetingNotesBuffer.length) {
+    wrap.innerHTML = `<div style="color:var(--muted);font-size:0.78rem;padding:8px 0">Henüz konu notu yok. Yukarıdaki "+ Not Ekle" butonu ile ekleyebilirsin.</div>`;
+    return;
+  }
+  // Bağlı olabilecek konuları topla — açık konular + zaten bağlanmış (closed olsa bile)
+  const linkable = [...meetingAvailableIssues];
+  meetingNotesBuffer.forEach(n => {
+    if (n.issue_id && n.issue_title && !linkable.find(x => x.id === n.issue_id)) {
+      linkable.push({ id: n.issue_id, title: n.issue_title, priority: n.issue_priority, status: n.issue_status });
+    }
+  });
+
+  wrap.innerHTML = meetingNotesBuffer.map((n, idx) => `
+    <div class="mt-note-row">
+      <select class="mt-note-issue" onchange="updateMtNote(${idx}, 'issue_id', this.value)">
+        <option value="">— Konu bağla (opsiyonel) —</option>
+        ${linkable.map(i => `<option value="${i.id}" ${n.issue_id == i.id ? 'selected' : ''}>${i.title}</option>`).join('')}
+      </select>
+      <textarea class="mt-note-text" rows="2" placeholder="Bu toplantıdaki not / karar"
+        oninput="updateMtNote(${idx}, 'note', this.value)">${n.note || ''}</textarea>
+      <button class="btn-ghost btn-xs" onclick="removeMtNote(${idx})" title="Notu sil"><i class="ph ph-x"></i></button>
+    </div>
+  `).join('');
+}
+
+function addMeetingNoteRow() {
+  meetingNotesBuffer.push({ issue_id: null, note: '' });
+  renderMtNotesList();
+}
+
+function updateMtNote(idx, field, value) {
+  if (!meetingNotesBuffer[idx]) return;
+  if (field === 'issue_id') meetingNotesBuffer[idx].issue_id = value ? parseInt(value) : null;
+  else meetingNotesBuffer[idx][field] = value;
+}
+
+function removeMtNote(idx) {
+  meetingNotesBuffer.splice(idx, 1);
+  renderMtNotesList();
+}
+
+async function submitMeeting() {
+  const mid = document.getElementById('mtId').value;
+  const date = document.getElementById('mtDate').value;
+  if (!date) { toast('Tarih zorunlu', 'error'); return; }
+  const body = {
+    date,
+    title:        document.getElementById('mtTitle').value.trim(),
+    location:     document.getElementById('mtLocation').value.trim(),
+    participants: document.getElementById('mtParticipants').value.trim(),
+    summary:      document.getElementById('mtSummary').value.trim(),
+  };
+  const sid = S.site.id;
+  let actualMid = mid;
+  if (mid) {
+    await api('PUT', `/api/sites/${sid}/meetings/${mid}`, body);
+  } else {
+    const res = await api('POST', `/api/sites/${sid}/meetings`, body);
+    actualMid = res.id;
+  }
+
+  // Notları kaydet (replace-all yaklaşımı):
+  // Mevcut DB notları sil, buffer'daki notları yeniden ekle.
+  // (Daha hassas: id'li olanları update, yenileri add, silinmiş olanları delete — ama bu daha karmaşık)
+  if (mid) {
+    // Eski notları sil
+    const old = await api('GET', `/api/sites/${sid}/meetings/${mid}`);
+    for (const n of (old.notes || [])) {
+      await api('DELETE', `/api/sites/${sid}/meetings/notes/${n.id}`);
+    }
+  }
+  for (const n of meetingNotesBuffer) {
+    if (!n.note || !n.note.trim()) continue;
+    await api('POST', `/api/sites/${sid}/meetings/${actualMid}/notes`, {
+      issue_id: n.issue_id || null,
+      note:     n.note.trim(),
+    });
+  }
+
+  closeModal('modalMeeting');
+  S.meetings = await api('GET', `/api/sites/${sid}/meetings`);
+  renderMeetingsTab();
+  toast(mid ? 'Toplantı güncellendi' : 'Toplantı eklendi');
+}
+
+async function deleteMeeting() {
+  const mid = document.getElementById('mtId').value;
+  if (!mid) return;
+  if (!confirm('Bu toplantı ve tüm notları silinsin mi?')) return;
+  await api('DELETE', `/api/sites/${S.site.id}/meetings/${mid}`);
+  closeModal('modalMeeting');
+  S.meetings = await api('GET', `/api/sites/${S.site.id}/meetings`);
+  renderMeetingsTab();
+  toast('Toplantı silindi');
+}
+
+// ── TAB: EKSTRA İŞLER ─────────────────────────────────────────────────
+function renderExtraWorksTab() {
+  const E = S.extraWorks || {};
+  const month = E.month || new Date().toISOString().slice(0,7);
+  const entries = E.entries || [];
+  const types   = E.types   || [];
+  const byType  = E.by_type || {};
+  const byDay   = E.by_day  || {};
+  const totals  = E.totals  || {};
+
+  const MONTHS = ['Ocak','Şubat','Mart','Nisan','Mayıs','Haziran',
+                  'Temmuz','Ağustos','Eylül','Ekim','Kasım','Aralık'];
+  const [yy, mm] = month.split('-').map(Number);
+  const monthLabel = `${MONTHS[mm-1]} ${yy}`;
+
+  function fmtNum(v) {
+    if (v === null || v === undefined) return '0';
+    return Number(v).toLocaleString('tr-TR', {minimumFractionDigits: v % 1 ? 1 : 0, maximumFractionDigits: 2});
+  }
+  function typeLabel(k) {
+    return (types.find(t => t.key === k) || {}).label || k;
+  }
+
+  // Table
+  const tableHtml = !entries.length
+    ? `<div style="text-align:center;color:var(--muted);padding:30px 10px;font-size:0.85rem">
+         Bu ay için kayıt yok.
+       </div>`
+    : `<div class="puan-detail-tablewrap">
+        <table class="puan-detail-table">
+          <thead>
+            <tr>
+              <th>Tarih</th>
+              <th>İş Türü</th>
+              <th style="text-align:right">Uygulama</th>
+              <th style="text-align:right">Yevmiye</th>
+              <th>Not</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody>
+            ${entries.map(e => {
+              const dM = parseInt(e.date.split('-')[1]);
+              const dD = e.date.slice(-2);
+              return `<tr onclick="openExtraWork(${e.id})" style="cursor:pointer">
+                <td style="white-space:nowrap;font-weight:600">${dD} ${MONTHS[dM-1].slice(0,3)}</td>
+                <td>${typeLabel(e.work_type)}</td>
+                <td style="text-align:right;font-weight:600;color:var(--primary)">${fmtNum(e.application_qty)}</td>
+                <td style="text-align:right;color:var(--text2)">${fmtNum(e.manpower_days)}</td>
+                <td style="font-size:0.76rem;color:var(--text2)">${e.notes || '—'}</td>
+                <td><button class="fpayment-del" onclick="event.stopPropagation();confirmDeleteExtraWork(${e.id})"><i class="ph ph-x"></i></button></td>
+              </tr>`;
+            }).join('')}
+          </tbody>
+        </table>
+       </div>`;
+
+  // Type breakdown chart (horizontal bar)
+  const typeRows = Object.entries(byType).sort((a,b) => b[1].apply - a[1].apply);
+  const maxApply = typeRows[0]?.[1].apply || 0;
+  const typeChart = typeRows.length ? `
+    <div class="beton-chart-box">
+      <div class="beton-chart-title">İş Türüne Göre Dağılım</div>
+      <div class="beton-hbar-list">
+        ${typeRows.map(([k, v]) => {
+          const w = maxApply > 0 ? (v.apply / maxApply) * 100 : 0;
+          return `<div class="beton-hbar-row" style="grid-template-columns:160px 1fr 130px">
+            <div class="beton-hbar-name">${typeLabel(k)}</div>
+            <div class="beton-hbar-track">
+              <div class="beton-hbar-fill" style="width:${w}%"></div>
+            </div>
+            <div class="beton-hbar-val">${fmtNum(v.apply)} <span style="color:var(--muted)">· ${fmtNum(v.days)} yev.</span></div>
+          </div>`;
+        }).join('')}
+      </div>
+    </div>` : '';
+
+  // Daily bars
+  const dayMax = Math.max(0, ...Object.values(byDay));
+  const daysIn = E.days_in_month || 30;
+  const dailyChart = dayMax > 0 ? `
+    <div class="beton-chart-box">
+      <div class="beton-chart-title">Günlük Uygulama Trendi</div>
+      <div class="beton-daily-wrap">
+        <div class="beton-daily-bars">
+          ${Array.from({length: daysIn}, (_, i) => i + 1).map(d => {
+            const k = String(d).padStart(2,'0');
+            const v = byDay[k] || 0;
+            const h = dayMax > 0 ? (v / dayMax) * 100 : 0;
+            return `<div class="beton-day-col" title="${d}: ${fmtNum(v)}">
+              <div class="beton-day-bar-track">${v > 0 ? `<div class="beton-day-bar-fill" style="height:${h}%"></div>` : ''}</div>
+              <div class="beton-day-num">${d}</div>
+            </div>`;
+          }).join('')}
+        </div>
+      </div>
+    </div>` : '';
+
+  document.getElementById('tabContent').innerHTML = `
+    <div class="puan-header">
+      <div class="puan-date-nav">
+        <button class="btn-ghost btn-sm" onclick="extraMonthShift(-1)"><i class="ph ph-caret-left"></i></button>
+        <span class="puan-date-display">${monthLabel}</span>
+        <button class="btn-ghost btn-sm" onclick="extraMonthShift(1)"><i class="ph ph-caret-right"></i></button>
+      </div>
+      <button class="btn-primary btn-sm" style="margin-left:auto" onclick="openExtraWork()"><i class="ph ph-plus"></i> Ekstra İş Ekle</button>
+    </div>
+
+    <div class="beton-kpi-row" style="grid-template-columns:repeat(3,1fr)">
+      <div class="beton-kpi-card beton-kpi-primary">
+        <div class="beton-kpi-label">Toplam Uygulama</div>
+        <div class="beton-kpi-val">${fmtNum(totals.apply)}</div>
+      </div>
+      <div class="beton-kpi-card">
+        <div class="beton-kpi-label">Toplam Yevmiye</div>
+        <div class="beton-kpi-val">${fmtNum(totals.days)}</div>
+        <div class="beton-kpi-sub">kişi × gün</div>
+      </div>
+      <div class="beton-kpi-card">
+        <div class="beton-kpi-label">Kayıt Sayısı</div>
+        <div class="beton-kpi-val">${totals.count || 0}</div>
+      </div>
+    </div>
+
+    <div class="puan-detail-section">
+      <div class="puan-detail-header">
+        <h3 class="puan-detail-title">Aylık Kayıtlar</h3>
+      </div>
+      ${tableHtml}
+    </div>
+
+    <div class="puan-detail-section">
+      <div class="puan-detail-header">
+        <h3 class="puan-detail-title">Grafikler</h3>
+      </div>
+      ${entries.length ? typeChart + dailyChart : '<div style="color:var(--muted);text-align:center;padding:20px">Grafik için veri yok.</div>'}
+    </div>
+  `;
+}
+
+function openExtraWork(eid) {
+  const types = S.extraWorks?.types || [];
+  const sel = document.getElementById('ewType');
+  sel.innerHTML = types.map(t => `<option value="${t.key}">${t.label}</option>`).join('');
+  const e = eid ? (S.extraWorks?.entries || []).find(x => x.id === eid) : null;
+  document.getElementById('ewId').value = e ? e.id : '';
+  document.getElementById('extraModalTitle').textContent = e ? 'Ekstra İş Düzenle' : 'Ekstra İş Ekle';
+  document.getElementById('ewDelBtn').style.display = e ? '' : 'none';
+  document.getElementById('ewDate').value  = e?.date || new Date().toISOString().slice(0,10);
+  document.getElementById('ewType').value  = e?.work_type || types[0]?.key;
+  document.getElementById('ewApply').value = e?.application_qty || '';
+  document.getElementById('ewDays').value  = e?.manpower_days || '';
+  document.getElementById('ewNotes').value = e?.notes || '';
+  openModal('modalExtraWork');
+}
+
+async function submitExtraWork() {
+  const eid = document.getElementById('ewId').value;
+  const body = {
+    date:            document.getElementById('ewDate').value,
+    work_type:       document.getElementById('ewType').value,
+    application_qty: document.getElementById('ewApply').value,
+    manpower_days:   document.getElementById('ewDays').value,
+    notes:           document.getElementById('ewNotes').value.trim(),
+  };
+  if (!body.work_type) { toast('İş türü seç', 'error'); return; }
+  if (!body.application_qty && !body.manpower_days) {
+    toast('En az bir miktar girilmeli', 'error'); return;
+  }
+  const sid = S.site.id;
+  if (eid) {
+    await api('PUT', `/api/sites/${sid}/extra-works/${eid}`, body);
+  } else {
+    await api('POST', `/api/sites/${sid}/extra-works`, body);
+  }
+  closeModal('modalExtraWork');
+  await refreshExtraWorks();
+  toast(eid ? 'Güncellendi' : 'Kaydedildi');
+}
+
+async function deleteExtraWork() {
+  const eid = document.getElementById('ewId').value;
+  if (!eid) return;
+  if (!confirm('Bu kayıt silinsin mi?')) return;
+  await api('DELETE', `/api/sites/${S.site.id}/extra-works/${eid}`);
+  closeModal('modalExtraWork');
+  await refreshExtraWorks();
+  toast('Silindi');
+}
+
+async function confirmDeleteExtraWork(eid) {
+  if (!confirm('Bu kayıt silinsin mi?')) return;
+  await api('DELETE', `/api/sites/${S.site.id}/extra-works/${eid}`);
+  await refreshExtraWorks();
+  toast('Silindi');
+}
+
+async function refreshExtraWorks() {
+  const month = S.extraWorksMonth || new Date().toISOString().slice(0,7);
+  S.extraWorks = await api('GET', `/api/sites/${S.site.id}/extra-works?month=${month}`);
+  renderExtraWorksTab();
+}
+
+function extraMonthShift(delta) {
+  const m = S.extraWorksMonth || new Date().toISOString().slice(0,7);
+  const [y, mo] = m.split('-').map(Number);
+  const d = new Date(y, mo - 1 + delta, 1);
+  S.extraWorksMonth = `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`;
+  refreshExtraWorks();
+}
+
 // ── TAB: SAHA PARAMETRELERİ ────────────────────────────────────────────
 function renderParametersTab() {
   const D = S.parameters || {};
@@ -4877,6 +5744,264 @@ async function confirmDeleteProfile(pid) {
   S.parameters = await api('GET', `/api/sites/${S.site.id}/parameters`);
   renderParametersTab();
   toast('Profil silindi');
+}
+
+// ── TAB: GÜNLÜK İMALAT ────────────────────────────────────────────────
+const SECTION_COLORS = {
+  'insaat':   '#3b82f6',
+  'elektrik': '#8b5cf6',
+  'scada':    '#10b981',
+  'diğer':    '#6b7280',
+};
+const SECTION_LABELS = {
+  'insaat':   'İnşaat',
+  'elektrik': 'Elektrik',
+  'scada':    'SCADA',
+};
+function sectionColor(s) { return SECTION_COLORS[s] || '#6b7280'; }
+function sectionLabel(s) { return SECTION_LABELS[s] || s; }
+
+function renderProductionTab() {
+  const P = S.production || {};
+  const date = P.date || new Date().toISOString().slice(0,10);
+  const items = P.items || [];
+  const entries = P.entries || [];
+
+  const MONTHS = ['Ocak','Şubat','Mart','Nisan','Mayıs','Haziran',
+                  'Temmuz','Ağustos','Eylül','Ekim','Kasım','Aralık'];
+  function fmtPDate(d) {
+    const [y,m,day] = d.split('-');
+    return `${parseInt(day)} ${MONTHS[parseInt(m)-1]} ${y}`;
+  }
+
+  // Kalemleri section'a göre grupla
+  const sections = {};
+  items.forEach(it => {
+    sections[it.section_id] = sections[it.section_id] || [];
+    sections[it.section_id].push(it);
+  });
+  const orderSec = ['insaat', 'elektrik', 'scada'];
+  const orderedSecs = [
+    ...orderSec.filter(s => sections[s]),
+    ...Object.keys(sections).filter(s => !orderSec.includes(s))
+  ];
+
+  // KPI
+  const todayTotal = items.reduce((a, it) => a + (it.today_qty || 0), 0);
+  const totalActual = items.reduce((a, it) => a + (it.actual_qty || 0), 0);
+  const totalPlanned = items.reduce((a, it) => a + (it.planned_qty || 0), 0);
+  const overallPct = totalPlanned > 0 ? Math.min(100, Math.round(totalActual / totalPlanned * 100)) : 0;
+
+  const inputsHtml = orderedSecs.map(sec => {
+    const list = sections[sec];
+    const color = sectionColor(sec);
+    return `
+      <div class="prod-sec">
+        <div class="prod-sec-header" style="border-left-color:${color}">
+          <span class="prod-sec-icon" style="background:${color}"></span>
+          <span class="prod-sec-label">${sectionLabel(sec)}</span>
+        </div>
+        <div class="prod-sec-items">
+          ${list.map(it => {
+            const remaining = (it.planned_qty || 0) - (it.actual_qty || 0);
+            const pct = it.planned_qty > 0 ? Math.min(100, Math.round(it.actual_qty / it.planned_qty * 100)) : 0;
+            const isCheckbox = it.item_type === 'checkbox';
+            return `
+              <div class="prod-row">
+                <div class="prod-row-name">
+                  <span>${it.item_name}</span>
+                  <span class="prod-row-meta">${fmt(it.actual_qty || 0)} / ${fmt(it.planned_qty || 0)} ${isCheckbox ? '' : it.item_type} · kalan ${fmt(Math.max(0, remaining))}</span>
+                </div>
+                <div class="prod-row-bar">
+                  <div class="prod-row-bar-fill" style="width:${pct}%;background:${color}"></div>
+                </div>
+                <input type="number" class="prod-qty-input" min="0" step="0.5"
+                       data-wid="${it.id}" placeholder="bugün"
+                       value="${it.today_qty || ''}">
+              </div>`;
+          }).join('')}
+        </div>
+      </div>`;
+  }).join('');
+
+  document.getElementById('tabContent').innerHTML = `
+    <div class="puan-header">
+      <div class="puan-date-nav">
+        <button class="btn-ghost btn-sm" onclick="prodShift(-1)"><i class="ph ph-caret-left"></i></button>
+        <span class="puan-date-display">${fmtPDate(date)}</span>
+        <button class="btn-ghost btn-sm" onclick="prodShift(1)"><i class="ph ph-caret-right"></i></button>
+        <input type="date" id="prodDatePicker" value="${date}"
+               onchange="prodGoDate(this.value)"
+               style="opacity:0;position:absolute;pointer-events:none;width:0;height:0">
+        <button class="btn-ghost btn-sm" style="padding:5px 8px"
+                onclick="document.getElementById('prodDatePicker').showPicker?.() || document.getElementById('prodDatePicker').click()"><i class="ph ph-calendar-blank"></i></button>
+      </div>
+      <button class="btn-primary btn-sm" style="margin-left:auto" onclick="saveProductionDay()"><i class="ph ph-floppy-disk"></i> Bugünü Kaydet</button>
+    </div>
+
+    <div class="beton-kpi-row" style="grid-template-columns:repeat(4,1fr)">
+      <div class="beton-kpi-card beton-kpi-primary">
+        <div class="beton-kpi-label">Bugün Toplam</div>
+        <div class="beton-kpi-val">${fmt(todayTotal)}</div>
+      </div>
+      <div class="beton-kpi-card">
+        <div class="beton-kpi-label">Toplam Gerçekleşen</div>
+        <div class="beton-kpi-val">${fmt(totalActual)}</div>
+      </div>
+      <div class="beton-kpi-card">
+        <div class="beton-kpi-label">Toplam Planlanan</div>
+        <div class="beton-kpi-val">${fmt(totalPlanned)}</div>
+      </div>
+      <div class="beton-kpi-card">
+        <div class="beton-kpi-label">Genel İlerleme</div>
+        <div class="beton-kpi-val">%${overallPct}</div>
+      </div>
+    </div>
+
+    <div class="puan-detail-section">
+      <div class="puan-detail-header">
+        <h3 class="puan-detail-title">Bugünün İmalat Girişi <span style="color:var(--muted);font-weight:400;font-size:0.8rem">(${fmtPDate(date)})</span></h3>
+      </div>
+      ${items.length ? inputsHtml : `<div style="color:var(--muted);text-align:center;padding:20px">İş kalemi bulunamadı. Önce Montaj sekmesinden iş kalemlerini tanımlayın.</div>`}
+    </div>
+
+    <div class="puan-detail-section">
+      <div class="puan-detail-header">
+        <h3 class="puan-detail-title">Aylık Üretim Grafiği</h3>
+        <div style="display:flex;gap:8px;align-items:center">
+          <button class="btn-ghost btn-sm" onclick="prodMonthShift(-1)"><i class="ph ph-caret-left"></i></button>
+          <span id="prodMonthLabel" style="font-weight:600">—</span>
+          <button class="btn-ghost btn-sm" onclick="prodMonthShift(1)"><i class="ph ph-caret-right"></i></button>
+        </div>
+      </div>
+      <div id="prodMonthlyWrap"></div>
+    </div>
+  `;
+
+  loadProdMonthly();
+}
+
+async function saveProductionDay() {
+  const sid = S.site.id;
+  const date = S.productionDate || new Date().toISOString().slice(0,10);
+  const entries = [];
+  document.querySelectorAll('.prod-qty-input').forEach(inp => {
+    const wid = parseInt(inp.dataset.wid);
+    const qty = parseFloat(inp.value);
+    if (!isNaN(qty) && qty > 0) {
+      entries.push({ work_item_id: wid, quantity: qty });
+    }
+  });
+  await api('POST', `/api/sites/${sid}/production/save`, { date, entries });
+  S.production = await api('GET', `/api/sites/${sid}/production?date=${date}`);
+  S.workItems = null;  // Montaj sekmesi yenilenince güncel gelir
+  renderProductionTab();
+  toast(`${entries.length} kalem kaydedildi`);
+}
+
+function prodShift(delta) {
+  const d = new Date((S.productionDate || new Date().toISOString().slice(0,10)) + 'T12:00:00');
+  d.setDate(d.getDate() + delta);
+  prodGoDate(d.toISOString().slice(0,10));
+}
+
+async function prodGoDate(date) {
+  S.productionDate = date;
+  S.production = await api('GET', `/api/sites/${S.site.id}/production?date=${date}`);
+  renderProductionTab();
+}
+
+let prodMonth = null;
+function prodMonthShift(delta) {
+  const m = prodMonth || (S.productionDate || new Date().toISOString().slice(0,10)).slice(0,7);
+  const [y, mo] = m.split('-').map(Number);
+  const d = new Date(y, mo - 1 + delta, 1);
+  prodMonth = `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`;
+  loadProdMonthly();
+}
+
+async function loadProdMonthly() {
+  const month = prodMonth || (S.productionDate || new Date().toISOString().slice(0,10)).slice(0,7);
+  prodMonth = month;
+  const MONTHS = ['Ocak','Şubat','Mart','Nisan','Mayıs','Haziran',
+                  'Temmuz','Ağustos','Eylül','Ekim','Kasım','Aralık'];
+  const [y, mo] = month.split('-').map(Number);
+  document.getElementById('prodMonthLabel').textContent = `${MONTHS[mo-1]} ${y}`;
+  const data = await api('GET', `/api/sites/${S.site.id}/production/monthly?month=${month}`);
+
+  const days = data.days_in_month || 30;
+  const byDaySec = data.by_day_section || {};
+  const byItem = data.by_item || {};
+  const dailyTotal = data.daily_total || {};
+
+  // Daily bars - stacked by section
+  const sections = Array.from(new Set(
+    Object.values(byDaySec).flatMap(d => Object.keys(d))
+  ));
+  const maxDaily = Math.max(0, ...Object.values(dailyTotal));
+
+  if (!sections.length || maxDaily === 0) {
+    document.getElementById('prodMonthlyWrap').innerHTML =
+      `<div style="color:var(--muted);text-align:center;padding:20px">Bu ay için üretim kaydı yok.</div>`;
+    return;
+  }
+
+  const dailyBarsHtml = `
+    <div class="prod-chart-box">
+      <div class="beton-chart-title">Günlük Üretim (Bölüm Bazlı)</div>
+      <div class="prod-stacked-wrap">
+        <div class="prod-stacked-bars">
+          ${Array.from({length: days}, (_, i) => i + 1).map(d => {
+            const key = String(d).padStart(2,'0');
+            const dayData = byDaySec[key] || {};
+            const total = dailyTotal[key] || 0;
+            const heightPct = maxDaily > 0 ? (total / maxDaily) * 100 : 0;
+            return `
+              <div class="prod-day-col" title="${d}: ${fmt(total)}">
+                <div class="prod-stacked-bar" style="height:${heightPct}%">
+                  ${sections.map(sec => {
+                    const v = dayData[sec] || 0;
+                    if (v === 0) return '';
+                    const pct = total > 0 ? (v / total) * 100 : 0;
+                    return `<div class="prod-stack-seg" style="height:${pct}%;background:${sectionColor(sec)}" title="${sectionLabel(sec)}: ${fmt(v)}"></div>`;
+                  }).join('')}
+                </div>
+                <div class="prod-day-num">${d}</div>
+              </div>`;
+          }).join('')}
+        </div>
+        <div class="prod-legend">
+          ${sections.map(sec => `
+            <div class="prod-legend-item">
+              <span class="prod-legend-dot" style="background:${sectionColor(sec)}"></span>
+              <span>${sectionLabel(sec)}</span>
+            </div>`).join('')}
+        </div>
+      </div>
+    </div>`;
+
+  // Top items table
+  const sortedItems = Object.entries(byItem).sort((a,b) => b[1] - a[1]).slice(0, 8);
+  const maxItem = sortedItems[0]?.[1] || 0;
+  const topItemsHtml = `
+    <div class="prod-chart-box">
+      <div class="beton-chart-title">Bu Ay En Çok Üretim Yapılan Kalemler</div>
+      <div class="beton-hbar-list">
+        ${sortedItems.map(([name, qty]) => {
+          const w = maxItem > 0 ? (qty / maxItem) * 100 : 0;
+          return `
+            <div class="beton-hbar-row">
+              <div class="beton-hbar-name">${name}</div>
+              <div class="beton-hbar-track">
+                <div class="beton-hbar-fill" style="width:${w}%"></div>
+              </div>
+              <div class="beton-hbar-val">${fmt(qty)}</div>
+            </div>`;
+        }).join('')}
+      </div>
+    </div>`;
+
+  document.getElementById('prodMonthlyWrap').innerHTML = dailyBarsHtml + topItemsHtml;
 }
 
 // ── TAB: TUTANAK ──────────────────────────────────────────────────────

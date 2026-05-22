@@ -70,8 +70,8 @@ _db_dir = os.path.dirname(DB_PATH)
 if _db_dir:
     os.makedirs(_db_dir, exist_ok=True)
 
-AVAILABLE_MODULES = ['puantaj', 'muhasebe', 'beton', 'makine', 'depo', 'tutanak']
-REPORT_SUMMARY_OPTIONS = ['tasks', 'shipments', 'finance', 'puantaj', 'muhasebe', 'beton', 'makine', 'depo', 'tutanak']
+AVAILABLE_MODULES = ['puantaj', 'muhasebe', 'beton', 'makine', 'depo', 'tutanak', 'extra_works', 'issues', 'meetings']
+REPORT_SUMMARY_OPTIONS = ['tasks', 'shipments', 'finance', 'puantaj', 'muhasebe', 'beton', 'makine', 'depo', 'tutanak', 'extra_works', 'issues', 'meetings']
 
 REPORT_MODULE_LABELS = {
     'tasks': 'Montaj',
@@ -83,6 +83,9 @@ REPORT_MODULE_LABELS = {
     'makine': 'Makine',
     'depo': 'Depo',
     'tutanak': 'Tutanak',
+    'extra_works': 'Ekstra İşler',
+    'issues':      'Konu Takibi',
+    'meetings':    'Toplantı Notları',
 }
 
 DEFAULT_PUANTAJ_CATEGORIES = [
@@ -513,6 +516,73 @@ def migrate_db():
                 file_size   INTEGER DEFAULT 0,
                 created_at  TEXT    DEFAULT (datetime('now','localtime')),
                 FOREIGN KEY (tutanak_id) REFERENCES tutanak_entries(id) ON DELETE CASCADE
+            )''')
+    if 'issues' not in tables:
+        conn.execute('''
+            CREATE TABLE issues (
+                id              INTEGER PRIMARY KEY AUTOINCREMENT,
+                site_id         INTEGER NOT NULL,
+                priority        TEXT    DEFAULT 'normal',
+                status          TEXT    DEFAULT 'open',
+                title           TEXT    NOT NULL,
+                description     TEXT    DEFAULT '',
+                assignee        TEXT    DEFAULT '',
+                opened_date     TEXT    DEFAULT '',
+                target_date     TEXT    DEFAULT '',
+                closed_date     TEXT    DEFAULT '',
+                notes           TEXT    DEFAULT '',
+                created_at      TEXT    DEFAULT (datetime('now','localtime')),
+                FOREIGN KEY (site_id) REFERENCES sites(id) ON DELETE CASCADE
+            )''')
+    if 'meetings' not in tables:
+        conn.execute('''
+            CREATE TABLE meetings (
+                id              INTEGER PRIMARY KEY AUTOINCREMENT,
+                site_id         INTEGER NOT NULL,
+                date            TEXT    NOT NULL,
+                title           TEXT    DEFAULT '',
+                participants    TEXT    DEFAULT '',
+                location        TEXT    DEFAULT '',
+                summary         TEXT    DEFAULT '',
+                created_at      TEXT    DEFAULT (datetime('now','localtime')),
+                FOREIGN KEY (site_id) REFERENCES sites(id) ON DELETE CASCADE
+            )''')
+    if 'meeting_notes' not in tables:
+        conn.execute('''
+            CREATE TABLE meeting_notes (
+                id              INTEGER PRIMARY KEY AUTOINCREMENT,
+                meeting_id      INTEGER NOT NULL,
+                issue_id        INTEGER,
+                note            TEXT    DEFAULT '',
+                created_at      TEXT    DEFAULT (datetime('now','localtime')),
+                FOREIGN KEY (meeting_id) REFERENCES meetings(id) ON DELETE CASCADE,
+                FOREIGN KEY (issue_id)   REFERENCES issues(id)   ON DELETE SET NULL
+            )''')
+    if 'extra_works' not in tables:
+        conn.execute('''
+            CREATE TABLE extra_works (
+                id              INTEGER PRIMARY KEY AUTOINCREMENT,
+                site_id         INTEGER NOT NULL,
+                date            TEXT    NOT NULL,
+                work_type       TEXT    NOT NULL,
+                application_qty REAL    DEFAULT 0,
+                manpower_days   REAL    DEFAULT 0,
+                notes           TEXT    DEFAULT '',
+                created_at      TEXT    DEFAULT (datetime('now','localtime')),
+                FOREIGN KEY (site_id) REFERENCES sites(id) ON DELETE CASCADE
+            )''')
+    if 'production_log' not in tables:
+        conn.execute('''
+            CREATE TABLE production_log (
+                id            INTEGER PRIMARY KEY AUTOINCREMENT,
+                site_id       INTEGER NOT NULL,
+                work_item_id  INTEGER NOT NULL,
+                date          TEXT    NOT NULL,
+                quantity      REAL    DEFAULT 0,
+                notes         TEXT    DEFAULT '',
+                created_at    TEXT    DEFAULT (datetime('now','localtime')),
+                FOREIGN KEY (site_id)      REFERENCES sites(id)      ON DELETE CASCADE,
+                FOREIGN KEY (work_item_id) REFERENCES work_items(id) ON DELETE CASCADE
             )''')
     if 'site_parameters' not in tables:
         conn.execute('''
@@ -2072,8 +2142,131 @@ def pdf_report(sid):
         pdf.set_x(left)
         pdf.cell(content_w, 5, 'Bu rapor icin modul secilmemis.', 0, 1)
 
+    # ── Saha Ekipmanı (o gün worked statüsündeki makineler) ─────────────
+    conn_p = get_db()
+    eq_rows = conn_p.execute(
+        '''SELECT c.name AS cat_name, COUNT(*) AS cnt
+           FROM makine_asset_days d
+           JOIN makine_assets a   ON a.id = d.asset_id
+           JOIN makine_categories c ON c.id = a.category_id
+           WHERE d.site_id=? AND d.date=? AND d.status='worked' AND a.active=1
+           GROUP BY a.category_id ORDER BY c.name''',
+        (sid, date)
+    ).fetchall()
+    # Saatlik (overtime > 0) makine çalışması
+    hourly_rows = conn_p.execute(
+        '''SELECT a.name, a.plate, d.overtime_hours
+           FROM makine_asset_days d
+           JOIN makine_assets a ON a.id = d.asset_id
+           WHERE d.site_id=? AND d.date=? AND d.overtime_hours > 0 AND a.active=1
+           ORDER BY a.name''',
+        (sid, date)
+    ).fetchall()
+    # O günkü tutanaklar (varsa)
+    tut_rows = conn_p.execute(
+        '''SELECT yazi_no, company, subject, decision
+           FROM tutanak_entries
+           WHERE site_id=? AND date=?
+           ORDER BY id ASC''',
+        (sid, date)
+    ).fetchall()
+    # O günkü muhasebe harcamaları
+    muh_rows = conn_p.execute(
+        '''SELECT m.amount, m.description, c.name AS cat_name
+           FROM muhasebe_entries m
+           LEFT JOIN muhasebe_categories c ON c.id = m.category_id
+           WHERE m.site_id=? AND m.date=?
+           ORDER BY m.id ASC''',
+        (sid, date)
+    ).fetchall()
+    conn_p.close()
+
+    if eq_rows:
+        pdf.ln(4)
+        sec_title('SAHA EKIPMANI' if not has_unicode else 'SAHA EKİPMANI')
+        sf('', 9)
+        pdf.set_text_color(30, 40, 55)
+        # Çoklu sütun
+        per_row = 3
+        col_w = content_w / per_row
+        for i, row in enumerate(eq_rows):
+            if i and i % per_row == 0:
+                pdf.ln(6)
+            x = left + (i % per_row) * col_w
+            pdf.set_xy(x, pdf.get_y() if i % per_row else pdf.get_y())
+            sf('B', 9)
+            pdf.cell(col_w * 0.7, 6, _t(row['cat_name']) + ':', 0, 0)
+            sf('', 9)
+            pdf.cell(col_w * 0.3, 6, str(row['cnt']), 0, 0)
+        pdf.ln(6)
+
+    if hourly_rows:
+        pdf.ln(2)
+        sec_title('SAATLIK MAKINE CALISMASI' if not has_unicode else 'SAATLİK MAKİNE ÇALIŞMASI')
+        sf('', 9)
+        for r in hourly_rows:
+            pdf.set_x(left)
+            name = r['name'] + (f" ({r['plate']})" if r['plate'] else '')
+            pdf.cell(content_w * 0.7, 5, _t(name), 0, 0)
+            pdf.cell(content_w * 0.3, 5, f"{r['overtime_hours']} saat", 0, 1, 'R')
+
+    if muh_rows:
+        pdf.ln(2)
+        sec_title('HARCAMALAR')
+        sf('', 9)
+        total = 0
+        for m in muh_rows:
+            pdf.set_x(left)
+            desc = (m['description'] or '') + (f"  ({m['cat_name']})" if m['cat_name'] else '')
+            pdf.cell(content_w * 0.7, 5, _t(desc[:80]), 0, 0)
+            amount = m['amount'] or 0
+            total += amount
+            pdf.cell(content_w * 0.3, 5, f"{amount:,.2f} TL", 0, 1, 'R')
+        sf('B', 9)
+        pdf.set_x(left)
+        pdf.cell(content_w * 0.7, 5, 'TOPLAM:', 0, 0)
+        pdf.cell(content_w * 0.3, 5, f"{total:,.2f} TL", 0, 1, 'R')
+
+    if tut_rows:
+        pdf.ln(2)
+        sec_title('TUTANAKLAR')
+        sf('', 9)
+        for t in tut_rows:
+            pdf.set_x(left)
+            head = (t['yazi_no'] + ' · ' if t['yazi_no'] else '') + (t['company'] or '—')
+            sf('B', 9)
+            pdf.cell(content_w, 5, _t(head), 0, 1)
+            sf('', 8.5)
+            pdf.set_text_color(80, 95, 115)
+            if t['subject']:
+                pdf.set_x(left + 3)
+                pdf.multi_cell(content_w - 3, 5, _t('Konu: ' + t['subject'][:200]))
+            if t['decision']:
+                pdf.set_x(left + 3)
+                pdf.multi_cell(content_w - 3, 5, _t('Karar: ' + t['decision'][:200]))
+            pdf.set_text_color(30, 40, 55)
+            pdf.ln(1)
+
+    # ── İmza Alanları (Taşeron / Yüklenici / İşveren / Denetçi) ─────────
+    pdf.ln(8)
+    sec_title('ONAYLAYANLAR')
+    sf('', 8)
+    sig_h = 16
+    sig_w = content_w / 4
+    labels = (['Taşeron', 'Yüklenici', 'İşveren', 'Denetçi']
+              if has_unicode else ['Taseron', 'Yuklenici', 'Isveren', 'Denetci'])
+    y_sig = pdf.get_y() + 4
+    for i, label in enumerate(labels):
+        x = left + i * sig_w
+        pdf.set_draw_color(180, 195, 215)
+        pdf.line(x + 2, y_sig + sig_h, x + sig_w - 2, y_sig + sig_h)
+        pdf.set_xy(x, y_sig + sig_h + 1)
+        pdf.set_text_color(80, 95, 115)
+        pdf.cell(sig_w, 4, _t(label), 0, 0, 'C')
+    pdf.set_y(y_sig + sig_h + 6)
+
     # ── Footer ──────────────────────────────────────────────────────────
-    pdf.ln(10)
+    pdf.ln(6)
     pdf.set_draw_color(200, 215, 235)
     pdf.set_x(left)
     pdf.line(left, pdf.get_y(), left + content_w, pdf.get_y())
@@ -3219,6 +3412,489 @@ def update_site_profile(sid, pid):
 def delete_site_profile(sid, pid):
     conn = get_db()
     conn.execute('DELETE FROM site_profiles WHERE id=? AND site_id=?', (pid, sid))
+    conn.commit()
+    conn.close()
+    return jsonify({'ok': True})
+
+# ─── KONU TAKİBİ (ISSUES) ──────────────────────────────────────────────
+
+@app.route('/api/sites/<int:sid>/issues', methods=['GET'])
+def list_issues(sid):
+    conn = get_db()
+    rows = conn.execute(
+        '''SELECT i.*,
+              (SELECT COUNT(*) FROM meeting_notes WHERE issue_id=i.id) AS note_count
+           FROM issues i
+           WHERE i.site_id=?
+           ORDER BY
+             CASE i.status WHEN 'open' THEN 1 WHEN 'in_progress' THEN 2 ELSE 3 END,
+             CASE i.priority WHEN 'urgent' THEN 1 WHEN 'high' THEN 2 ELSE 3 END,
+             i.id DESC''',
+        (sid,)
+    ).fetchall()
+    past_assignees = [r['assignee'] for r in conn.execute(
+        "SELECT DISTINCT assignee FROM issues WHERE site_id=? AND assignee != '' ORDER BY id DESC LIMIT 30",
+        (sid,)).fetchall()]
+    conn.close()
+    return jsonify({
+        'entries': [dict(r) for r in rows],
+        'past_assignees': past_assignees,
+    })
+
+@app.route('/api/sites/<int:sid>/issues/<int:iid>', methods=['GET'])
+def get_issue(sid, iid):
+    conn = get_db()
+    row = conn.execute('SELECT * FROM issues WHERE id=? AND site_id=?', (iid, sid)).fetchone()
+    if not row:
+        conn.close()
+        return jsonify({'error': 'not found'}), 404
+    notes = conn.execute(
+        '''SELECT mn.*, m.date AS meeting_date, m.title AS meeting_title
+           FROM meeting_notes mn
+           JOIN meetings m ON m.id = mn.meeting_id
+           WHERE mn.issue_id=? ORDER BY m.date DESC, mn.id DESC''',
+        (iid,)
+    ).fetchall()
+    conn.close()
+    d = dict(row)
+    d['meeting_notes'] = [dict(n) for n in notes]
+    return jsonify(d)
+
+@app.route('/api/sites/<int:sid>/issues', methods=['POST'])
+def add_issue(sid):
+    d = request.json or {}
+    title = (d.get('title') or '').strip()
+    if not title:
+        return jsonify({'error': 'title required'}), 400
+    conn = get_db()
+    c = conn.cursor()
+    c.execute(
+        '''INSERT INTO issues
+           (site_id, priority, status, title, description, assignee,
+            opened_date, target_date, closed_date, notes)
+           VALUES (?,?,?,?,?,?,?,?,?,?)''',
+        (sid,
+         d.get('priority', 'normal'),
+         d.get('status', 'open'),
+         title,
+         (d.get('description') or '').strip(),
+         (d.get('assignee') or '').strip(),
+         d.get('opened_date') or datetime.now().strftime('%Y-%m-%d'),
+         d.get('target_date', ''),
+         d.get('closed_date', ''),
+         (d.get('notes') or '').strip())
+    )
+    iid = c.lastrowid
+    conn.commit()
+    conn.close()
+    return jsonify({'ok': True, 'id': iid})
+
+@app.route('/api/sites/<int:sid>/issues/<int:iid>', methods=['PUT'])
+def update_issue(sid, iid):
+    d = request.json or {}
+    # Eğer status closed yapılıyorsa ve closed_date yoksa, bugünü ata
+    closed_date = d.get('closed_date', '')
+    if d.get('status') == 'closed' and not closed_date:
+        closed_date = datetime.now().strftime('%Y-%m-%d')
+    conn = get_db()
+    conn.execute(
+        '''UPDATE issues SET
+             priority=?, status=?, title=?, description=?, assignee=?,
+             opened_date=?, target_date=?, closed_date=?, notes=?
+           WHERE id=? AND site_id=?''',
+        (d.get('priority', 'normal'),
+         d.get('status', 'open'),
+         (d.get('title') or '').strip(),
+         (d.get('description') or '').strip(),
+         (d.get('assignee') or '').strip(),
+         d.get('opened_date', ''),
+         d.get('target_date', ''),
+         closed_date,
+         (d.get('notes') or '').strip(),
+         iid, sid)
+    )
+    conn.commit()
+    conn.close()
+    return jsonify({'ok': True})
+
+@app.route('/api/sites/<int:sid>/issues/<int:iid>', methods=['DELETE'])
+def delete_issue(sid, iid):
+    conn = get_db()
+    conn.execute('DELETE FROM issues WHERE id=? AND site_id=?', (iid, sid))
+    conn.commit()
+    conn.close()
+    return jsonify({'ok': True})
+
+# ─── TOPLANTI NOTLARI (MEETINGS) ───────────────────────────────────────
+
+@app.route('/api/sites/<int:sid>/meetings', methods=['GET'])
+def list_meetings(sid):
+    conn = get_db()
+    rows = conn.execute(
+        '''SELECT m.*,
+              (SELECT COUNT(*) FROM meeting_notes WHERE meeting_id=m.id) AS note_count
+           FROM meetings m
+           WHERE m.site_id=?
+           ORDER BY m.date DESC, m.id DESC''',
+        (sid,)
+    ).fetchall()
+    conn.close()
+    return jsonify({
+        'entries': [dict(r) for r in rows],
+    })
+
+@app.route('/api/sites/<int:sid>/meetings/<int:mid>', methods=['GET'])
+def get_meeting(sid, mid):
+    conn = get_db()
+    row = conn.execute('SELECT * FROM meetings WHERE id=? AND site_id=?', (mid, sid)).fetchone()
+    if not row:
+        conn.close()
+        return jsonify({'error': 'not found'}), 404
+    notes = conn.execute(
+        '''SELECT mn.*, i.title AS issue_title, i.priority AS issue_priority, i.status AS issue_status
+           FROM meeting_notes mn
+           LEFT JOIN issues i ON i.id = mn.issue_id
+           WHERE mn.meeting_id=? ORDER BY mn.id ASC''',
+        (mid,)
+    ).fetchall()
+    issues = conn.execute(
+        '''SELECT id, title, priority, status FROM issues
+           WHERE site_id=? AND status != 'closed'
+           ORDER BY id DESC''',
+        (sid,)
+    ).fetchall()
+    conn.close()
+    d = dict(row)
+    d['notes'] = [dict(n) for n in notes]
+    d['available_issues'] = [dict(i) for i in issues]
+    return jsonify(d)
+
+@app.route('/api/sites/<int:sid>/meetings', methods=['POST'])
+def add_meeting(sid):
+    d = request.json or {}
+    date = d.get('date') or datetime.now().strftime('%Y-%m-%d')
+    conn = get_db()
+    c = conn.cursor()
+    c.execute(
+        '''INSERT INTO meetings (site_id, date, title, participants, location, summary)
+           VALUES (?,?,?,?,?,?)''',
+        (sid, date,
+         (d.get('title') or '').strip(),
+         (d.get('participants') or '').strip(),
+         (d.get('location') or '').strip(),
+         (d.get('summary') or '').strip())
+    )
+    mid = c.lastrowid
+    # İlk açılışta opsiyonel olarak konu notları
+    for n in d.get('notes', []):
+        c.execute(
+            'INSERT INTO meeting_notes (meeting_id, issue_id, note) VALUES (?,?,?)',
+            (mid, n.get('issue_id') or None, (n.get('note') or '').strip())
+        )
+    conn.commit()
+    conn.close()
+    return jsonify({'ok': True, 'id': mid})
+
+@app.route('/api/sites/<int:sid>/meetings/<int:mid>', methods=['PUT'])
+def update_meeting(sid, mid):
+    d = request.json or {}
+    conn = get_db()
+    conn.execute(
+        '''UPDATE meetings SET date=?, title=?, participants=?, location=?, summary=?
+           WHERE id=? AND site_id=?''',
+        (d.get('date'),
+         (d.get('title') or '').strip(),
+         (d.get('participants') or '').strip(),
+         (d.get('location') or '').strip(),
+         (d.get('summary') or '').strip(),
+         mid, sid)
+    )
+    conn.commit()
+    conn.close()
+    return jsonify({'ok': True})
+
+@app.route('/api/sites/<int:sid>/meetings/<int:mid>', methods=['DELETE'])
+def delete_meeting(sid, mid):
+    conn = get_db()
+    conn.execute('DELETE FROM meetings WHERE id=? AND site_id=?', (mid, sid))
+    conn.commit()
+    conn.close()
+    return jsonify({'ok': True})
+
+@app.route('/api/sites/<int:sid>/meetings/<int:mid>/notes', methods=['POST'])
+def add_meeting_note(sid, mid):
+    d = request.json or {}
+    conn = get_db()
+    # site doğrulama
+    m = conn.execute('SELECT id FROM meetings WHERE id=? AND site_id=?', (mid, sid)).fetchone()
+    if not m:
+        conn.close()
+        return jsonify({'error': 'meeting not found'}), 404
+    c = conn.cursor()
+    c.execute(
+        'INSERT INTO meeting_notes (meeting_id, issue_id, note) VALUES (?,?,?)',
+        (mid, d.get('issue_id') or None, (d.get('note') or '').strip())
+    )
+    nid = c.lastrowid
+    conn.commit()
+    conn.close()
+    return jsonify({'ok': True, 'id': nid})
+
+@app.route('/api/sites/<int:sid>/meetings/notes/<int:nid>', methods=['PUT'])
+def update_meeting_note(sid, nid):
+    d = request.json or {}
+    conn = get_db()
+    conn.execute(
+        '''UPDATE meeting_notes SET issue_id=?, note=?
+           WHERE id=? AND meeting_id IN (SELECT id FROM meetings WHERE site_id=?)''',
+        (d.get('issue_id') or None, (d.get('note') or '').strip(), nid, sid)
+    )
+    conn.commit()
+    conn.close()
+    return jsonify({'ok': True})
+
+@app.route('/api/sites/<int:sid>/meetings/notes/<int:nid>', methods=['DELETE'])
+def delete_meeting_note(sid, nid):
+    conn = get_db()
+    conn.execute(
+        '''DELETE FROM meeting_notes
+           WHERE id=? AND meeting_id IN (SELECT id FROM meetings WHERE site_id=?)''',
+        (nid, sid)
+    )
+    conn.commit()
+    conn.close()
+    return jsonify({'ok': True})
+
+# ─── EKSTRA İŞLER ──────────────────────────────────────────────────────
+EXTRA_WORK_TYPES = [
+    ('profil_delme',     'Profil Delme'),
+    ('profil_kesme',     'Profil Kesme'),
+    ('galvaniz_sprey',   'Galvaniz Sprey/Boya'),
+    ('sokulen_ayak',     'Sökülen Ayak'),
+    ('delgi_geri_donus', 'Delgi Geri Dönüş'),
+    ('tekrar_cakim',     'Tekrar Çakım'),
+    ('tekrar_beton',     'Tekrar Beton'),
+]
+
+@app.route('/api/sites/<int:sid>/extra-works', methods=['GET'])
+def get_extra_works(sid):
+    month = request.args.get('month', datetime.now().strftime('%Y-%m'))
+    try:
+        year, mon = month.split('-')
+        year, mon = int(year), int(mon)
+    except Exception:
+        return jsonify({'error': 'invalid month'}), 400
+    import calendar
+    days_in_month = calendar.monthrange(year, mon)[1]
+    start = f'{year:04d}-{mon:02d}-01'
+    end   = f'{year:04d}-{mon:02d}-{days_in_month:02d}'
+    conn = get_db()
+    rows = conn.execute(
+        '''SELECT * FROM extra_works WHERE site_id=? AND date BETWEEN ? AND ?
+           ORDER BY date DESC, id DESC''',
+        (sid, start, end)
+    ).fetchall()
+    conn.close()
+    entries = [dict(r) for r in rows]
+    # Agregat
+    by_type = {}      # type -> {apply, days}
+    by_day = {}       # day -> total apply
+    by_day_days = {}  # day -> total manpower
+    for e in entries:
+        wt = e['work_type']
+        by_type.setdefault(wt, {'apply': 0, 'days': 0})
+        by_type[wt]['apply'] += e['application_qty'] or 0
+        by_type[wt]['days']  += e['manpower_days'] or 0
+        d = e['date'][-2:]
+        by_day[d]      = by_day.get(d, 0)      + (e['application_qty'] or 0)
+        by_day_days[d] = by_day_days.get(d, 0) + (e['manpower_days'] or 0)
+    return jsonify({
+        'month':         month,
+        'days_in_month': days_in_month,
+        'entries':       entries,
+        'types':         [{'key': k, 'label': l} for k, l in EXTRA_WORK_TYPES],
+        'by_type':       by_type,
+        'by_day':        by_day,
+        'by_day_days':   by_day_days,
+        'totals':        {
+            'apply': sum(t['apply'] for t in by_type.values()),
+            'days':  sum(t['days']  for t in by_type.values()),
+            'count': len(entries),
+        },
+    })
+
+@app.route('/api/sites/<int:sid>/extra-works', methods=['POST'])
+def add_extra_work(sid):
+    d = request.json or {}
+    if not d.get('work_type'):
+        return jsonify({'error': 'work_type required'}), 400
+    conn = get_db()
+    conn.execute(
+        '''INSERT INTO extra_works (site_id, date, work_type, application_qty, manpower_days, notes)
+           VALUES (?,?,?,?,?,?)''',
+        (sid, d.get('date', datetime.now().strftime('%Y-%m-%d')),
+         d['work_type'],
+         float(d.get('application_qty') or 0),
+         float(d.get('manpower_days') or 0),
+         (d.get('notes') or '').strip())
+    )
+    conn.commit()
+    conn.close()
+    return jsonify({'ok': True})
+
+@app.route('/api/sites/<int:sid>/extra-works/<int:eid>', methods=['PUT'])
+def update_extra_work(sid, eid):
+    d = request.json or {}
+    conn = get_db()
+    conn.execute(
+        '''UPDATE extra_works SET
+             date=?, work_type=?, application_qty=?, manpower_days=?, notes=?
+           WHERE id=? AND site_id=?''',
+        (d.get('date'), d.get('work_type'),
+         float(d.get('application_qty') or 0),
+         float(d.get('manpower_days') or 0),
+         (d.get('notes') or '').strip(),
+         eid, sid)
+    )
+    conn.commit()
+    conn.close()
+    return jsonify({'ok': True})
+
+@app.route('/api/sites/<int:sid>/extra-works/<int:eid>', methods=['DELETE'])
+def delete_extra_work(sid, eid):
+    conn = get_db()
+    conn.execute('DELETE FROM extra_works WHERE id=? AND site_id=?', (eid, sid))
+    conn.commit()
+    conn.close()
+    return jsonify({'ok': True})
+
+# ─── GÜNLÜK İMALAT (PRODUCTION LOG) ────────────────────────────────────
+
+@app.route('/api/sites/<int:sid>/production', methods=['GET'])
+def get_production_day(sid):
+    """Belirli bir gün için tüm iş kalemleri + o güne yapılan üretim."""
+    date = request.args.get('date', datetime.now().strftime('%Y-%m-%d'))
+    conn = get_db()
+    items = conn.execute(
+        '''SELECT w.id, w.section_id, w.item_name, w.item_type, w.planned_qty, w.actual_qty,
+                  COALESCE((SELECT SUM(quantity) FROM production_log
+                            WHERE work_item_id=w.id AND date=?), 0) AS today_qty
+           FROM work_items w
+           WHERE w.site_id=?
+           ORDER BY w.section_id, w.id''',
+        (date, sid)
+    ).fetchall()
+    logs = conn.execute(
+        '''SELECT pl.*, w.item_name, w.item_type
+           FROM production_log pl
+           JOIN work_items w ON w.id = pl.work_item_id
+           WHERE pl.site_id=? AND pl.date=?
+           ORDER BY pl.created_at DESC''',
+        (sid, date)
+    ).fetchall()
+    conn.close()
+    return jsonify({
+        'date':    date,
+        'items':   [dict(i) for i in items],
+        'entries': [dict(l) for l in logs],
+    })
+
+@app.route('/api/sites/<int:sid>/production/save', methods=['POST'])
+def save_production_day(sid):
+    """Bir gün için kalem bazlı üretim kayıtları (toplu)."""
+    d = request.json or {}
+    date = d.get('date')
+    entries = d.get('entries', [])
+    notes = d.get('notes', '')
+    if not date:
+        return jsonify({'error': 'date required'}), 400
+    conn = get_db()
+    # O gün için mevcut log'ları sil → tekrar oluştur
+    conn.execute('DELETE FROM production_log WHERE site_id=? AND date=?', (sid, date))
+    # actual_qty'yi de eski toplamdan düşür sonra yenisini ekle — basitçe recompute
+    inserted = 0
+    for e in entries:
+        wid = int(e['work_item_id'])
+        qty = float(e.get('quantity') or 0)
+        if qty <= 0:
+            continue
+        conn.execute(
+            'INSERT INTO production_log (site_id, work_item_id, date, quantity, notes) VALUES (?,?,?,?,?)',
+            (sid, wid, date, qty, e.get('notes', notes))
+        )
+        inserted += 1
+    # Tüm work_items.actual_qty'yi log toplamından recompute et
+    conn.execute(
+        '''UPDATE work_items SET actual_qty = COALESCE(
+              (SELECT SUM(quantity) FROM production_log WHERE work_item_id = work_items.id), 0
+           ) WHERE site_id=?''',
+        (sid,)
+    )
+    conn.commit()
+    conn.close()
+    return jsonify({'ok': True, 'count': inserted})
+
+@app.route('/api/sites/<int:sid>/production/monthly', methods=['GET'])
+def get_production_monthly(sid):
+    """Aylık üretim agregatı (grafikler için)."""
+    month = request.args.get('month', datetime.now().strftime('%Y-%m'))
+    try:
+        year, mon = month.split('-')
+        year, mon = int(year), int(mon)
+    except Exception:
+        return jsonify({'error': 'invalid month'}), 400
+    import calendar
+    days_in_month = calendar.monthrange(year, mon)[1]
+    start = f'{year:04d}-{mon:02d}-01'
+    end   = f'{year:04d}-{mon:02d}-{days_in_month:02d}'
+
+    conn = get_db()
+    rows = conn.execute(
+        '''SELECT pl.date, pl.quantity, w.item_name, w.section_id
+           FROM production_log pl
+           JOIN work_items w ON w.id = pl.work_item_id
+           WHERE pl.site_id=? AND pl.date BETWEEN ? AND ?''',
+        (sid, start, end)
+    ).fetchall()
+    items = conn.execute(
+        'SELECT id, section_id, item_name, planned_qty, actual_qty FROM work_items WHERE site_id=? ORDER BY section_id, id',
+        (sid,)
+    ).fetchall()
+    conn.close()
+
+    # Aggregates
+    by_day_section = {}  # day -> section -> qty
+    by_item = {}         # item_name -> [day, qty]
+    daily_total = {}
+    for r in rows:
+        day = r['date'][-2:]
+        sec = r['section_id'] or 'diğer'
+        by_day_section.setdefault(day, {})
+        by_day_section[day][sec] = by_day_section[day].get(sec, 0) + (r['quantity'] or 0)
+        by_item.setdefault(r['item_name'], 0)
+        by_item[r['item_name']] += r['quantity'] or 0
+        daily_total[day] = daily_total.get(day, 0) + (r['quantity'] or 0)
+
+    return jsonify({
+        'month':         month,
+        'days_in_month': days_in_month,
+        'by_day_section': by_day_section,
+        'daily_total':    daily_total,
+        'by_item':        by_item,
+        'items':          [dict(i) for i in items],
+    })
+
+@app.route('/api/sites/<int:sid>/production/<int:lid>', methods=['DELETE'])
+def delete_production_entry(sid, lid):
+    conn = get_db()
+    conn.execute('DELETE FROM production_log WHERE id=? AND site_id=?', (lid, sid))
+    # actual_qty recompute
+    conn.execute(
+        '''UPDATE work_items SET actual_qty = COALESCE(
+              (SELECT SUM(quantity) FROM production_log WHERE work_item_id = work_items.id), 0
+           ) WHERE site_id=?''',
+        (sid,)
+    )
     conn.commit()
     conn.close()
     return jsonify({'ok': True})
