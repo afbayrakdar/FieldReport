@@ -686,6 +686,23 @@ input:focus,select:focus,textarea:focus{
 .beton-total-trips-lbl{font-size:0.68rem;color:var(--muted)}
 .beton-list{display:flex;flex-direction:column;gap:8px;margin-bottom:16px}
 
+/* ── TUTANAK ── */
+.tut-list{display:flex;flex-direction:column;gap:10px;margin-top:14px}
+.tut-empty{text-align:center;color:var(--muted);padding:40px 20px;font-size:0.88rem}
+.tut-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-sm);padding:14px 18px;cursor:pointer;transition:border-color 0.15s,background 0.15s}
+.tut-card:hover{border-color:rgba(59,130,246,0.5);background:rgba(59,130,246,0.04)}
+.tut-card-head{display:flex;align-items:center;gap:10px;margin-bottom:6px;flex-wrap:wrap}
+.tut-yazi-no{font-family:'Roboto Mono',monospace;font-size:0.74rem;font-weight:700;color:var(--primary);background:rgba(59,130,246,0.12);padding:3px 8px;border-radius:6px;letter-spacing:0.04em}
+.tut-date{font-size:0.74rem;color:var(--muted);font-weight:500}
+.tut-att-badge{font-size:0.7rem;color:var(--text2);background:var(--surface2);padding:2px 7px;border-radius:6px;display:inline-flex;align-items:center;gap:3px;margin-left:auto}
+.tut-att-badge i{color:var(--primary)}
+.tut-card-subject{font-size:0.92rem;color:var(--text);font-weight:600;margin-bottom:4px;line-height:1.35}
+.tut-card-firm{font-size:0.76rem;color:var(--text2);display:inline-flex;align-items:center;gap:5px;margin-bottom:6px}
+.tut-card-firm i{color:var(--muted)}
+.tut-card-decision{font-size:0.78rem;color:var(--text2);background:rgba(0,0,0,0.15);border-left:2px solid var(--primary);padding:6px 10px;border-radius:0 4px 4px 0;margin-top:6px;line-height:1.45;white-space:pre-wrap}
+.tut-att-row{display:flex;align-items:center;gap:8px;padding:6px 10px;background:var(--surface2);border:1px solid var(--border2);border-radius:6px;font-size:0.8rem}
+.tut-att-row:hover{border-color:var(--border)}
+
 /* ── BETON KPI KARTLARI ── */
 .beton-kpi-row{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin-bottom:18px}
 .beton-kpi-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-sm);padding:14px}
@@ -1885,8 +1902,70 @@ input:focus,select:focus,textarea:focus{
         <span class="tog-slider"></span>
       </label>
     </div>
+    <div class="module-row">
+      <div class="module-row-info">
+        <div class="module-row-label">Tutanak</div>
+        <div class="module-row-desc">Resmi yazışma kayıtları — yazı no, firma, konu, karar ve dosya/fotoğraf eki</div>
+      </div>
+      <label class="tog-wrap" style="margin-left:20px">
+        <input type="checkbox" id="modTutanakToggle" onchange="toggleModule('tutanak')">
+        <span class="tog-slider"></span>
+      </label>
+    </div>
     <div class="modal-footer">
       <button class="btn-ghost" onclick="closeModal('modalModules')">Kapat</button>
+    </div>
+  </div>
+</div>
+
+<!-- ── MODAL: TUTANAK EKLE/DÜZENLE ── -->
+<div class="modal-overlay" id="modalTutanakEntry">
+  <div class="modal modal-lg">
+    <div class="modal-title">
+      <span id="tutanakModalTitle">Tutanak Ekle</span>
+      <button class="modal-close" onclick="closeModal('modalTutanakEntry')"><i class="ph ph-x"></i></button>
+    </div>
+    <input type="hidden" id="tutId" value="">
+    <div class="form-row">
+      <div class="form-group">
+        <label>Yazı No</label>
+        <input type="text" id="tutYaziNo" placeholder="2026/045">
+      </div>
+      <div class="form-group">
+        <label>Tarih</label>
+        <input type="date" id="tutDate">
+      </div>
+    </div>
+    <div class="form-group">
+      <label>İlgili Firma</label>
+      <input type="text" id="tutCompany" placeholder="Firma / kurum adı" list="tutCompanyList">
+      <datalist id="tutCompanyList"></datalist>
+    </div>
+    <div class="form-group">
+      <label>Konu *</label>
+      <textarea id="tutSubject" rows="2" placeholder="Tutanağın konusu" style="resize:vertical"></textarea>
+    </div>
+    <div class="form-group">
+      <label>Karar / Sonuç <span style="color:var(--muted);font-weight:400">(opsiyonel)</span></label>
+      <textarea id="tutDecision" rows="3" placeholder="Alınan karar veya sonuç" style="resize:vertical"></textarea>
+    </div>
+    <div class="form-group">
+      <label>Not <span style="color:var(--muted);font-weight:400">(opsiyonel)</span></label>
+      <input type="text" id="tutNotes" placeholder="Ek açıklama">
+    </div>
+    <div class="form-group">
+      <label>Dosya / Fotoğraf Ekle <span style="color:var(--muted);font-weight:400">(opsiyonel, çoklu seçilebilir)</span></label>
+      <input type="file" id="tutFiles" multiple accept="image/*,.pdf,.doc,.docx,.xls,.xlsx,.txt"
+             style="color:var(--text);background:var(--surface2);border:1px solid var(--border);border-radius:6px;padding:8px;width:100%">
+    </div>
+    <div id="tutExistingAtts" style="display:none">
+      <div style="font-size:0.74rem;color:var(--muted);margin-bottom:6px">Mevcut Ekler:</div>
+      <div id="tutExistingAttsList" style="display:flex;flex-direction:column;gap:4px;margin-bottom:10px"></div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn-danger" id="tutDelBtn" onclick="deleteTutanakFromModal()" style="display:none">Sil</button>
+      <button class="btn-ghost" onclick="closeModal('modalTutanakEntry')">İptal</button>
+      <button class="btn-primary" onclick="submitTutanak()">Kaydet</button>
     </div>
   </div>
 </div>
@@ -2247,6 +2326,7 @@ function renderTabs() {
   if (S.modules?.beton)     OPTIONAL_TABS.push({ id: 'beton',    label: 'Beton'    });
   if (S.modules?.makine)    OPTIONAL_TABS.push({ id: 'makine',   label: 'Makine'   });
   if (S.modules?.depo)      OPTIONAL_TABS.push({ id: 'depo',     label: 'Depo'     });
+  if (S.modules?.tutanak)   OPTIONAL_TABS.push({ id: 'tutanak',  label: 'Tutanak'  });
   const END_TABS = [{ id: 'reports', label: 'Rapor' }];
   const allTabs = [...BASE_TABS, ...OPTIONAL_TABS, ...END_TABS];
   document.getElementById('detailTabs').innerHTML =
@@ -2298,6 +2378,9 @@ async function loadTabData(tab) {
   } else if (tab === 'depo') {
     if (!S.depo) S.depo = await api('GET', `/api/sites/${sid}/depo`);
     renderDepoTab();
+  } else if (tab === 'tutanak') {
+    S.tutanak = await api('GET', `/api/sites/${sid}/tutanak`);
+    renderTutanakTab();
   } else if (tab === 'reports') {
     const reportData = await api('GET', `/api/sites/${sid}/reports`);
     S.reports = Array.isArray(reportData?.reports) ? reportData.reports : [];
@@ -3411,6 +3494,7 @@ function openModulesModal() {
   document.getElementById('modBetonToggle').checked    = !!S.modules?.beton;
   document.getElementById('modMakineToggle').checked   = !!S.modules?.makine;
   document.getElementById('modDepoToggle').checked     = !!S.modules?.depo;
+  document.getElementById('modTutanakToggle').checked  = !!S.modules?.tutanak;
   openModal('modalModules');
 }
 
@@ -4298,6 +4382,188 @@ function openMakineAssetFromCard() {
     if (!S.makineAssets.find(x => x.id === aid)) S.makineAssets.push(a);
   }
   openMakineAsset(aid);
+}
+
+// ── TAB: TUTANAK ──────────────────────────────────────────────────────
+let tutanakSearch = '';
+
+function renderTutanakTab() {
+  const T       = S.tutanak || {};
+  const entries = T.entries || [];
+  const search  = (tutanakSearch || '').toLocaleLowerCase('tr-TR').trim();
+  const filtered = !search ? entries : entries.filter(e => {
+    const hay = [e.yazi_no, e.company, e.subject, e.decision, e.notes].join(' ').toLocaleLowerCase('tr-TR');
+    return hay.includes(search);
+  });
+
+  const MONTHS = ['Oca','Şub','Mar','Nis','May','Haz','Tem','Ağu','Eyl','Eki','Kas','Ara'];
+  function fmtTutDate(d) {
+    if (!d) return '—';
+    const [y, m, day] = d.split('-');
+    return `${parseInt(day)} ${MONTHS[parseInt(m)-1]} ${y}`;
+  }
+
+  const cardsHtml = !filtered.length
+    ? `<div class="tut-empty">
+         <div style="font-size:2.5rem;opacity:0.25;margin-bottom:12px"><i class="ph ph-files"></i></div>
+         ${entries.length ? 'Aramaya uyan tutanak bulunamadı.' : 'Henüz tutanak yok.'}<br><br>
+         ${!entries.length ? '<button class="btn-primary btn-sm" onclick="openTutanak()">+ Tutanak Ekle</button>' : ''}
+       </div>`
+    : `<div class="tut-list">
+        ${filtered.map(e => `
+          <div class="tut-card" onclick="openTutanak(${e.id})">
+            <div class="tut-card-head">
+              ${e.yazi_no ? `<span class="tut-yazi-no">${e.yazi_no}</span>` : ''}
+              <span class="tut-date">${fmtTutDate(e.date)}</span>
+              ${e.attachment_count > 0 ? `<span class="tut-att-badge"><i class="ph ph-paperclip"></i> ${e.attachment_count}</span>` : ''}
+            </div>
+            <div class="tut-card-subject">${e.subject || '—'}</div>
+            ${e.company ? `<div class="tut-card-firm"><i class="ph ph-buildings"></i> ${e.company}</div>` : ''}
+            ${e.decision ? `<div class="tut-card-decision">${e.decision.length > 200 ? e.decision.slice(0,200) + '…' : e.decision}</div>` : ''}
+          </div>
+        `).join('')}
+      </div>`;
+
+  document.getElementById('tabContent').innerHTML = `
+    <div class="puan-header">
+      <div style="position:relative;flex:1;max-width:420px">
+        <i class="ph ph-magnifying-glass" style="position:absolute;left:10px;top:50%;transform:translateY(-50%);color:var(--muted);font-size:0.9rem"></i>
+        <input type="text" id="tutSearchInput" placeholder="Yazı no, firma, konu, karar ara…"
+               value="${search}" oninput="onTutSearchInput(this.value)"
+               style="width:100%;padding:8px 10px 8px 32px;background:var(--surface2);border:1px solid var(--border);border-radius:8px;color:var(--text);font-size:0.86rem;outline:none">
+      </div>
+      <div style="font-size:0.78rem;color:var(--muted);margin-left:auto">${filtered.length}/${entries.length} kayıt</div>
+      <button class="btn-primary btn-sm" onclick="openTutanak()"><i class="ph ph-plus"></i> Tutanak Ekle</button>
+    </div>
+    ${cardsHtml}
+  `;
+}
+
+function onTutSearchInput(v) {
+  tutanakSearch = v || '';
+  // Sadece liste yenilensin (input focus'u kaybetmesin)
+  renderTutanakTab();
+  // focus geri ver
+  const inp = document.getElementById('tutSearchInput');
+  if (inp) { inp.focus(); inp.setSelectionRange(v.length, v.length); }
+}
+
+async function openTutanak(tid) {
+  // Datalist
+  document.getElementById('tutCompanyList').innerHTML =
+    (S.tutanak?.past_companies || []).map(c => `<option value="${c}">`).join('');
+
+  document.getElementById('tutId').value = tid || '';
+  document.getElementById('tutFiles').value = '';
+  document.getElementById('tutDelBtn').style.display = tid ? '' : 'none';
+
+  if (tid) {
+    const data = await api('GET', `/api/sites/${S.site.id}/tutanak/${tid}`);
+    document.getElementById('tutanakModalTitle').textContent = 'Tutanak Düzenle';
+    document.getElementById('tutYaziNo').value   = data.yazi_no  || '';
+    document.getElementById('tutDate').value     = data.date     || '';
+    document.getElementById('tutCompany').value  = data.company  || '';
+    document.getElementById('tutSubject').value  = data.subject  || '';
+    document.getElementById('tutDecision').value = data.decision || '';
+    document.getElementById('tutNotes').value    = data.notes    || '';
+    renderTutExistingAtts(data.attachments || []);
+  } else {
+    document.getElementById('tutanakModalTitle').textContent = 'Tutanak Ekle';
+    document.getElementById('tutYaziNo').value   = '';
+    document.getElementById('tutDate').value     = new Date().toISOString().slice(0,10);
+    document.getElementById('tutCompany').value  = '';
+    document.getElementById('tutSubject').value  = '';
+    document.getElementById('tutDecision').value = '';
+    document.getElementById('tutNotes').value    = '';
+    document.getElementById('tutExistingAtts').style.display = 'none';
+  }
+  openModal('modalTutanakEntry');
+}
+
+function renderTutExistingAtts(atts) {
+  const wrap = document.getElementById('tutExistingAtts');
+  const list = document.getElementById('tutExistingAttsList');
+  if (!atts.length) { wrap.style.display = 'none'; return; }
+  wrap.style.display = '';
+  const sid = S.site.id;
+  function fileIcon(mime, name) {
+    const m = (mime || '').toLowerCase();
+    const n = (name || '').toLowerCase();
+    if (m.startsWith('image/')) return 'ph-image';
+    if (m.includes('pdf'))      return 'ph-file-pdf';
+    if (n.endsWith('.doc') || n.endsWith('.docx') || m.includes('word')) return 'ph-file-doc';
+    if (n.endsWith('.xls') || n.endsWith('.xlsx') || m.includes('excel') || m.includes('spreadsheet')) return 'ph-file-xls';
+    return 'ph-file';
+  }
+  function fmtKB(bytes) {
+    if (!bytes) return '';
+    if (bytes < 1024) return `${bytes} B`;
+    if (bytes < 1024*1024) return `${(bytes/1024).toFixed(1)} KB`;
+    return `${(bytes/(1024*1024)).toFixed(1)} MB`;
+  }
+  list.innerHTML = atts.map(a => `
+    <div class="tut-att-row">
+      <i class="ph ${fileIcon(a.mimetype, a.filename)}" style="color:var(--primary)"></i>
+      <a href="/api/sites/${sid}/tutanak/attachments/${a.id}" target="_blank" download
+         style="flex:1;color:var(--text);text-decoration:none;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">
+         ${a.filename}
+      </a>
+      <span style="color:var(--muted);font-size:0.7rem">${fmtKB(a.file_size)}</span>
+      <button class="btn-ghost btn-xs" onclick="deleteTutAttachment(${a.id})" title="Eki sil"><i class="ph ph-trash"></i></button>
+    </div>
+  `).join('');
+}
+
+async function deleteTutAttachment(aid) {
+  if (!confirm('Bu ek silinsin mi?')) return;
+  await api('DELETE', `/api/sites/${S.site.id}/tutanak/attachments/${aid}`);
+  // Modaldaki listeyi yenile
+  const tid = document.getElementById('tutId').value;
+  if (tid) {
+    const data = await api('GET', `/api/sites/${S.site.id}/tutanak/${tid}`);
+    renderTutExistingAtts(data.attachments || []);
+  }
+  S.tutanak = await api('GET', `/api/sites/${S.site.id}/tutanak`);
+  toast('Ek silindi');
+}
+
+async function submitTutanak() {
+  const tid     = document.getElementById('tutId').value;
+  const subject = document.getElementById('tutSubject').value.trim();
+  if (!subject) { toast('Konu zorunlu', 'error'); return; }
+
+  const fd = new FormData();
+  fd.append('yazi_no',  document.getElementById('tutYaziNo').value.trim());
+  fd.append('date',     document.getElementById('tutDate').value);
+  fd.append('company',  document.getElementById('tutCompany').value.trim());
+  fd.append('subject',  subject);
+  fd.append('decision', document.getElementById('tutDecision').value.trim());
+  fd.append('notes',    document.getElementById('tutNotes').value.trim());
+  const files = document.getElementById('tutFiles').files;
+  for (const f of files) fd.append('attachments', f);
+
+  const url = tid
+    ? `/api/sites/${S.site.id}/tutanak/${tid}`
+    : `/api/sites/${S.site.id}/tutanak`;
+  const res = await fetch(url, { method: tid ? 'PUT' : 'POST', body: fd });
+  const json = await res.json();
+  if (!json.ok) { toast(json.error || 'Hata oluştu', 'error'); return; }
+
+  closeModal('modalTutanakEntry');
+  S.tutanak = await api('GET', `/api/sites/${S.site.id}/tutanak`);
+  renderTutanakTab();
+  toast(tid ? 'Tutanak güncellendi' : 'Tutanak eklendi');
+}
+
+async function deleteTutanakFromModal() {
+  const tid = document.getElementById('tutId').value;
+  if (!tid) return;
+  if (!confirm('Bu tutanak ve tüm ekleri silinsin mi?')) return;
+  await api('DELETE', `/api/sites/${S.site.id}/tutanak/${tid}`);
+  closeModal('modalTutanakEntry');
+  S.tutanak = await api('GET', `/api/sites/${S.site.id}/tutanak`);
+  renderTutanakTab();
+  toast('Tutanak silindi');
 }
 
 // ── TAB: DEPO ─────────────────────────────────────────────────────────

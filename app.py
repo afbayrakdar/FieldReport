@@ -70,8 +70,8 @@ _db_dir = os.path.dirname(DB_PATH)
 if _db_dir:
     os.makedirs(_db_dir, exist_ok=True)
 
-AVAILABLE_MODULES = ['puantaj', 'muhasebe', 'beton', 'makine', 'depo']
-REPORT_SUMMARY_OPTIONS = ['tasks', 'shipments', 'finance', 'puantaj', 'muhasebe', 'beton', 'makine', 'depo']
+AVAILABLE_MODULES = ['puantaj', 'muhasebe', 'beton', 'makine', 'depo', 'tutanak']
+REPORT_SUMMARY_OPTIONS = ['tasks', 'shipments', 'finance', 'puantaj', 'muhasebe', 'beton', 'makine', 'depo', 'tutanak']
 
 REPORT_MODULE_LABELS = {
     'tasks': 'Montaj',
@@ -82,6 +82,7 @@ REPORT_MODULE_LABELS = {
     'beton': 'Beton',
     'makine': 'Makine',
     'depo': 'Depo',
+    'tutanak': 'Tutanak',
 }
 
 DEFAULT_PUANTAJ_CATEGORIES = [
@@ -486,6 +487,32 @@ def migrate_db():
                 created_at  TEXT    DEFAULT (datetime('now','localtime')),
                 FOREIGN KEY (site_id)     REFERENCES sites(id)           ON DELETE CASCADE,
                 FOREIGN KEY (category_id) REFERENCES makine_categories(id) ON DELETE CASCADE
+            )''')
+    if 'tutanak_entries' not in tables:
+        conn.execute('''
+            CREATE TABLE tutanak_entries (
+                id          INTEGER PRIMARY KEY AUTOINCREMENT,
+                site_id     INTEGER NOT NULL,
+                yazi_no     TEXT    DEFAULT '',
+                date        TEXT    DEFAULT '',
+                company     TEXT    DEFAULT '',
+                subject     TEXT    NOT NULL,
+                decision    TEXT    DEFAULT '',
+                notes       TEXT    DEFAULT '',
+                created_at  TEXT    DEFAULT (datetime('now','localtime')),
+                FOREIGN KEY (site_id) REFERENCES sites(id) ON DELETE CASCADE
+            )''')
+    if 'tutanak_attachments' not in tables:
+        conn.execute('''
+            CREATE TABLE tutanak_attachments (
+                id          INTEGER PRIMARY KEY AUTOINCREMENT,
+                tutanak_id  INTEGER NOT NULL,
+                filename    TEXT    NOT NULL,
+                mimetype    TEXT    DEFAULT 'application/octet-stream',
+                file_data   BLOB    NOT NULL,
+                file_size   INTEGER DEFAULT 0,
+                created_at  TEXT    DEFAULT (datetime('now','localtime')),
+                FOREIGN KEY (tutanak_id) REFERENCES tutanak_entries(id) ON DELETE CASCADE
             )''')
     if 'makine_assets' not in tables:
         conn.execute('''
@@ -3006,6 +3033,162 @@ def get_makine_monthly(sid):
         'days_in_month': days_in_month,
         'assets':        result,
     })
+
+# ─── TUTANAK ───────────────────────────────────────────────────────────
+
+@app.route('/api/sites/<int:sid>/tutanak', methods=['GET'])
+def list_tutanak(sid):
+    conn = get_db()
+    rows = conn.execute(
+        '''SELECT t.id, t.yazi_no, t.date, t.company, t.subject, t.decision,
+                  t.notes, t.created_at,
+                  (SELECT COUNT(*) FROM tutanak_attachments WHERE tutanak_id = t.id) AS attachment_count
+           FROM tutanak_entries t
+           WHERE t.site_id=?
+           ORDER BY t.date DESC, t.id DESC''',
+        (sid,)
+    ).fetchall()
+    past_companies = [r['company'] for r in conn.execute(
+        "SELECT DISTINCT company FROM tutanak_entries WHERE site_id=? AND company != '' ORDER BY created_at DESC LIMIT 30",
+        (sid,)).fetchall()]
+    conn.close()
+    return jsonify({
+        'entries':        [dict(r) for r in rows],
+        'past_companies': past_companies,
+    })
+
+@app.route('/api/sites/<int:sid>/tutanak/<int:tid>', methods=['GET'])
+def get_tutanak(sid, tid):
+    conn = get_db()
+    row = conn.execute(
+        'SELECT * FROM tutanak_entries WHERE id=? AND site_id=?',
+        (tid, sid)
+    ).fetchone()
+    if not row:
+        conn.close()
+        return jsonify({'error': 'not found'}), 404
+    atts = conn.execute(
+        '''SELECT id, filename, mimetype, file_size, created_at
+           FROM tutanak_attachments WHERE tutanak_id=?
+           ORDER BY created_at ASC''',
+        (tid,)
+    ).fetchall()
+    conn.close()
+    d = dict(row)
+    d['attachments'] = [dict(a) for a in atts]
+    return jsonify(d)
+
+@app.route('/api/sites/<int:sid>/tutanak', methods=['POST'])
+def add_tutanak(sid):
+    # multipart/form-data: text fields + 'attachments[]' files
+    yazi_no  = (request.form.get('yazi_no') or '').strip()
+    date     = (request.form.get('date') or datetime.now().strftime('%Y-%m-%d')).strip()
+    company  = (request.form.get('company') or '').strip()
+    subject  = (request.form.get('subject') or '').strip()
+    decision = (request.form.get('decision') or '').strip()
+    notes    = (request.form.get('notes') or '').strip()
+    if not subject:
+        return jsonify({'ok': False, 'error': 'Konu zorunlu'}), 400
+
+    conn = get_db()
+    c = conn.cursor()
+    c.execute(
+        '''INSERT INTO tutanak_entries
+           (site_id, yazi_no, date, company, subject, decision, notes)
+           VALUES (?,?,?,?,?,?,?)''',
+        (sid, yazi_no, date, company, subject, decision, notes)
+    )
+    tid = c.lastrowid
+    # Dosya ekleri
+    files = request.files.getlist('attachments')
+    for f in files:
+        if not f or not f.filename:
+            continue
+        data = f.read()
+        c.execute(
+            '''INSERT INTO tutanak_attachments
+               (tutanak_id, filename, mimetype, file_data, file_size)
+               VALUES (?,?,?,?,?)''',
+            (tid, f.filename, f.mimetype or 'application/octet-stream', data, len(data))
+        )
+    conn.commit()
+    conn.close()
+    return jsonify({'ok': True, 'id': tid})
+
+@app.route('/api/sites/<int:sid>/tutanak/<int:tid>', methods=['PUT'])
+def update_tutanak(sid, tid):
+    # Sadece text alanlar (multipart). Dosyalar ayrı endpoint'ten eklenir.
+    yazi_no  = (request.form.get('yazi_no') or '').strip()
+    date     = (request.form.get('date') or '').strip()
+    company  = (request.form.get('company') or '').strip()
+    subject  = (request.form.get('subject') or '').strip()
+    decision = (request.form.get('decision') or '').strip()
+    notes    = (request.form.get('notes') or '').strip()
+    if not subject:
+        return jsonify({'ok': False, 'error': 'Konu zorunlu'}), 400
+    conn = get_db()
+    c = conn.cursor()
+    c.execute(
+        '''UPDATE tutanak_entries SET
+             yazi_no=?, date=?, company=?, subject=?, decision=?, notes=?
+           WHERE id=? AND site_id=?''',
+        (yazi_no, date, company, subject, decision, notes, tid, sid)
+    )
+    # Yeni dosyalar varsa ekle
+    files = request.files.getlist('attachments')
+    for f in files:
+        if not f or not f.filename:
+            continue
+        data = f.read()
+        c.execute(
+            '''INSERT INTO tutanak_attachments
+               (tutanak_id, filename, mimetype, file_data, file_size)
+               VALUES (?,?,?,?,?)''',
+            (tid, f.filename, f.mimetype or 'application/octet-stream', data, len(data))
+        )
+    conn.commit()
+    conn.close()
+    return jsonify({'ok': True})
+
+@app.route('/api/sites/<int:sid>/tutanak/<int:tid>', methods=['DELETE'])
+def delete_tutanak(sid, tid):
+    conn = get_db()
+    conn.execute('DELETE FROM tutanak_entries WHERE id=? AND site_id=?', (tid, sid))
+    conn.commit()
+    conn.close()
+    return jsonify({'ok': True})
+
+@app.route('/api/sites/<int:sid>/tutanak/attachments/<int:aid>', methods=['GET'])
+def download_tutanak_attachment(sid, aid):
+    conn = get_db()
+    row = conn.execute(
+        '''SELECT a.filename, a.mimetype, a.file_data
+           FROM tutanak_attachments a
+           JOIN tutanak_entries t ON t.id = a.tutanak_id
+           WHERE a.id=? AND t.site_id=?''',
+        (aid, sid)
+    ).fetchone()
+    conn.close()
+    if not row:
+        return jsonify({'error': 'not found'}), 404
+    return send_file(
+        io.BytesIO(row['file_data']),
+        mimetype=row['mimetype'] or 'application/octet-stream',
+        as_attachment=True,
+        download_name=row['filename']
+    )
+
+@app.route('/api/sites/<int:sid>/tutanak/attachments/<int:aid>', methods=['DELETE'])
+def delete_tutanak_attachment(sid, aid):
+    conn = get_db()
+    conn.execute(
+        '''DELETE FROM tutanak_attachments
+           WHERE id=? AND tutanak_id IN (SELECT id FROM tutanak_entries WHERE site_id=?)''',
+        (aid, sid)
+    )
+    conn.commit()
+    conn.close()
+    return jsonify({'ok': True})
 
 # ─── DEPO ──────────────────────────────────────────────────────────────
 
