@@ -243,6 +243,9 @@ button{cursor:pointer;font-family:inherit}
 .task-item-name{flex:1;font-size:0.82rem;color:var(--text2)}
 .task-pct-input{width:70px;background:var(--surface2);border:1px solid var(--border);color:var(--text);padding:5px 8px;border-radius:6px;font-size:0.82rem;font-weight:600;text-align:center;outline:none;transition:border 0.15s}
 .task-pct-input:focus{border-color:var(--primary)}
+.task-day-input{background:var(--surface2);border:1px solid var(--border);color:var(--sky);padding:5px 8px;border-radius:6px;font-size:0.82rem;font-weight:700;text-align:center;outline:none;transition:border 0.15s}
+.task-day-input:focus{border-color:var(--sky);background:rgba(14,165,233,0.05)}
+.task-day-input:not(:placeholder-shown){background:rgba(14,165,233,0.08);border-color:rgba(14,165,233,0.4)}
 .task-pct-bar{flex:1;height:4px;background:var(--bg);border-radius:2px;overflow:hidden}
 .task-pct-fill{height:100%;border-radius:2px;background:var(--primary);transition:width 0.3s}
 .task-pct-label{font-size:0.72rem;color:var(--muted);width:35px;text-align:right}
@@ -312,6 +315,8 @@ tr:hover td{background:rgba(59,130,246,0.04)}
 .bom-ship-date{display:flex;align-items:center;gap:5px;color:var(--text);font-weight:600;min-width:130px}
 .bom-ship-date i{color:var(--primary)}
 .bom-ship-num{font-size:0.7rem;font-weight:700;background:rgba(245,158,11,0.18);color:#f59e0b;padding:2px 7px;border-radius:6px;letter-spacing:0.04em}
+.bom-ship-tir{font-size:0.7rem;font-weight:700;background:rgba(59,130,246,0.18);color:#3b82f6;padding:2px 7px;border-radius:6px;letter-spacing:0.04em}
+.irs-tir-badge{font-size:0.7rem;font-weight:700;background:rgba(59,130,246,0.18);color:#3b82f6;padding:3px 8px;border-radius:6px;letter-spacing:0.04em}
 .bom-ship-waybill{display:flex;align-items:center;gap:5px;color:var(--text2);min-width:130px}
 .bom-ship-waybill i{color:var(--text2)}
 .bom-ship-plate{display:flex;align-items:center;gap:5px;color:var(--text2);font-family:'Roboto Mono',monospace;font-size:0.78rem;letter-spacing:0.04em;min-width:120px}
@@ -632,6 +637,9 @@ input:focus,select:focus,textarea:focus{
 .mak-part-sel:focus{border-color:var(--primary)}
 .mak-fuel-input{background:var(--surface2);border:1px solid var(--border);color:var(--text);padding:4px 6px;border-radius:6px;font-size:0.82rem;text-align:center;outline:none;width:60px}
 .mak-fuel-input:focus{border-color:var(--primary)}
+.mak-dt-input{background:var(--surface2);border:1px solid var(--border);color:var(--text2);padding:4px 6px;border-radius:6px;font-size:0.82rem;text-align:center;outline:none;width:60px}
+.mak-dt-input:focus{border-color:#ef4444}
+.mak-dt-input:not(:placeholder-shown){border-color:rgba(239,68,68,0.4);color:#ef4444}
 
 /* ── AYLIK ÖZET ── */
 .puan-monthly-tablewrap{overflow-x:auto;border:1px solid var(--border);border-radius:var(--radius-sm)}
@@ -685,6 +693,20 @@ input:focus,select:focus,textarea:focus{
 .beton-total-trips-num{font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:1.3rem;color:var(--text);line-height:1}
 .beton-total-trips-lbl{font-size:0.68rem;color:var(--muted)}
 .beton-list{display:flex;flex-direction:column;gap:8px;margin-bottom:16px}
+
+/* ── ÖZET MİNİ GRAFİKLER ── */
+.sum-mini-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:14px}
+.sum-mini-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-sm);padding:14px 18px}
+.sum-mini-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}
+.sum-mini-title{font-size:0.78rem;color:var(--text2);font-weight:700;text-transform:uppercase;letter-spacing:0.05em;display:flex;align-items:center;gap:6px}
+.sum-mini-val{font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:1.5rem;color:var(--text)}
+.sum-mini-bars{display:flex;gap:2px;align-items:flex-end;height:60px;padding:2px}
+.sum-mini-bar-col{flex:1;min-width:4px;height:100%;display:flex;align-items:flex-end;background:var(--surface2);border-radius:2px}
+.sum-mini-bar-fill{width:100%;background:linear-gradient(180deg,#0EA5E9,#3b82f6);border-radius:2px}
+.sum-mini-footer{font-size:0.7rem;color:var(--muted);margin-top:6px;text-align:right}
+.sum-issue-row{display:flex;flex-wrap:wrap;gap:6px}
+.sum-issue-pill{font-size:0.74rem;font-weight:700;padding:5px 10px;border-radius:6px;display:inline-flex;align-items:center;gap:5px}
+@media (max-width: 768px){.sum-mini-grid{grid-template-columns:1fr}}
 
 /* ── KONU TAKİBİ ── */
 .issue-filter-row{display:flex;align-items:center;gap:8px;margin-bottom:14px;flex-wrap:wrap}
@@ -1708,7 +1730,14 @@ input:focus,select:focus,textarea:focus{
           <option value="kg">Kg</option>
         </select>
       </div>
-      <div class="form-group"></div>
+      <div class="form-group">
+        <label>Sahaya Geliş</label>
+        <input type="date" id="maArrival">
+      </div>
+      <div class="form-group">
+        <label>Sahadan Çıkış</label>
+        <input type="date" id="maDeparture">
+      </div>
     </div>
     <div class="modal-footer">
       <button class="btn-danger" id="maDelBtn" onclick="deleteMakineAsset()" style="display:none">Sil</button>
@@ -2784,7 +2813,6 @@ function renderTabs() {
     { id: 'summary',    label: 'Özet' },
     { id: 'parameters', label: 'Parametreler' },
     { id: 'tasks',      label: 'Montaj' },
-    { id: 'production', label: 'Günlük İmalat' },
     { id: 'bom',        label: 'Sevkiyat' },
     { id: 'finans',     label: 'Finans' },
   ];
@@ -2810,21 +2838,25 @@ function renderTabs() {
 async function loadTabData(tab) {
   const sid = S.site.id;
   if (tab === 'summary') {
-    [S.workItems, S.finance] = await Promise.all([
+    const m = new Date().toISOString().slice(0,7);
+    [S.workItems, S.finance, S.summaryProd, S.summaryIssues] = await Promise.all([
       S.workItems ? Promise.resolve(S.workItems) : api('GET', `/api/sites/${sid}/work-items`),
-      S.finance   ? Promise.resolve(S.finance)   : api('GET', `/api/sites/${sid}/finance`)
+      S.finance   ? Promise.resolve(S.finance)   : api('GET', `/api/sites/${sid}/finance`),
+      api('GET', `/api/sites/${sid}/production/monthly?month=${m}`).catch(() => null),
+      api('GET', `/api/sites/${sid}/issues`).catch(() => null),
     ]);
     renderSummaryTab();
   } else if (tab === 'parameters') {
     S.parameters = await api('GET', `/api/sites/${sid}/parameters`);
     renderParametersTab();
-  } else if (tab === 'production') {
-    const date = S.productionDate || new Date().toISOString().slice(0,10);
-    S.production = await api('GET', `/api/sites/${sid}/production?date=${date}`);
-    S.productionDate = date;
-    renderProductionTab();
   } else if (tab === 'tasks') {
-    if (!S.workItems) S.workItems = await api('GET', `/api/sites/${sid}/work-items`);
+    const date = S.tasksDate || new Date().toISOString().slice(0,10);
+    S.tasksDate = date;
+    [S.workItems, S.production, S.productionMonth] = await Promise.all([
+      api('GET', `/api/sites/${sid}/work-items`),
+      api('GET', `/api/sites/${sid}/production?date=${date}`),
+      api('GET', `/api/sites/${sid}/production/monthly?month=${date.slice(0,7)}`),
+    ]);
     renderTasksTab();
   } else if (tab === 'bom') {
     if (S.shipments.length) renderBomTab();        // anında cache'den göster
@@ -3037,11 +3069,77 @@ function renderSummaryTab() {
       </div>
     </div>`;
 
+  // ── Mini Grafikler ──
+  const sp = S.summaryProd || {};
+  const byDay = sp.daily_total || {};
+  const daysIn = sp.days_in_month || 30;
+  const dailyVals = [];
+  for (let d = 1; d <= daysIn; d++) {
+    dailyVals.push(byDay[String(d).padStart(2,'0')] || 0);
+  }
+  const maxProd = Math.max(0, ...dailyVals);
+  const totalProd = dailyVals.reduce((a,b) => a+b, 0);
+  const MONTHS_TR = ['Ocak','Şubat','Mart','Nisan','Mayıs','Haziran',
+                      'Temmuz','Ağustos','Eylül','Ekim','Kasım','Aralık'];
+  const nowMo = new Date().getMonth();
+  const prodMiniCard = `
+    <div class="sum-mini-card">
+      <div class="sum-mini-header">
+        <span class="sum-mini-title"><i class="ph ph-chart-line-up"></i> Bu Ay Üretim</span>
+        <span class="sum-mini-val">${fmt(totalProd, 0)}</span>
+      </div>
+      ${maxProd > 0 ? `
+        <div class="sum-mini-bars">
+          ${dailyVals.map((v, i) => {
+            const h = maxProd > 0 ? (v / maxProd) * 100 : 0;
+            return `<div class="sum-mini-bar-col" title="${i+1}: ${fmt(v,0)}">
+              ${v > 0 ? `<div class="sum-mini-bar-fill" style="height:${h}%"></div>` : ''}
+            </div>`;
+          }).join('')}
+        </div>
+        <div class="sum-mini-footer">${MONTHS_TR[nowMo]} · ${dailyVals.filter(v => v > 0).length} aktif gün</div>
+      ` : `<div style="color:var(--muted);font-size:0.78rem;padding:12px 0;text-align:center">Henüz üretim girişi yok</div>`}
+    </div>`;
+
+  // Konu Takibi Mini
+  const issuesAll = (S.summaryIssues?.entries) || [];
+  const issueStats = { urgent: 0, high: 0, normal: 0, open_total: 0 };
+  issuesAll.forEach(i => {
+    if (i.status !== 'closed') {
+      issueStats[i.priority] = (issueStats[i.priority] || 0) + 1;
+      issueStats.open_total++;
+    }
+  });
+  const issueMiniCard = `
+    <div class="sum-mini-card" style="cursor:pointer" onclick="switchTab('issues')">
+      <div class="sum-mini-header">
+        <span class="sum-mini-title"><i class="ph ph-flag"></i> Açık Konular</span>
+        <span class="sum-mini-val">${issueStats.open_total}</span>
+      </div>
+      ${issueStats.open_total > 0 ? `
+        <div class="sum-issue-row">
+          ${issueStats.urgent > 0 ? `<div class="sum-issue-pill" style="background:rgba(239,68,68,0.15);color:#ef4444">
+            <i class="ph ph-warning-octagon"></i> ${issueStats.urgent} Çok Acil
+          </div>` : ''}
+          ${issueStats.high > 0 ? `<div class="sum-issue-pill" style="background:rgba(245,158,11,0.15);color:#f59e0b">
+            <i class="ph ph-warning"></i> ${issueStats.high} Acil
+          </div>` : ''}
+          ${issueStats.normal > 0 ? `<div class="sum-issue-pill" style="background:rgba(59,130,246,0.15);color:#3b82f6">
+            <i class="ph ph-info"></i> ${issueStats.normal} Önemli
+          </div>` : ''}
+        </div>
+      ` : `<div style="color:var(--muted);font-size:0.78rem;padding:12px 0;text-align:center">Tüm konular kapalı 👍</div>`}
+    </div>`;
+
   document.getElementById('tabContent').innerHTML = `
     <div class="summary-3col">
       ${kurulumCard}
       ${sevkiyatCard}
       ${finansCard}
+    </div>
+    <div class="sum-mini-grid">
+      ${prodMiniCard}
+      ${issueMiniCard}
     </div>
   `;
 }
@@ -3052,25 +3150,45 @@ function renderTasksTab() {
   const sid = S.site.id;
   if (!wi) { document.getElementById('tabContent').innerHTML = '<div class="loader">Yükleniyor…</div>'; return; }
 
-  // bugün bu oturumda eklenen miktarları item id'ye göre topla
-  const todayMap = {};
-  S.todayEntries.forEach(e => {
-    if (e.mode === 'delta') todayMap[e.id] = (todayMap[e.id] || 0) + e.value;
+  const date = S.tasksDate || new Date().toISOString().slice(0,10);
+  // Production gün verisinden item_id -> bugünkü qty map'i
+  const dayMap = {};
+  (S.production?.items || []).forEach(it => {
+    if (it.today_qty > 0) dayMap[it.id] = it.today_qty;
   });
+
+  const MONTHS = ['Ocak','Şubat','Mart','Nisan','Mayıs','Haziran',
+                  'Temmuz','Ağustos','Eylül','Ekim','Kasım','Aralık'];
+  const [yy, mm, dd] = date.split('-');
+  const dateLabel = `${parseInt(dd)} ${MONTHS[parseInt(mm)-1]} ${yy}`;
+  const isToday = date === new Date().toISOString().slice(0,10);
+  const dayColLabel = isToday ? 'Bugün' : parseInt(dd) + ' ' + MONTHS[parseInt(mm)-1].slice(0,3);
 
   // grid tanımları
   const isMobile  = window.innerWidth < 640;
-  const HDR_GRID  = isMobile ? '1fr 72px 80px 40px 28px' : '1fr 72px 82px 88px 68px 44px 28px';
+  const HDR_GRID  = isMobile ? '1fr 70px 78px 40px 28px' : '1fr 72px 82px 88px 68px 44px 28px';
   const ROW_GRID  = HDR_GRID;
 
   document.getElementById('tabContent').innerHTML = `
     <div class="tasks-toolbar">
-      <button class="btn-primary btn-sm" onclick="openWorkEntryModal()"><i class="ph ph-chart-bar"></i> Veri Ekle</button>
-      <a href="/api/sites/${sid}/work-items/template" class="btn-ghost btn-sm" download><i class="ph ph-download-simple"></i> Şablon İndir</a>
-      <button class="btn-ghost btn-sm" onclick="document.getElementById('workItemsUpload').click()"><i class="ph ph-upload-simple"></i> Excel Yükle</button>
-      <input type="file" id="workItemsUpload" accept=".xlsx,.xls" style="display:none"
-             onchange="uploadWorkItems(${sid}, this)">
+      <div class="puan-date-nav">
+        <button class="btn-ghost btn-sm" onclick="tasksShift(-1)"><i class="ph ph-caret-left"></i></button>
+        <span class="puan-date-display">${dateLabel}${isToday ? ' (Bugün)' : ''}</span>
+        <button class="btn-ghost btn-sm" onclick="tasksShift(1)"><i class="ph ph-caret-right"></i></button>
+        <input type="date" id="tasksDatePicker" value="${date}"
+               onchange="tasksGoDate(this.value)"
+               style="opacity:0;position:absolute;pointer-events:none;width:0;height:0">
+        <button class="btn-ghost btn-sm" style="padding:5px 8px"
+                onclick="document.getElementById('tasksDatePicker').showPicker?.() || document.getElementById('tasksDatePicker').click()"><i class="ph ph-calendar-blank"></i></button>
+      </div>
+      <div style="display:flex;gap:6px;margin-left:auto;flex-wrap:wrap">
+        <a href="/api/sites/${sid}/work-items/template" class="btn-ghost btn-sm" download><i class="ph ph-download-simple"></i> Şablon</a>
+        <button class="btn-ghost btn-sm" onclick="document.getElementById('workItemsUpload').click()"><i class="ph ph-upload-simple"></i> Excel</button>
+        <input type="file" id="workItemsUpload" accept=".xlsx,.xls" style="display:none"
+               onchange="uploadWorkItems(${sid}, this)">
+      </div>
     </div>
+
     ${WORK_SECTIONS.map(sec => {
       const sd    = wi.sections[sec.id] || { items: [], progress: 0 };
       const items = sd.items || [];
@@ -3090,7 +3208,7 @@ function renderTasksTab() {
                 <div style="display:grid;grid-template-columns:${HDR_GRID};gap:8px;padding:0 0 7px;border-bottom:1px solid rgba(255,255,255,0.07);margin-bottom:4px;align-items:end">
                   <div class="wi-hdr">İş Kalemi</div>
                   <div class="wi-hdr wi-hdr-c">Plan</div>
-                  ${!isMobile ? `<div class="wi-hdr wi-hdr-c" style="color:var(--sky)">Bugün</div>` : ''}
+                  ${!isMobile ? `<div class="wi-hdr wi-hdr-c" style="color:var(--sky)">${dayColLabel}</div>` : ''}
                   <div class="wi-hdr wi-hdr-c">Yapılan</div>
                   ${!isMobile ? `<div class="wi-hdr wi-hdr-c">Kalan</div>` : ''}
                   <div class="wi-hdr wi-hdr-c">%</div>
@@ -3112,7 +3230,7 @@ function renderTasksTab() {
                       <button class="fpayment-del" onclick="deleteWorkItem(${it.id})" title="Sil"><i class="ph ph-x"></i></button>
                     </div>`;
                   }
-                  const todayQty  = todayMap[it.id] || 0;
+                  const dayQty    = dayMap[it.id] || '';
                   const remaining = Math.max(0, (it.planned_qty || 0) - (it.actual_qty || 0));
                   const pct       = it.progress || 0;
                   return `
@@ -3122,8 +3240,11 @@ function renderTasksTab() {
                     </div>
                     <input class="task-pct-input" style="width:100%;text-align:center;font-size:0.82rem" type="number"
                            id="wi_plan_${it.id}" value="${fmt(it.planned_qty,0)}" min="0" placeholder="0"
-                           title="Planlanan miktarı düzenleyin, sonra Planı Kaydet">
-                    ${!isMobile ? `<div class="wi-today-cell">${todayQty > 0 ? `+${fmt(todayQty,0)}` : '—'}</div>` : ''}
+                           title="Planlanan miktarı düzenleyin">
+                    ${!isMobile ? `
+                      <input class="task-day-input" type="number" min="0" step="0.5" placeholder="0"
+                             data-wid="${it.id}" value="${dayQty}"
+                             style="width:100%;text-align:center;font-size:0.82rem">` : ''}
                     <div style="text-align:center;font-weight:700;color:var(--primary);font-size:0.88rem;padding:5px 0">${fmt(it.actual_qty,0)}</div>
                     ${!isMobile ? `<div style="text-align:center;color:var(--muted);font-size:0.82rem;padding:5px 0">${fmt(remaining,0)}</div>` : ''}
                     <div style="text-align:center;font-size:0.78rem;font-weight:700;color:${pct>=100?'var(--success)':'var(--text2)'}">%${fmt(pct,0)}</div>
@@ -3133,11 +3254,153 @@ function renderTasksTab() {
           </div>
         </div>`;
     }).join('')}
-    <div class="save-bar">
-      <button class="btn-primary" onclick="savePlannedQty()"><i class="ph ph-floppy-disk"></i> Planı Kaydet</button>
+
+    <div class="save-bar" style="gap:8px">
+      <button class="btn-ghost" onclick="savePlannedQty()"><i class="ph ph-floppy-disk"></i> Planı Kaydet</button>
+      <button class="btn-primary" onclick="saveTasksDayProduction()"><i class="ph ph-check"></i> ${isToday ? 'Bugünü' : 'Günü'} Kaydet</button>
     </div>
-    ${renderTodayEntriesPanel()}
+
+    <div class="puan-detail-section">
+      <div class="puan-detail-header">
+        <h3 class="puan-detail-title">Aylık Üretim Grafiği</h3>
+        <div style="display:flex;gap:8px;align-items:center">
+          <button class="btn-ghost btn-sm" onclick="tasksMonthShift(-1)"><i class="ph ph-caret-left"></i></button>
+          <span id="tasksMonthLabel" style="font-weight:600">${MONTHS[parseInt(mm)-1]} ${yy}</span>
+          <button class="btn-ghost btn-sm" onclick="tasksMonthShift(1)"><i class="ph ph-caret-right"></i></button>
+        </div>
+      </div>
+      <div id="tasksMonthlyWrap"></div>
+    </div>
   `;
+
+  renderTasksMonthlyChart();
+}
+
+async function tasksShift(delta) {
+  const d = new Date((S.tasksDate || new Date().toISOString().slice(0,10)) + 'T12:00:00');
+  d.setDate(d.getDate() + delta);
+  tasksGoDate(d.toISOString().slice(0,10));
+}
+
+async function tasksGoDate(date) {
+  S.tasksDate = date;
+  const sid = S.site.id;
+  S.production = await api('GET', `/api/sites/${sid}/production?date=${date}`);
+  renderTasksTab();
+}
+
+let tasksMonth = null;
+function tasksMonthShift(delta) {
+  const m = tasksMonth || (S.tasksDate || new Date().toISOString().slice(0,10)).slice(0,7);
+  const [y, mo] = m.split('-').map(Number);
+  const d = new Date(y, mo - 1 + delta, 1);
+  tasksMonth = `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`;
+  renderTasksMonthlyChart();
+}
+
+async function renderTasksMonthlyChart() {
+  const sid = S.site.id;
+  const month = tasksMonth || (S.tasksDate || new Date().toISOString().slice(0,10)).slice(0,7);
+  tasksMonth = month;
+  const MONTHS = ['Ocak','Şubat','Mart','Nisan','Mayıs','Haziran',
+                  'Temmuz','Ağustos','Eylül','Ekim','Kasım','Aralık'];
+  const [y, mo] = month.split('-').map(Number);
+  const label = document.getElementById('tasksMonthLabel');
+  if (label) label.textContent = `${MONTHS[mo-1]} ${y}`;
+
+  const data = await api('GET', `/api/sites/${sid}/production/monthly?month=${month}`);
+  const days = data.days_in_month || 30;
+  const byDaySec = data.by_day_section || {};
+  const byItem = data.by_item || {};
+  const dailyTotal = data.daily_total || {};
+  const sections = Array.from(new Set(Object.values(byDaySec).flatMap(d => Object.keys(d))));
+  const maxDaily = Math.max(0, ...Object.values(dailyTotal));
+  const wrap = document.getElementById('tasksMonthlyWrap');
+  if (!wrap) return;
+
+  if (!sections.length || maxDaily === 0) {
+    wrap.innerHTML = `<div style="color:var(--muted);text-align:center;padding:20px">Bu ay için üretim kaydı yok.</div>`;
+    return;
+  }
+
+  const dailyBarsHtml = `
+    <div class="prod-chart-box">
+      <div class="beton-chart-title">Günlük Üretim (Bölüm Bazlı)</div>
+      <div class="prod-stacked-wrap">
+        <div class="prod-stacked-bars">
+          ${Array.from({length: days}, (_, i) => i + 1).map(d => {
+            const key = String(d).padStart(2,'0');
+            const dayData = byDaySec[key] || {};
+            const total = dailyTotal[key] || 0;
+            const heightPct = maxDaily > 0 ? (total / maxDaily) * 100 : 0;
+            return `
+              <div class="prod-day-col" title="${d}: ${fmt(total)}">
+                <div class="prod-stacked-bar" style="height:${heightPct}%">
+                  ${sections.map(sec => {
+                    const v = dayData[sec] || 0;
+                    if (v === 0) return '';
+                    const pct = total > 0 ? (v / total) * 100 : 0;
+                    return `<div class="prod-stack-seg" style="height:${pct}%;background:${sectionColor(sec)}" title="${sectionLabel(sec)}: ${fmt(v)}"></div>`;
+                  }).join('')}
+                </div>
+                <div class="prod-day-num">${d}</div>
+              </div>`;
+          }).join('')}
+        </div>
+        <div class="prod-legend">
+          ${sections.map(sec => `
+            <div class="prod-legend-item">
+              <span class="prod-legend-dot" style="background:${sectionColor(sec)}"></span>
+              <span>${sectionLabel(sec)}</span>
+            </div>`).join('')}
+        </div>
+      </div>
+    </div>`;
+
+  const sortedItems = Object.entries(byItem).sort((a,b) => b[1] - a[1]).slice(0, 8);
+  const maxItem = sortedItems[0]?.[1] || 0;
+  const topItemsHtml = sortedItems.length ? `
+    <div class="prod-chart-box">
+      <div class="beton-chart-title">Bu Ay En Çok Üretim Yapılan Kalemler</div>
+      <div class="beton-hbar-list">
+        ${sortedItems.map(([name, qty]) => {
+          const w = maxItem > 0 ? (qty / maxItem) * 100 : 0;
+          return `
+            <div class="beton-hbar-row">
+              <div class="beton-hbar-name">${name}</div>
+              <div class="beton-hbar-track">
+                <div class="beton-hbar-fill" style="width:${w}%"></div>
+              </div>
+              <div class="beton-hbar-val">${fmt(qty)}</div>
+            </div>`;
+        }).join('')}
+      </div>
+    </div>` : '';
+
+  wrap.innerHTML = dailyBarsHtml + topItemsHtml;
+}
+
+async function saveTasksDayProduction() {
+  const sid = S.site.id;
+  const date = S.tasksDate || new Date().toISOString().slice(0,10);
+  const entries = [];
+  document.querySelectorAll('.task-day-input').forEach(inp => {
+    const wid = parseInt(inp.dataset.wid);
+    const qty = parseFloat(inp.value);
+    if (!isNaN(qty) && qty > 0) {
+      entries.push({ work_item_id: wid, quantity: qty });
+    }
+  });
+  await api('POST', `/api/sites/${sid}/production/save`, { date, entries });
+  // Yenile
+  [S.workItems, S.production] = await Promise.all([
+    api('GET', `/api/sites/${sid}/work-items`),
+    api('GET', `/api/sites/${sid}/production?date=${date}`),
+  ]);
+  S.site = await api('GET', `/api/sites/${sid}`);
+  renderTasksTab();
+  if (typeof renderDetailHero === 'function') renderDetailHero();
+  toast(`${entries.length} kalem kaydedildi`);
 }
 
 function renderTodayEntriesPanel() {
@@ -3686,6 +3949,7 @@ const PUAN_STATUS_OPTS = [
   { val: '',                label: '—',                   color: '#6b7280' },
   { val: 'worked',          label: 'Çalıştı',             color: '#10b981' },
   { val: 'paid_leave',      label: 'Ücretli İzin',        color: '#3b82f6' },
+  { val: 'annual_leave',    label: 'Yıllık İzin',         color: '#0ea5e9' },
   { val: 'unpaid_leave',    label: 'Ücretsiz İzin',       color: '#f59e0b' },
   { val: 'sick',            label: 'Raporlu',             color: '#a855f7' },
   { val: 'absent',          label: 'Gelmedi',             color: '#ef4444' },
@@ -3879,7 +4143,7 @@ async function loadAndRenderPuanMonthly() {
   }
 
   const STATUS_CHAR = {
-    worked: 'Ç', paid_leave: 'Üİ', unpaid_leave: 'ÜZ',
+    worked: 'Ç', paid_leave: 'Üİ', annual_leave: 'Yİ', unpaid_leave: 'ÜZ',
     sick: 'R', absent: 'G', holiday_worked: 'T',
   };
 
@@ -3923,11 +4187,162 @@ async function loadAndRenderPuanMonthly() {
         </tbody>
       </table>
       <div style="font-size:0.7rem;color:var(--muted);margin-top:8px">
-        <strong>Ç</strong> Çalıştı · <strong>Üİ</strong> Ücretli İzin · <strong>ÜZ</strong> Ücretsiz İzin ·
+        <strong>Ç</strong> Çalıştı · <strong>Üİ</strong> Ücretli İzin · <strong>Yİ</strong> Yıllık İzin · <strong>ÜZ</strong> Ücretsiz İzin ·
         <strong>R</strong> Raporlu · <strong>G</strong> Gelmedi · <strong>T</strong> Resmi Tatil Çalıştı · <strong>FM</strong> Fazla Mesai (saat)
       </div>
-    </div>`;
+    </div>
+    ${renderPuanCharts(persons, days)}`;
   document.getElementById('puanMonthlyWrap').innerHTML = html;
+}
+
+function renderPuanCharts(persons, daysInMonth) {
+  if (!persons.length) return '';
+
+  // 1) Günlük çalışan sayısı (line chart) - her gün için worked + holiday_worked olan kişi
+  const dailyActive = {};
+  for (let d = 1; d <= daysInMonth; d++) {
+    dailyActive[d] = 0;
+  }
+  persons.forEach(p => {
+    (p.days || []).forEach(dd => {
+      if (dd.status === 'worked' || dd.status === 'holiday_worked') {
+        const day = parseInt(dd.date.slice(-2));
+        dailyActive[day] = (dailyActive[day] || 0) + 1;
+      }
+    });
+  });
+  const dailyVals = Object.values(dailyActive);
+  const maxDaily = Math.max(0, ...dailyVals);
+  const avgDaily = dailyVals.filter(v => v > 0).reduce((a,b) => a+b, 0) /
+                   Math.max(1, dailyVals.filter(v => v > 0).length);
+
+  // 2) Statü dağılımı (donut)
+  const statusTotals = {worked: 0, paid_leave: 0, annual_leave: 0, unpaid_leave: 0, sick: 0, absent: 0, holiday_worked: 0};
+  persons.forEach(p => {
+    Object.keys(statusTotals).forEach(k => {
+      statusTotals[k] += (p.counts && p.counts[k]) || 0;
+    });
+  });
+  const statusColors = {
+    worked: '#10b981', paid_leave: '#3b82f6', annual_leave: '#0ea5e9',
+    unpaid_leave: '#f59e0b', sick: '#a855f7', absent: '#ef4444', holiday_worked: '#06b6d4',
+  };
+  const statusLabels = {
+    worked: 'Çalıştı', paid_leave: 'Ücretli İzin', annual_leave: 'Yıllık İzin',
+    unpaid_leave: 'Ücretsiz İzin', sick: 'Raporlu', absent: 'Gelmedi', holiday_worked: 'Resmi Tatil Çalıştı',
+  };
+
+  // 3) Firma bazında işçi-gün toplam
+  const firmTotals = {};
+  persons.forEach(p => {
+    const firm = p.entity_name || 'Belirtilmemiş';
+    const wd = (p.counts?.worked || 0) + (p.counts?.holiday_worked || 0);
+    firmTotals[firm] = (firmTotals[firm] || 0) + wd;
+  });
+
+  // Line chart SVG
+  const lineHtml = maxDaily > 0 ? `
+    <div class="prod-chart-box">
+      <div class="beton-chart-title">Günlük Aktif Çalışan Sayısı (Ort: ${avgDaily.toFixed(1)} kişi/gün)</div>
+      ${renderLineChartSvg(dailyVals, '#10b981')}
+    </div>` : '';
+
+  // Donut
+  const donutData = Object.fromEntries(
+    Object.entries(statusTotals).filter(([_, v]) => v > 0)
+      .map(([k, v]) => [statusLabels[k], v])
+  );
+  const donutColors = Object.entries(statusTotals).filter(([_, v]) => v > 0).map(([k]) => statusColors[k]);
+  const donutHtml = Object.values(donutData).reduce((a,b)=>a+b,0) > 0 ? `
+    <div class="prod-chart-box">
+      <div class="beton-chart-title">Statü Dağılımı (kişi-gün)</div>
+      ${renderDonutChartCustom(donutData, donutColors)}
+    </div>` : '';
+
+  // Firm bar
+  const firmRows = Object.entries(firmTotals).filter(([_, v]) => v > 0).sort((a,b) => b[1] - a[1]);
+  const maxFirm = firmRows[0]?.[1] || 0;
+  const firmHtml = firmRows.length ? `
+    <div class="prod-chart-box">
+      <div class="beton-chart-title">Firma Bazında İşçi-Gün</div>
+      <div class="beton-hbar-list">
+        ${firmRows.map(([k, v]) => {
+          const w = maxFirm > 0 ? (v / maxFirm) * 100 : 0;
+          return `<div class="beton-hbar-row">
+            <div class="beton-hbar-name">${k}</div>
+            <div class="beton-hbar-track"><div class="beton-hbar-fill" style="width:${w}%"></div></div>
+            <div class="beton-hbar-val">${v}</div>
+          </div>`;
+        }).join('')}
+      </div>
+    </div>` : '';
+
+  return `<div style="margin-top:16px">${lineHtml}<div class="beton-charts-grid">${donutHtml}${firmHtml}</div></div>`;
+}
+
+// Genel amaçlı SVG line chart
+function renderLineChartSvg(values, color) {
+  const W = 600, H = 120, P = 20;
+  const innerW = W - 2*P, innerH = H - 2*P;
+  const max = Math.max(1, ...values);
+  const n = values.length;
+  const step = innerW / Math.max(1, n - 1);
+  const points = values.map((v, i) => {
+    const x = P + i * step;
+    const y = P + innerH - (v / max) * innerH;
+    return { x, y, v, i };
+  });
+  const path = points.map((p, i) => `${i === 0 ? 'M' : 'L'} ${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join(' ');
+  const area = `${path} L ${P + innerW} ${P + innerH} L ${P} ${P + innerH} Z`;
+  return `
+    <svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" style="width:100%;height:160px;display:block">
+      <defs>
+        <linearGradient id="lcg-${color.slice(1)}" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="${color}" stop-opacity="0.35"/>
+          <stop offset="100%" stop-color="${color}" stop-opacity="0"/>
+        </linearGradient>
+      </defs>
+      <path d="${area}" fill="url(#lcg-${color.slice(1)})"/>
+      <path d="${path}" fill="none" stroke="${color}" stroke-width="2"/>
+      ${points.map(p => `<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="2.5" fill="${color}">
+        <title>Gün ${p.i+1}: ${p.v}</title>
+      </circle>`).join('')}
+      ${[0, Math.round(max/2), max].map(yv => {
+        const y = P + innerH - (yv / max) * innerH;
+        return `<text x="2" y="${y+3}" font-size="9" fill="#6b7280">${yv}</text>`;
+      }).join('')}
+    </svg>`;
+}
+
+// Genel donut (beton'dakine alternatif, renkleri dışarıdan veriyor)
+function renderDonutChartCustom(data, colors) {
+  const entries = Object.entries(data);
+  if (!entries.length) return '<div style="color:var(--muted);text-align:center;padding:20px">Veri yok</div>';
+  const total = entries.reduce((a, [_, v]) => a + v, 0);
+  let cum = 0;
+  const stops = entries.map(([_, v], i) => {
+    const start = (cum / total) * 360;
+    cum += v;
+    const end = (cum / total) * 360;
+    return `${colors[i] || '#888'} ${start}deg ${end}deg`;
+  }).join(', ');
+  return `
+    <div class="beton-donut-wrap">
+      <div class="beton-donut" style="background:conic-gradient(${stops})">
+        <div class="beton-donut-center">
+          <div class="beton-donut-total">${total}</div>
+          <div class="beton-donut-unit">toplam</div>
+        </div>
+      </div>
+      <div class="beton-donut-legend">
+        ${entries.map(([k, v], i) => `
+          <div class="beton-legend-item">
+            <span class="beton-legend-dot" style="background:${colors[i] || '#888'}"></span>
+            <span class="beton-legend-name">${k}</span>
+            <span class="beton-legend-val">${v} <span style="color:var(--muted)">(%${Math.round(v/total*100)})</span></span>
+          </div>`).join('')}
+      </div>
+    </div>`;
 }
 
 // ── PUANTAJ PERSONEL KART (salt-okunur detay) ─────────────────────────
@@ -4625,6 +5040,7 @@ async function renderMakDetailTable() {
             <th>Durum</th>
             <th>Gün</th>
             <th>Yakıt</th>
+            <th title="Arıza/çalışmadığı saat">Arıza (h)</th>
             <th></th>
           </tr>
         </thead>
@@ -4659,6 +5075,12 @@ async function renderMakDetailTable() {
                 <span style="font-size:0.7rem;color:var(--muted);margin-left:3px">${a.fuel_unit || 'L'}</span>
               </td>
               <td>
+                <input type="number" class="mak-dt-input" data-aid="${a.id}"
+                       min="0" step="0.25" placeholder="0"
+                       value="${a.downtime_hours || ''}"
+                       title="Arıza/çalışmadığı saat">
+              </td>
+              <td>
                 <button class="btn-ghost btn-xs" onclick="openMakineAsset(${a.id})" title="Düzenle"><i class="ph ph-pencil"></i></button>
               </td>
             </tr>`;
@@ -4688,7 +5110,8 @@ async function saveMakineAssetDays() {
     const aid    = parseInt(sel.dataset.aid);
     const part   = document.querySelector(`.mak-part-sel[data-aid="${aid}"]`)?.value || 'full';
     const fuel   = parseFloat(document.querySelector(`.mak-fuel-input[data-aid="${aid}"]`)?.value || 0) || 0;
-    updates.push({ asset_id: aid, status: sel.value, day_part: part, fuel_amount: fuel });
+    const dt     = parseFloat(document.querySelector(`.mak-dt-input[data-aid="${aid}"]`)?.value || 0) || 0;
+    updates.push({ asset_id: aid, status: sel.value, day_part: part, fuel_amount: fuel, downtime_hours: dt });
   });
   await api('POST', `/api/sites/${sid}/makine/assets/day-status`, { date, updates });
   // Üst tablo otomatik yenilensin
@@ -4717,6 +5140,8 @@ function openMakineAsset(aid) {
   document.getElementById('maPlate').value     = a?.plate         || '';
   document.getElementById('maOperator').value  = a?.operator_name || '';
   document.getElementById('maFuelUnit').value  = a?.fuel_unit     || 'L';
+  document.getElementById('maArrival').value   = a?.arrival_date  || '';
+  document.getElementById('maDeparture').value = a?.departure_date || '';
   eSel.value = a ? `${a.entity_type}_${a.entity_id}` : 'own_0';
   cSel.value = a?.category_id ? String(a.category_id) : '';
   openModal('modalMakineAsset');
@@ -4733,10 +5158,12 @@ async function submitMakineAsset() {
     entity_id:     parseInt(eid),
     category_id:   parseInt(document.getElementById('maCategory').value) || null,
     name,
-    model:         document.getElementById('maModel').value.trim(),
-    plate:         document.getElementById('maPlate').value.trim().toUpperCase(),
-    operator_name: document.getElementById('maOperator').value.trim(),
-    fuel_unit:     document.getElementById('maFuelUnit').value,
+    model:          document.getElementById('maModel').value.trim(),
+    plate:          document.getElementById('maPlate').value.trim().toUpperCase(),
+    operator_name:  document.getElementById('maOperator').value.trim(),
+    fuel_unit:      document.getElementById('maFuelUnit').value,
+    arrival_date:   document.getElementById('maArrival').value,
+    departure_date: document.getElementById('maDeparture').value,
   };
   if (aid) {
     await api('PUT', `/api/sites/${sid}/makine/assets/${aid}`, body);
@@ -4836,8 +5263,114 @@ async function loadAndRenderMakMonthly() {
       <div style="font-size:0.7rem;color:var(--muted);margin-top:8px">
         <strong>Ç</strong> Çalıştı (italik = yarım gün) · <strong>X</strong> Çalışmadı · <strong>B</strong> Bakım · <strong>W</strong> Bekleme
       </div>
-    </div>`;
+    </div>
+    ${renderMakCharts(assets, days)}`;
   document.getElementById('makMonthlyWrap').innerHTML = html;
+}
+
+function renderMakCharts(assets, daysInMonth) {
+  if (!assets.length) return '';
+
+  // 1) Günlük aktif makine sayısı (worked = 1, half = 0.5)
+  const dailyActive = {};
+  for (let d = 1; d <= daysInMonth; d++) dailyActive[d] = 0;
+  assets.forEach(a => {
+    (a.days || []).forEach(dd => {
+      if (dd.status === 'worked') {
+        const day = parseInt(dd.date.slice(-2));
+        dailyActive[day] += dd.day_part === 'half' ? 0.5 : 1;
+      }
+    });
+  });
+  const lineVals = Object.values(dailyActive);
+  const activeDays = lineVals.filter(v => v > 0).length;
+  const avgActive = activeDays > 0 ? lineVals.reduce((a,b)=>a+b,0) / activeDays : 0;
+
+  // 2) Statü donut
+  const statusTotals = {worked: 0, idle: 0, maintenance: 0, waiting: 0};
+  assets.forEach(a => {
+    Object.keys(statusTotals).forEach(k => {
+      statusTotals[k] += (a.counts && a.counts[k]) || 0;
+    });
+  });
+  const statusColors = {worked: '#10b981', idle: '#ef4444', maintenance: '#f59e0b', waiting: '#a855f7'};
+  const statusLabels = {worked: 'Çalıştı', idle: 'Çalışmadı', maintenance: 'Bakım', waiting: 'Bekleme'};
+
+  // 3) Günlük yakıt trendi
+  const dailyFuel = {};
+  for (let d = 1; d <= daysInMonth; d++) dailyFuel[d] = 0;
+  assets.forEach(a => {
+    (a.days || []).forEach(dd => {
+      if (dd.fuel > 0) {
+        const day = parseInt(dd.date.slice(-2));
+        dailyFuel[day] += dd.fuel;
+      }
+    });
+  });
+  const maxFuel = Math.max(0, ...Object.values(dailyFuel));
+  const totalFuel = Object.values(dailyFuel).reduce((a,b)=>a+b,0);
+
+  // 4) Makine bazında çalışma günü
+  const machineDays = assets
+    .map(a => ({ name: a.name, days: (a.counts?.worked || 0), fuel: a.fuel_total || 0 }))
+    .filter(m => m.days > 0)
+    .sort((a,b) => b.days - a.days);
+  const maxMd = machineDays[0]?.days || 0;
+
+  const lineHtml = Math.max(0, ...lineVals) > 0 ? `
+    <div class="prod-chart-box">
+      <div class="beton-chart-title">Günlük Aktif Makine Sayısı (Ort: ${avgActive.toFixed(1)})</div>
+      ${renderLineChartSvg(lineVals, '#10b981')}
+    </div>` : '';
+
+  const donutData = Object.fromEntries(
+    Object.entries(statusTotals).filter(([_, v]) => v > 0)
+      .map(([k, v]) => [statusLabels[k], v])
+  );
+  const donutColors = Object.entries(statusTotals).filter(([_, v]) => v > 0).map(([k]) => statusColors[k]);
+  const donutHtml = Object.values(donutData).reduce((a,b)=>a+b,0) > 0 ? `
+    <div class="prod-chart-box">
+      <div class="beton-chart-title">Makine Statü Dağılımı (makine-gün)</div>
+      ${renderDonutChartCustom(donutData, donutColors)}
+    </div>` : '';
+
+  const fuelHtml = maxFuel > 0 ? `
+    <div class="prod-chart-box">
+      <div class="beton-chart-title">Günlük Yakıt Tüketimi (Toplam: ${totalFuel.toLocaleString('tr-TR', {maximumFractionDigits:1})})</div>
+      <div class="beton-daily-wrap">
+        <div class="beton-daily-bars">
+          ${Array.from({length: daysInMonth}, (_, i) => i + 1).map(d => {
+            const v = dailyFuel[d] || 0;
+            const h = maxFuel > 0 ? (v / maxFuel) * 100 : 0;
+            return `<div class="beton-day-col" title="${d}: ${v.toLocaleString('tr-TR', {maximumFractionDigits:1})}">
+              <div class="beton-day-bar-track">${v > 0 ? `<div class="beton-day-bar-fill" style="height:${h}%;background:linear-gradient(180deg,#f59e0b,#ef4444)"></div>` : ''}</div>
+              <div class="beton-day-num">${d}</div>
+            </div>`;
+          }).join('')}
+        </div>
+      </div>
+    </div>` : '';
+
+  const machineHtml = machineDays.length ? `
+    <div class="prod-chart-box">
+      <div class="beton-chart-title">Makine Bazında Çalışma Günü</div>
+      <div class="beton-hbar-list">
+        ${machineDays.map(m => {
+          const w = maxMd > 0 ? (m.days / maxMd) * 100 : 0;
+          return `<div class="beton-hbar-row">
+            <div class="beton-hbar-name">${m.name}</div>
+            <div class="beton-hbar-track"><div class="beton-hbar-fill" style="width:${w}%"></div></div>
+            <div class="beton-hbar-val">${m.days % 1 === 0 ? m.days : m.days.toFixed(1)} gün</div>
+          </div>`;
+        }).join('')}
+      </div>
+    </div>` : '';
+
+  return `<div style="margin-top:16px">
+    ${lineHtml}
+    <div class="beton-charts-grid">${donutHtml}${machineHtml}</div>
+    ${fuelHtml}
+  </div>`;
 }
 
 // ── MAKİNE KART (salt-okunur) ─────────────────────────────────────────
@@ -6443,7 +6976,103 @@ function renderMuhasebeTab() {
       Bu gün için henüz gider kaydı yok.<br><br>
       <button class="btn-primary btn-sm" onclick="openMuhasebeEntry()">+ İlk Gideri Ekle</button>
     </div>`}
+
+    <div class="puan-detail-section">
+      <div class="puan-detail-header">
+        <h3 class="puan-detail-title">Aylık Harcama Grafiği</h3>
+        <div style="display:flex;gap:8px;align-items:center">
+          <button class="btn-ghost btn-sm" onclick="muhMonthShift(-1)"><i class="ph ph-caret-left"></i></button>
+          <span id="muhMonthLabel" style="font-weight:600">—</span>
+          <button class="btn-ghost btn-sm" onclick="muhMonthShift(1)"><i class="ph ph-caret-right"></i></button>
+        </div>
+      </div>
+      <div id="muhMonthlyWrap"></div>
+    </div>
   `;
+  loadMuhMonthly();
+}
+
+let muhMonth = null;
+function muhMonthShift(delta) {
+  const m = muhMonth || (S.muhasebe?.date || new Date().toISOString().slice(0,10)).slice(0,7);
+  const [y, mo] = m.split('-').map(Number);
+  const d = new Date(y, mo - 1 + delta, 1);
+  muhMonth = `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`;
+  loadMuhMonthly();
+}
+
+async function loadMuhMonthly() {
+  const month = muhMonth || (S.muhasebe?.date || new Date().toISOString().slice(0,10)).slice(0,7);
+  muhMonth = month;
+  const MONTHS = ['Ocak','Şubat','Mart','Nisan','Mayıs','Haziran',
+                  'Temmuz','Ağustos','Eylül','Ekim','Kasım','Aralık'];
+  const [y, mo] = month.split('-').map(Number);
+  const lblEl = document.getElementById('muhMonthLabel');
+  if (lblEl) lblEl.textContent = `${MONTHS[mo-1]} ${y}`;
+
+  const data = await api('GET', `/api/sites/${S.site.id}/muhasebe/monthly?month=${month}`);
+  const wrap = document.getElementById('muhMonthlyWrap');
+  if (!wrap) return;
+  const byDay = data.by_day || {};
+  const byCat = data.by_cat || {};
+  const days = data.days_in_month || 30;
+  const total = data.total || 0;
+  const fmtAmt = v => '₺' + (v || 0).toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+  if (total === 0) {
+    wrap.innerHTML = `<div style="color:var(--muted);text-align:center;padding:20px">Bu ay için kayıt yok.</div>`;
+    return;
+  }
+
+  const maxDay = Math.max(0, ...Object.values(byDay));
+  const dailyBars = `
+    <div class="prod-chart-box">
+      <div class="beton-chart-title">Günlük Harcama (Toplam: ${fmtAmt(total)})</div>
+      <div class="beton-daily-wrap">
+        <div class="beton-daily-bars">
+          ${Array.from({length: days}, (_, i) => i + 1).map(d => {
+            const k = String(d).padStart(2,'0');
+            const v = byDay[k] || 0;
+            const h = maxDay > 0 ? (v / maxDay) * 100 : 0;
+            return `<div class="beton-day-col" title="${d}: ${fmtAmt(v)}">
+              <div class="beton-day-bar-track">${v > 0 ? `<div class="beton-day-bar-fill" style="height:${h}%;background:linear-gradient(180deg,#a855f7,#7c3aed)"></div>` : ''}</div>
+              <div class="beton-day-num">${d}</div>
+            </div>`;
+          }).join('')}
+        </div>
+      </div>
+    </div>`;
+
+  // Kategori donut
+  const catEntries = Object.entries(byCat).filter(([_, v]) => v > 0).sort((a,b) => b[1] - a[1]);
+  const donutColors = ['#3b82f6', '#10b981', '#f59e0b', '#a855f7', '#ef4444', '#06b6d4', '#ec4899', '#84cc16'];
+  const donutHtml = catEntries.length ? `
+    <div class="prod-chart-box">
+      <div class="beton-chart-title">Kategori Dağılımı</div>
+      ${renderDonutChartCustom(
+        Object.fromEntries(catEntries),
+        catEntries.map((_, i) => donutColors[i % donutColors.length])
+      )}
+    </div>` : '';
+
+  // Top categories bar
+  const maxCat = catEntries[0]?.[1] || 0;
+  const catBars = catEntries.length ? `
+    <div class="prod-chart-box">
+      <div class="beton-chart-title">Kategori Bazında</div>
+      <div class="beton-hbar-list">
+        ${catEntries.map(([k, v]) => {
+          const w = maxCat > 0 ? (v / maxCat) * 100 : 0;
+          return `<div class="beton-hbar-row" style="grid-template-columns:140px 1fr 120px">
+            <div class="beton-hbar-name">${k}</div>
+            <div class="beton-hbar-track"><div class="beton-hbar-fill" style="width:${w}%"></div></div>
+            <div class="beton-hbar-val">${fmtAmt(v)}</div>
+          </div>`;
+        }).join('')}
+      </div>
+    </div>` : '';
+
+  wrap.innerHTML = dailyBars + `<div class="beton-charts-grid">${donutHtml}${catBars}</div>`;
 }
 
 async function muhasebeShift(delta) {
@@ -6939,6 +7568,7 @@ function renderBomTab() {
               <div class="irs-group">
                 <div class="irs-group-header" onclick="toggleShipGroup('${key}')">
                   <div class="irs-group-date">${fmtDate(g.date)}</div>
+                  ${g.shipment_no ? `<div class="irs-tir-badge">${g.shipment_no}. SEVK</div>` : ''}
                   <div class="irs-group-no ${g.irsNo ? '' : 'empty'}">
                     ${g.irsNo ? '<i class="ph ph-receipt"></i> ' + g.irsNo : 'İrsaliye no girilmemiş'}
                   </div>
@@ -7025,6 +7655,7 @@ function renderPartShipmentsHtml(itemId) {
     return `
       <div class="bom-ship-line">
         <div class="bom-ship-date"><i class="ph ph-calendar-blank"></i> ${fmtDate(s.date)}</div>
+        ${s.shipment_no ? `<span class="bom-ship-tir">${s.shipment_no}. SEVK</span>` : ''}
         ${numBadge}
         <div class="bom-ship-waybill">
           ${s.waybill_no ? `<i class="ph ph-receipt"></i> ${s.waybill_no}` : '<span class="bom-ship-empty">İrsaliye —</span>'}
@@ -7201,6 +7832,31 @@ async function submitIrsaliye() {
 
 // ── İRSALİYE GRUPLAMA ─────────────────────────────────────────────────
 function groupShipments(ships) {
+  // Önce shipment_no'ya göre grupla (varsa) — değilse tarih+notes
+  const grouped = {};
+  ships.forEach(s => {
+    const key = s.shipment_no
+      ? `sno_${s.shipment_no}`
+      : `${s.date}__${s.notes || ''}__${s.waybill_no || ''}__${s.plate || ''}`;
+    if (!grouped[key]) {
+      grouped[key] = {
+        date: s.date,
+        shipment_no: s.shipment_no || null,
+        irsNo: s.waybill_no || '',
+        plate: s.plate || '',
+        note: s.notes || '',
+        items: [],
+      };
+    }
+    grouped[key].items.push(s);
+  });
+  return Object.values(grouped).sort((a, b) => {
+    if (b.shipment_no && a.shipment_no) return b.shipment_no - a.shipment_no;
+    return b.date.localeCompare(a.date);
+  });
+}
+
+function _legacyGroupShipments(ships) {
   const groups = {};
   ships.forEach(s => {
     // notes formatı: "İrsaliye: 2025/047 | not" veya sadece not

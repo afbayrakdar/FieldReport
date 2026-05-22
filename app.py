@@ -689,6 +689,36 @@ def migrate_db():
         conn.execute("ALTER TABLE shipments ADD COLUMN plate TEXT DEFAULT ''")
     if 'waybill_no' not in ship_cols:
         conn.execute("ALTER TABLE shipments ADD COLUMN waybill_no TEXT DEFAULT ''")
+    if 'shipment_no' not in ship_cols:
+        conn.execute("ALTER TABLE shipments ADD COLUMN shipment_no INTEGER DEFAULT 0")
+        # Mevcut sevkiyatlar için: aynı date+waybill+plate gruplarına sıralı no ata
+        existing = conn.execute(
+            '''SELECT id, site_id, date, waybill_no, plate
+               FROM shipments ORDER BY site_id, date, id''').fetchall()
+        seen = {}  # site_id -> {(date,waybill,plate): no}
+        site_counter = {}
+        for r in existing:
+            sid = r['site_id']
+            key = (r['date'], r['waybill_no'] or '', r['plate'] or '')
+            if sid not in seen:
+                seen[sid] = {}
+                site_counter[sid] = 0
+            if key not in seen[sid]:
+                site_counter[sid] += 1
+                seen[sid][key] = site_counter[sid]
+            conn.execute('UPDATE shipments SET shipment_no=? WHERE id=?', (seen[sid][key], r['id']))
+
+    # Makine asset & day yeni alanları
+    mak_a_cols = [r[1] for r in conn.execute("PRAGMA table_info(makine_assets)").fetchall()]
+    if 'arrival_date' not in mak_a_cols:
+        conn.execute("ALTER TABLE makine_assets ADD COLUMN arrival_date TEXT DEFAULT ''")
+    if 'departure_date' not in mak_a_cols:
+        conn.execute("ALTER TABLE makine_assets ADD COLUMN departure_date TEXT DEFAULT ''")
+    mak_d_cols = [r[1] for r in conn.execute("PRAGMA table_info(makine_asset_days)").fetchall()]
+    if 'downtime_hours' not in mak_d_cols:
+        conn.execute("ALTER TABLE makine_asset_days ADD COLUMN downtime_hours REAL DEFAULT 0")
+    if 'downtime_reason' not in mak_d_cols:
+        conn.execute("ALTER TABLE makine_asset_days ADD COLUMN downtime_reason TEXT DEFAULT ''")
 
     # Beton tablosu yeni alanlar
     beton_cols = [r[1] for r in conn.execute("PRAGMA table_info(beton_entries)").fetchall()]
@@ -1735,6 +1765,10 @@ def add_bulk_shipment(sid):
         return jsonify({'ok': False, 'error': 'Tarih boş'}), 400
 
     conn  = get_db()
+    # Bu sevkiyatın TIR numarasını al — site için bir sonraki sayı
+    next_no = (conn.execute(
+        'SELECT COALESCE(MAX(shipment_no),0)+1 FROM shipments WHERE site_id=?', (sid,)
+    ).fetchone()[0]) or 1
     count = 0
     try:
         for item in d.get('items', []):
@@ -1749,9 +1783,9 @@ def add_bulk_shipment(sid):
             if qty > 0 or qty_ton > 0:
                 conn.execute(
                     '''INSERT INTO shipments
-                       (site_id, bom_item_id, date, quantity, quantity_ton, waybill_no, plate, notes)
-                       VALUES (?,?,?,?,?,?,?,?)''',
-                    (sid, int(item['bom_item_id']), date, qty, qty_ton, waybill_no, plate, notes)
+                       (site_id, bom_item_id, date, quantity, quantity_ton, waybill_no, plate, notes, shipment_no)
+                       VALUES (?,?,?,?,?,?,?,?,?)''',
+                    (sid, int(item['bom_item_id']), date, qty, qty_ton, waybill_no, plate, notes, next_no)
                 )
                 count += 1
         conn.commit()
@@ -2720,7 +2754,7 @@ def get_puantaj_monthly(sid):
         statuses = by_person.get(p['id'], {})
         # Sayım
         cnt = {'worked': 0, 'holiday_worked': 0, 'paid_leave': 0,
-               'unpaid_leave': 0, 'sick': 0, 'absent': 0}
+               'unpaid_leave': 0, 'sick': 0, 'absent': 0, 'annual_leave': 0}
         ot_total = 0.0
         days_arr = []
         for day in range(1, days_in_month + 1):
@@ -2731,9 +2765,9 @@ def get_puantaj_monthly(sid):
                 ot_total += entry['overtime'] or 0
             days_arr.append({'date': dstr, **(entry or {'status': '', 'overtime': 0})})
         # Hak ediş: ücretli sayılan günler × günlük yevmiye
-        # Ücretli: çalıştı + ücretli izin + raporlu + resmi tatil çalıştı
+        # Ücretli: çalıştı + ücretli izin + raporlu + resmi tatil çalıştı + yıllık izin
         salary    = p['monthly_salary'] or 0
-        paid_days = cnt['worked'] + cnt['paid_leave'] + cnt['sick'] + cnt['holiday_worked']
+        paid_days = cnt['worked'] + cnt['paid_leave'] + cnt['sick'] + cnt['holiday_worked'] + cnt.get('annual_leave', 0)
         earnings  = (salary / 30.0) * paid_days if salary > 0 else 0
         pd['days']        = days_arr
         pd['counts']      = cnt
@@ -2971,6 +3005,42 @@ def get_muhasebe(sid):
         'cat_totals': cat_totals,
     })
 
+@app.route('/api/sites/<int:sid>/muhasebe/monthly', methods=['GET'])
+def get_muhasebe_monthly(sid):
+    month = request.args.get('month', datetime.now().strftime('%Y-%m'))
+    try:
+        year, mon = month.split('-')
+        year, mon = int(year), int(mon)
+    except Exception:
+        return jsonify({'error': 'invalid month'}), 400
+    import calendar
+    dim = calendar.monthrange(year, mon)[1]
+    start = f'{year:04d}-{mon:02d}-01'
+    end   = f'{year:04d}-{mon:02d}-{dim:02d}'
+    conn = get_db()
+    rows = conn.execute(
+        '''SELECT m.*, c.name AS cat_name
+           FROM muhasebe_entries m
+           JOIN muhasebe_categories c ON c.id = m.category_id
+           WHERE m.site_id=? AND m.date BETWEEN ? AND ?
+           ORDER BY m.date DESC, m.id DESC''',
+        (sid, start, end)
+    ).fetchall()
+    conn.close()
+    entries = [dict(r) for r in rows]
+    by_cat, by_day = {}, {}
+    total = 0
+    for e in entries:
+        c = e['cat_name'] or 'Belirtilmemiş'
+        by_cat[c] = by_cat.get(c, 0) + (e['amount'] or 0)
+        d = e['date'][-2:]
+        by_day[d] = by_day.get(d, 0) + (e['amount'] or 0)
+        total += e['amount'] or 0
+    return jsonify({
+        'month': month, 'days_in_month': dim,
+        'entries': entries, 'by_cat': by_cat, 'by_day': by_day, 'total': total,
+    })
+
 @app.route('/api/sites/<int:sid>/muhasebe/entries', methods=['POST'])
 def add_muhasebe_entry(sid):
     d    = request.json or {}
@@ -3129,8 +3199,8 @@ def add_makine_asset(sid):
     c.execute(
         '''INSERT INTO makine_assets
            (site_id, entity_type, entity_id, category_id, name, model, plate,
-            operator_name, fuel_unit)
-           VALUES (?,?,?,?,?,?,?,?,?)''',
+            operator_name, fuel_unit, arrival_date, departure_date)
+           VALUES (?,?,?,?,?,?,?,?,?,?,?)''',
         (sid,
          d.get('entity_type', 'own'),
          int(d.get('entity_id', 0)),
@@ -3139,7 +3209,9 @@ def add_makine_asset(sid):
          d.get('model', '').strip(),
          d.get('plate', '').strip().upper(),
          d.get('operator_name', '').strip(),
-         d.get('fuel_unit', 'L'))
+         d.get('fuel_unit', 'L'),
+         d.get('arrival_date', ''),
+         d.get('departure_date', ''))
     )
     conn.commit()
     aid = c.lastrowid
@@ -3153,7 +3225,7 @@ def update_makine_asset(sid, aid):
     conn.execute(
         '''UPDATE makine_assets SET
              entity_type=?, entity_id=?, category_id=?, name=?, model=?,
-             plate=?, operator_name=?, fuel_unit=?
+             plate=?, operator_name=?, fuel_unit=?, arrival_date=?, departure_date=?
            WHERE id=? AND site_id=?''',
         (d.get('entity_type', 'own'),
          int(d.get('entity_id', 0)),
@@ -3163,6 +3235,8 @@ def update_makine_asset(sid, aid):
          d.get('plate', '').strip().upper(),
          d.get('operator_name', '').strip(),
          d.get('fuel_unit', 'L'),
+         d.get('arrival_date', ''),
+         d.get('departure_date', ''),
          aid, sid)
     )
     conn.commit()
@@ -3190,17 +3264,23 @@ def save_makine_asset_day(sid):
         status = u.get('status', '')
         part   = u.get('day_part', 'full')
         fuel   = float(u.get('fuel_amount', 0) or 0)
+        dhrs   = float(u.get('downtime_hours', 0) or 0)
+        dreason= u.get('downtime_reason', '')
         notes  = u.get('notes', '')
         if status:
             conn.execute(
-                '''INSERT INTO makine_asset_days (site_id, asset_id, date, status, day_part, fuel_amount, notes)
-                   VALUES (?,?,?,?,?,?,?)
+                '''INSERT INTO makine_asset_days
+                   (site_id, asset_id, date, status, day_part, fuel_amount,
+                    downtime_hours, downtime_reason, notes)
+                   VALUES (?,?,?,?,?,?,?,?,?)
                    ON CONFLICT(asset_id, date) DO UPDATE SET
                      status=excluded.status,
                      day_part=excluded.day_part,
                      fuel_amount=excluded.fuel_amount,
+                     downtime_hours=excluded.downtime_hours,
+                     downtime_reason=excluded.downtime_reason,
                      notes=excluded.notes''',
-                (sid, aid, date, status, part, fuel, notes)
+                (sid, aid, date, status, part, fuel, dhrs, dreason, notes)
             )
         else:
             conn.execute('DELETE FROM makine_asset_days WHERE asset_id=? AND date=?', (aid, date))
