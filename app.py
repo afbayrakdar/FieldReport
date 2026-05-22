@@ -514,6 +514,54 @@ def migrate_db():
                 created_at  TEXT    DEFAULT (datetime('now','localtime')),
                 FOREIGN KEY (tutanak_id) REFERENCES tutanak_entries(id) ON DELETE CASCADE
             )''')
+    if 'site_parameters' not in tables:
+        conn.execute('''
+            CREATE TABLE site_parameters (
+                id                       INTEGER PRIMARY KEY AUTOINCREMENT,
+                site_id                  INTEGER UNIQUE NOT NULL,
+                panel_model              TEXT    DEFAULT '',
+                panel_length_mm          REAL,
+                panel_width_mm           REAL,
+                panel_thickness_mm       REAL,
+                panel_power_wp           REAL,
+                tilt_angle               REAL,
+                panel_under_height_mm    REAL,
+                ground_below_mm          REAL,
+                front_rear_distance_mm   REAL,
+                sehpa_type               TEXT    DEFAULT '',
+                sehpa_count              INTEGER DEFAULT 0,
+                foot_count_per_sehpa     INTEGER DEFAULT 0,
+                girder_y_row             INTEGER DEFAULT 0,
+                purlin_x_row             INTEGER DEFAULT 0,
+                panels_per_sehpa         INTEGER DEFAULT 0,
+                total_panel_count        INTEGER DEFAULT 0,
+                total_dc_power_kwp       REAL    DEFAULT 0,
+                material_grade           TEXT    DEFAULT '',
+                design_type              TEXT    DEFAULT '',
+                galvanize_rate           REAL    DEFAULT 0.05,
+                notes                    TEXT    DEFAULT '',
+                FOREIGN KEY (site_id) REFERENCES sites(id) ON DELETE CASCADE
+            )''')
+    if 'site_profiles' not in tables:
+        conn.execute('''
+            CREATE TABLE site_profiles (
+                id                  INTEGER PRIMARY KEY AUTOINCREMENT,
+                site_id             INTEGER NOT NULL,
+                code                TEXT    DEFAULT '',
+                name                TEXT    NOT NULL,
+                profile_type        TEXT    DEFAULT '',
+                height_mm           REAL    DEFAULT 0,
+                width_mm            REAL    DEFAULT 0,
+                inner_mm            REAL,
+                thickness_mm        REAL    DEFAULT 0,
+                material            TEXT    DEFAULT '',
+                unfolded_mm         REAL    DEFAULT 0,
+                length_mm           REAL    DEFAULT 0,
+                kg_per_unit         REAL    DEFAULT 0,
+                count_per_sehpa     INTEGER DEFAULT 1,
+                sort_order          INTEGER DEFAULT 0,
+                FOREIGN KEY (site_id) REFERENCES sites(id) ON DELETE CASCADE
+            )''')
     if 'makine_assets' not in tables:
         conn.execute('''
             CREATE TABLE makine_assets (
@@ -3033,6 +3081,147 @@ def get_makine_monthly(sid):
         'days_in_month': days_in_month,
         'assets':        result,
     })
+
+# ─── SAHA PARAMETRELERİ ────────────────────────────────────────────────
+
+@app.route('/api/sites/<int:sid>/parameters', methods=['GET'])
+def get_site_parameters(sid):
+    conn = get_db()
+    params = conn.execute('SELECT * FROM site_parameters WHERE site_id=?', (sid,)).fetchone()
+    profiles = conn.execute(
+        'SELECT * FROM site_profiles WHERE site_id=? ORDER BY sort_order, id',
+        (sid,)
+    ).fetchall()
+    conn.close()
+    return jsonify({
+        'params':   dict(params) if params else None,
+        'profiles': [dict(p) for p in profiles],
+    })
+
+@app.route('/api/sites/<int:sid>/parameters', methods=['PUT'])
+def update_site_parameters(sid):
+    d = request.json or {}
+    def f(k):  # float or None
+        v = d.get(k);
+        if v is None or v == '': return None
+        try: return float(v)
+        except: return None
+    def i(k):  # int (default 0)
+        v = d.get(k)
+        try: return int(v) if v not in (None, '') else 0
+        except: return 0
+    def s(k): return (d.get(k) or '').strip()
+
+    conn = get_db()
+    existing = conn.execute('SELECT id FROM site_parameters WHERE site_id=?', (sid,)).fetchone()
+    cols_vals = {
+        'panel_model':            s('panel_model'),
+        'panel_length_mm':        f('panel_length_mm'),
+        'panel_width_mm':         f('panel_width_mm'),
+        'panel_thickness_mm':     f('panel_thickness_mm'),
+        'panel_power_wp':         f('panel_power_wp'),
+        'tilt_angle':             f('tilt_angle'),
+        'panel_under_height_mm':  f('panel_under_height_mm'),
+        'ground_below_mm':        f('ground_below_mm'),
+        'front_rear_distance_mm': f('front_rear_distance_mm'),
+        'sehpa_type':             s('sehpa_type'),
+        'sehpa_count':            i('sehpa_count'),
+        'foot_count_per_sehpa':   i('foot_count_per_sehpa'),
+        'girder_y_row':           i('girder_y_row'),
+        'purlin_x_row':           i('purlin_x_row'),
+        'panels_per_sehpa':       i('panels_per_sehpa'),
+        'total_panel_count':      i('total_panel_count'),
+        'total_dc_power_kwp':     f('total_dc_power_kwp') or 0,
+        'material_grade':         s('material_grade'),
+        'design_type':            s('design_type'),
+        'galvanize_rate':         f('galvanize_rate') or 0.05,
+        'notes':                  s('notes'),
+    }
+    if existing:
+        sets = ', '.join(f'{k}=?' for k in cols_vals)
+        conn.execute(f'UPDATE site_parameters SET {sets} WHERE site_id=?',
+                     (*cols_vals.values(), sid))
+    else:
+        cols = ['site_id'] + list(cols_vals.keys())
+        placeholders = ','.join('?' * len(cols))
+        conn.execute(f'INSERT INTO site_parameters ({",".join(cols)}) VALUES ({placeholders})',
+                     (sid, *cols_vals.values()))
+    conn.commit()
+    conn.close()
+    return jsonify({'ok': True})
+
+@app.route('/api/sites/<int:sid>/parameters/profiles', methods=['POST'])
+def add_site_profile(sid):
+    d = request.json or {}
+    name = (d.get('name') or '').strip()
+    if not name:
+        return jsonify({'error': 'name required'}), 400
+    conn = get_db()
+    c = conn.cursor()
+    # Otomatik sort_order
+    next_order = (c.execute('SELECT COALESCE(MAX(sort_order),0)+1 FROM site_profiles WHERE site_id=?', (sid,)).fetchone()[0]) or 1
+    c.execute(
+        '''INSERT INTO site_profiles
+           (site_id, code, name, profile_type, height_mm, width_mm, inner_mm,
+            thickness_mm, material, unfolded_mm, length_mm, kg_per_unit,
+            count_per_sehpa, sort_order)
+           VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)''',
+        (sid,
+         (d.get('code') or '').strip(),
+         name,
+         (d.get('profile_type') or '').strip(),
+         float(d.get('height_mm') or 0),
+         float(d.get('width_mm') or 0),
+         float(d['inner_mm']) if d.get('inner_mm') not in (None, '') else None,
+         float(d.get('thickness_mm') or 0),
+         (d.get('material') or '').strip(),
+         float(d.get('unfolded_mm') or 0),
+         float(d.get('length_mm') or 0),
+         float(d.get('kg_per_unit') or 0),
+         int(d.get('count_per_sehpa') or 1),
+         int(d.get('sort_order') or next_order))
+    )
+    conn.commit()
+    pid = c.lastrowid
+    conn.close()
+    return jsonify({'ok': True, 'id': pid})
+
+@app.route('/api/sites/<int:sid>/parameters/profiles/<int:pid>', methods=['PUT'])
+def update_site_profile(sid, pid):
+    d = request.json or {}
+    conn = get_db()
+    conn.execute(
+        '''UPDATE site_profiles SET
+             code=?, name=?, profile_type=?, height_mm=?, width_mm=?, inner_mm=?,
+             thickness_mm=?, material=?, unfolded_mm=?, length_mm=?,
+             kg_per_unit=?, count_per_sehpa=?, sort_order=?
+           WHERE id=? AND site_id=?''',
+        ((d.get('code') or '').strip(),
+         (d.get('name') or '').strip(),
+         (d.get('profile_type') or '').strip(),
+         float(d.get('height_mm') or 0),
+         float(d.get('width_mm') or 0),
+         float(d['inner_mm']) if d.get('inner_mm') not in (None, '') else None,
+         float(d.get('thickness_mm') or 0),
+         (d.get('material') or '').strip(),
+         float(d.get('unfolded_mm') or 0),
+         float(d.get('length_mm') or 0),
+         float(d.get('kg_per_unit') or 0),
+         int(d.get('count_per_sehpa') or 1),
+         int(d.get('sort_order') or 0),
+         pid, sid)
+    )
+    conn.commit()
+    conn.close()
+    return jsonify({'ok': True})
+
+@app.route('/api/sites/<int:sid>/parameters/profiles/<int:pid>', methods=['DELETE'])
+def delete_site_profile(sid, pid):
+    conn = get_db()
+    conn.execute('DELETE FROM site_profiles WHERE id=? AND site_id=?', (pid, sid))
+    conn.commit()
+    conn.close()
+    return jsonify({'ok': True})
 
 # ─── TUTANAK ───────────────────────────────────────────────────────────
 
