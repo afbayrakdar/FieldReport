@@ -8100,7 +8100,7 @@ function renderReportsTab() {
     <div class="reports-header">
       <div class="section-title" style="font-size:0.9rem">Günlük Raporlar <span class="section-count">(${reports.length})</span></div>
       <div style="display:flex;gap:8px">
-        <a href="/api/sites/${S.site.id}/report/pdf" target="_blank" class="btn-ghost btn-sm"><i class="ph ph-file-pdf"></i> Anlık Durum PDF</a>
+        <a href="/api/sites/${S.site.id}/report/docx" target="_blank" class="btn-ghost btn-sm"><i class="ph ph-file-doc"></i> Anlık Durum (Word)</a>
         <button class="btn-primary btn-sm" onclick="openReportModal()">+ Rapor Gir</button>
       </div>
     </div>
@@ -8121,8 +8121,11 @@ function renderReportsTab() {
               </div>
               <div class="report-actions">
                 <button class="btn-ghost btn-xs" onclick="openReportModal('${r.report_date}')">Düzenle</button>
+                <a href="/api/sites/${S.site.id}/report/docx?date=${r.report_date}" target="_blank">
+                  <button class="btn-primary btn-xs"><i class="ph ph-file-doc"></i> Word</button>
+                </a>
                 <a href="/api/sites/${S.site.id}/report/pdf?date=${r.report_date}" target="_blank">
-                  <button class="btn-primary btn-xs"><i class="ph ph-file-pdf"></i> PDF</button>
+                  <button class="btn-ghost btn-xs"><i class="ph ph-file-pdf"></i> PDF</button>
                 </a>
               </div>
             </div>

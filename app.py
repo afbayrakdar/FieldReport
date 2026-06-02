@@ -2317,6 +2317,33 @@ def pdf_report(sid):
     return send_file(io.BytesIO(pdf_bytes), mimetype='application/pdf',
                      as_attachment=True, download_name=f"rapor_{safe_name}_{date}.pdf")
 
+@app.route('/api/sites/<int:sid>/report/docx')
+def docx_report(sid):
+    """Word (.docx) günlük saha raporu — FieldPunch tarzı yeniden tasarım."""
+    from report_docx import build_report_docx
+    date = request.args.get('date', datetime.now().strftime('%Y-%m-%d'))
+    conn = get_db()
+    site = conn.execute('SELECT * FROM sites WHERE id=?', (sid,)).fetchone()
+    if not site:
+        conn.close()
+        return jsonify({'error': 'Bulunamadi'}), 404
+    report = conn.execute(
+        'SELECT * FROM daily_reports WHERE site_id=? AND report_date=?', (sid, date)
+    ).fetchone()
+    selected_modules = parse_selected_modules(safe_report_value(report, 'selected_modules', '[]'))
+    module_summaries = build_report_module_summaries(conn, sid, date, selected_modules)
+    try:
+        docx_bytes = build_report_docx(conn, sid, date, module_summaries, get_weather_icon_path)
+    finally:
+        conn.close()
+    safe_name = tr(site['name']).replace(' ', '_')
+    return send_file(
+        io.BytesIO(docx_bytes),
+        mimetype='application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+        as_attachment=True,
+        download_name=f"rapor_{safe_name}_{date}.docx",
+    )
+
 # ─── FİNANS ────────────────────────────────────────────────────────────
 
 @app.route('/api/sites/<int:sid>/finance', methods=['GET'])
@@ -3903,11 +3930,13 @@ def save_production_day(sid):
             (sid, wid, date, qty, e.get('notes', notes))
         )
         inserted += 1
-    # Tüm work_items.actual_qty'yi log toplamından recompute et
+    # Sayısal kalemlerin actual_qty'sini log toplamından recompute et.
+    # checkbox kalemleri HARİÇ — onlar saveWorkItemCheckbox ile yönetilir,
+    # aksi halde bu recompute onları 0'a düşürür (toggle sıfırlanması bug'ı).
     conn.execute(
         '''UPDATE work_items SET actual_qty = COALESCE(
               (SELECT SUM(quantity) FROM production_log WHERE work_item_id = work_items.id), 0
-           ) WHERE site_id=?''',
+           ) WHERE site_id=? AND item_type != 'checkbox' ''',
         (sid,)
     )
     conn.commit()
@@ -3968,11 +3997,11 @@ def get_production_monthly(sid):
 def delete_production_entry(sid, lid):
     conn = get_db()
     conn.execute('DELETE FROM production_log WHERE id=? AND site_id=?', (lid, sid))
-    # actual_qty recompute
+    # actual_qty recompute (checkbox hariç)
     conn.execute(
         '''UPDATE work_items SET actual_qty = COALESCE(
               (SELECT SUM(quantity) FROM production_log WHERE work_item_id = work_items.id), 0
-           ) WHERE site_id=?''',
+           ) WHERE site_id=? AND item_type != 'checkbox' ''',
         (sid,)
     )
     conn.commit()
