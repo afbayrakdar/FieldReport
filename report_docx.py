@@ -19,11 +19,13 @@ from datetime import datetime
 
 from docx import Document
 from docx.shared import Pt, RGBColor, Mm, Emu
-from docx.enum.text import WD_ALIGN_PARAGRAPH
-from docx.enum.table import WD_TABLE_ALIGNMENT
+from docx.enum.text import WD_ALIGN_PARAGRAPH, WD_BREAK
+from docx.enum.table import WD_TABLE_ALIGNMENT, WD_CELL_VERTICAL_ALIGNMENT
 from docx.enum.section import WD_SECTION
 from docx.oxml.ns import qn
 from docx.oxml import OxmlElement
+
+LOGO_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'static', 'logo.png')
 
 import matplotlib
 matplotlib.use('Agg')
@@ -160,6 +162,8 @@ def _section_title(doc, text, color=C_NAVY):
     bottom.set(qn('w:color'), color)
     pBdr.append(bottom)
     pPr.append(pBdr)
+    # başlık her zaman ardından gelen içerikle aynı sayfada kalsın
+    kn = OxmlElement('w:keepNext'); pPr.append(kn)
     return p
 
 
@@ -168,6 +172,28 @@ def _fmt(v, dec=0):
         return f"{float(v):,.{dec}f}".replace(',', '.')
     except Exception:
         return str(v)
+
+
+def _page_break(doc):
+    p = doc.add_paragraph()
+    p.add_run().add_break(WD_BREAK.PAGE)
+
+
+def _keep_with_next(paragraph):
+    """Bu paragrafı bir sonraki içerikle aynı sayfada tut."""
+    pPr = paragraph._p.get_or_add_pPr()
+    kn = OxmlElement('w:keepNext')
+    pPr.append(kn)
+    kl = OxmlElement('w:keepLines')
+    pPr.append(kl)
+
+
+def _table_cant_split(table):
+    """Tablo satırlarının sayfa sonunda bölünmesini engelle."""
+    for row in table.rows:
+        trPr = row._tr.get_or_add_trPr()
+        cant = OxmlElement('w:cantSplit')
+        trPr.append(cant)
 
 
 # ── matplotlib grafikleri ───────────────────────────────────────────────
@@ -253,23 +279,26 @@ def _chart_daily_bars(daily_map, days_in_month, color='3B82F6', title=''):
 
 # ── Bileşenler ──────────────────────────────────────────────────────────
 def _kpi_row(doc, boxes):
-    """boxes: [(value, label, hexcolor), ...] — renkli kutular."""
+    """boxes: [(value, label, hexcolor), ...] — aralarında ince boşlukla renkli kartlar."""
     n = len(boxes)
-    table = doc.add_table(rows=1, cols=n)
+    ncols = 2 * n - 1  # kutu, boşluk, kutu, boşluk, ...
+    table = doc.add_table(rows=1, cols=ncols)
     table.alignment = WD_TABLE_ALIGNMENT.CENTER
     _no_borders(table)
-    total_w = Mm(176)
+    box_w = Emu(int(Mm(168)) // n)
+    gap_w = Emu(int(Mm(8)) // max(1, n - 1)) if n > 1 else Emu(0)
     for i, (val, label, color) in enumerate(boxes):
-        cell = table.rows[0].cells[i]
-        cell.width = Emu(int(total_w) // n)
+        cell = table.rows[0].cells[2 * i]
+        cell.width = box_w
+        cell.vertical_alignment = WD_CELL_VERTICAL_ALIGNMENT.CENTER
         _shade(cell, color)
-        _set_cell_margins(cell, top=120, bottom=120, left=80, right=80)
+        _set_cell_margins(cell, top=130, bottom=130, left=60, right=60)
         cell.text = ''
         pv = cell.paragraphs[0]
         pv.alignment = WD_ALIGN_PARAGRAPH.CENTER
         pv.paragraph_format.space_after = Pt(0)
         r = pv.add_run(str(val))
-        r.font.size = Pt(22); r.font.bold = True
+        r.font.size = Pt(20); r.font.bold = True
         r.font.name = 'Calibri'; r.font.color.rgb = RGBColor.from_string(C_WHITE)
         pl = cell.add_paragraph()
         pl.alignment = WD_ALIGN_PARAGRAPH.CENTER
@@ -277,7 +306,10 @@ def _kpi_row(doc, boxes):
         rl = pl.add_run(label)
         rl.font.size = Pt(8.5); rl.font.name = 'Calibri'
         rl.font.color.rgb = RGBColor.from_string(C_WHITE)
-    # kutular arası boşluk için hücre kenar boşlukları (basit yaklaşım)
+        # boşluk hücresi
+        if i < n - 1:
+            table.rows[0].cells[2 * i + 1].width = gap_w
+    _table_cant_split(table)
     return table
 
 
@@ -359,17 +391,105 @@ def _gather(conn, sid, date):
            WHERE site_id=? AND date=? ORDER BY id''', (sid, date)
     ).fetchall()
 
-    # Beton (o gün)
+    # Beton (o gün + kümülatif)
     beton = conn.execute(
         '''SELECT COALESCE(SUM(m3),0) m3, COUNT(*) cnt
            FROM beton_entries WHERE site_id=? AND date=?''', (sid, date)
     ).fetchone()
+    beton_total = conn.execute(
+        'SELECT COALESCE(SUM(m3),0) m3 FROM beton_entries WHERE site_id=? AND date<=?',
+        (sid, date)
+    ).fetchone()
+
+    # İş gücü (o gün) — detaylı personel günleri varsa onu, yoksa puantaj_entries
+    workers_today = 0
+    workers_by_firm = []
+    try:
+        prow = conn.execute(
+            '''SELECT COUNT(*) c FROM puantaj_person_days d
+               JOIN puantaj_persons p ON p.id=d.person_id
+               WHERE d.site_id=? AND d.date=? AND d.status IN ('worked','holiday_worked') AND p.active=1''',
+            (sid, date)
+        ).fetchone()
+        workers_today = prow['c'] if prow else 0
+        if workers_today:
+            fr = conn.execute(
+                '''SELECT CASE WHEN p.entity_type='sub' THEN COALESCE(s.name,'Taşeron') ELSE 'Kendi Bünyemiz' END firm,
+                          COUNT(*) c
+                   FROM puantaj_person_days d
+                   JOIN puantaj_persons p ON p.id=d.person_id
+                   LEFT JOIN subcontractors s ON s.id=p.entity_id AND p.entity_type='sub'
+                   WHERE d.site_id=? AND d.date=? AND d.status IN ('worked','holiday_worked') AND p.active=1
+                   GROUP BY firm ORDER BY c DESC''',
+                (sid, date)
+            ).fetchall()
+            workers_by_firm = [(r['firm'], r['c']) for r in fr]
+    except Exception:
+        pass
+    if not workers_today:
+        # eski puantaj_entries fallback
+        er = conn.execute(
+            'SELECT COALESCE(SUM(count),0) c FROM puantaj_entries WHERE site_id=? AND date=?',
+            (sid, date)
+        ).fetchone()
+        workers_today = int(er['c']) if er else 0
+
+    # Makine (o gün çalışan)
+    mrow = conn.execute(
+        '''SELECT COUNT(*) c FROM makine_asset_days d
+           JOIN makine_assets a ON a.id=d.asset_id
+           WHERE d.site_id=? AND d.date=? AND d.status='worked' AND a.active=1''',
+        (sid, date)
+    ).fetchone()
+    machines_today = mrow['c'] if mrow else 0
+
+    # Aylık üretim trendi (production_log günlük toplam)
+    month = date[:7]
+    prod_rows = conn.execute(
+        '''SELECT date, COALESCE(SUM(quantity),0) q FROM production_log
+           WHERE site_id=? AND date LIKE ? GROUP BY date''', (sid, month + '%')
+    ).fetchall()
+    prod_daily = {}
+    for r in prod_rows:
+        try:
+            prod_daily[int(r['date'][-2:])] = r['q']
+        except Exception:
+            pass
+
+    # Sevkiyat kategori bazında (planlanan vs gelen)
+    cat_rows = conn.execute(
+        '''SELECT COALESCE(NULLIF(category,''),'Diğer') cat,
+                  COALESCE(SUM(planned_qty),0) planned
+           FROM bom_items WHERE site_id=? GROUP BY cat''', (sid,)
+    ).fetchall()
+    bom_cats = []
+    for r in cat_rows:
+        shipped = conn.execute(
+            '''SELECT COALESCE(SUM(s.quantity),0) q FROM shipments s
+               JOIN bom_items b ON b.id=s.bom_item_id
+               WHERE s.site_id=? AND COALESCE(NULLIF(b.category,''),'Diğer')=?''',
+            (sid, r['cat'])
+        ).fetchone()['q']
+        planned = r['planned'] or 0
+        pct = round(min(100, shipped / planned * 100), 1) if planned > 0 else 0
+        bom_cats.append((r['cat'], pct, shipped, planned))
+
+    import calendar as _cal
+    try:
+        yy, mm = int(month[:4]), int(month[5:7])
+        dim = _cal.monthrange(yy, mm)[1]
+    except Exception:
+        dim = 31
 
     return {
         'site': site, 'report': report, 'sec_progress': sec_progress,
         'bom_pct': bom_pct, 'work_pct': work_pct,
         'equip': equip, 'expenses': expenses, 'tutanaklar': tutanaklar,
-        'beton': beton,
+        'beton': beton, 'beton_total': beton_total,
+        'workers_today': workers_today, 'workers_by_firm': workers_by_firm,
+        'machines_today': machines_today,
+        'prod_daily': prod_daily, 'days_in_month': dim,
+        'bom_cats': bom_cats, 'month': month,
     }
 
 
@@ -407,24 +527,9 @@ def build_report_docx(conn, sid, date, module_summaries, get_weather_icon_path_f
     except Exception:
         date_label = date
 
-    # ════════ KAPAK / BAŞLIK ════════
-    # Marka satırı
-    brand = doc.add_table(rows=1, cols=2)
-    _no_borders(brand)
-    bc = brand.rows[0].cells
-    bc[0].width = Mm(120); bc[1].width = Mm(56)
-    _cell(bc[0], 'FieldReport', size=26, bold=True, color=C_NAVY)
-    _cell(bc[1], 'Vergo Enerji', size=11, bold=True, color=C_GRAY,
-          align=WD_ALIGN_PARAGRAPH.RIGHT)
-
-    _para(doc, site['name'], size=22, bold=True, color=C_DARKTX,
-          space_before=10, space_after=2)
-    _para(doc, f"Günlük Saha Raporu  ·  {date_label}", size=12,
-          color=C_BLUE, bold=True, space_after=10)
-
-    # Meta tablo
     weather_kind = report['weather'] if report and report['weather'] else None
     weather_label = WEATHER_LABELS.get(weather_kind, '—') if weather_kind else 'Belirtilmedi'
+    icon_path = _weather_icon_path(weather_kind, get_weather_icon_path_fn) if get_weather_icon_path_fn else None
     worked = bool(report['worked']) if report else False
     if report and worked:
         ws = report['work_start'] or ''
@@ -433,6 +538,32 @@ def build_report_docx(conn, sid, date, module_summaries, get_weather_icon_path_f
     else:
         saat = '—'
 
+    # ════════ KAPAK / BAŞLIK ════════
+    # Marka satırı: logo + FieldReport / Vergo Enerji
+    brand = doc.add_table(rows=1, cols=3)
+    _no_borders(brand)
+    bc = brand.rows[0].cells
+    bc[0].width = Mm(16); bc[1].width = Mm(104); bc[2].width = Mm(56)
+    for c in bc:
+        c.vertical_alignment = WD_CELL_VERTICAL_ALIGNMENT.CENTER
+    # logo
+    bc[0].text = ''
+    lp = bc[0].paragraphs[0]
+    if os.path.exists(LOGO_PATH):
+        try:
+            lp.add_run().add_picture(LOGO_PATH, width=Mm(13))
+        except Exception:
+            pass
+    _cell(bc[1], 'FieldReport', size=24, bold=True, color=C_NAVY)
+    _cell(bc[2], 'Vergo Enerji', size=11, bold=True, color=C_GRAY,
+          align=WD_ALIGN_PARAGRAPH.RIGHT)
+
+    _para(doc, site['name'], size=22, bold=True, color=C_DARKTX,
+          space_before=12, space_after=2)
+    _para(doc, f"Günlük Saha Raporu  ·  {date_label}", size=12,
+          color=C_BLUE, bold=True, space_after=10)
+
+    # Meta tablo (hava durumu burada DEĞİL — aşağıda ayrı şık satırda)
     meta_rows = [
         ('Konum', site['location'] or '—'),
         ('Firma', site['company'] or '—'),
@@ -445,53 +576,107 @@ def build_report_docx(conn, sid, date, module_summaries, get_weather_icon_path_f
         meta_rows.append(('Sebep', report['no_work_reason']))
     _meta_table(doc, meta_rows)
 
-    # Hava durumu — ikon + etiket satırı
+    # Hava durumu — etiket | ikon | değer, üçü de dikey ortalı (hizalama sorunu çözüldü)
     _para(doc, '', space_after=2)
-    wtable = doc.add_table(rows=1, cols=2)
-    _no_borders(wtable)
-    wc = wtable.rows[0].cells
-    wc[0].width = Mm(48); wc[1].width = Mm(128)
-    _cell(wc[0], 'Hava Durumu', size=10, color=C_GRAY)
-    icon_path = _weather_icon_path(weather_kind, get_weather_icon_path_fn) if get_weather_icon_path_fn else None
-    wc[1].text = ''
-    wp = wc[1].paragraphs[0]
+    wt = doc.add_table(rows=1, cols=3)
+    _no_borders(wt)
+    wcells = wt.rows[0].cells
+    wcells[0].width = Mm(48); wcells[1].width = Mm(10); wcells[2].width = Mm(118)
+    for c in wcells:
+        c.vertical_alignment = WD_CELL_VERTICAL_ALIGNMENT.CENTER
+    _cell(wcells[0], 'Hava Durumu', size=10, color=C_GRAY)
+    wcells[1].text = ''
     if icon_path and os.path.exists(icon_path):
         try:
-            run = wp.add_run()
-            run.add_picture(icon_path, width=Mm(6))
-            wp.add_run('  ')
+            wcells[1].paragraphs[0].add_run().add_picture(icon_path, width=Mm(7))
         except Exception:
             pass
-    wr = wp.add_run(weather_label)
-    wr.font.size = Pt(10); wr.font.bold = True
-    wr.font.color.rgb = RGBColor.from_string(C_DARKTX)
+    _cell(wcells[2], weather_label, size=11, bold=True, color=C_DARKTX)
 
-    # ════════ GENEL İLERLEME ════════
-    _section_title(doc, 'Genel İlerleme')
-    _kpi_row(doc, [
-        (f"%{_fmt(data['work_pct'], 0)}", 'Kurulum & Montaj', C_BLUE),
-        (f"%{_fmt(data['bom_pct'], 0)}",  'Sevkiyat',         '0EA5E9'),
-        (f"{_fmt(data['beton']['m3'], 1)}", 'Bugün Beton (m³)', C_PURPLE),
-    ])
+    # ── Kapak üzeri hero KPI (anında saha hissi) ──
     _para(doc, '', space_after=4)
+    _kpi_row(doc, [
+        (f"%{_fmt(data['work_pct'], 0)}",      'Kurulum & Montaj', C_BLUE),
+        (f"%{_fmt(data['bom_pct'], 0)}",       'Sevkiyat',         '0EA5E9'),
+        (str(data['workers_today']),            'Bugün Çalışan',    C_GREEN),
+        (str(data['machines_today']),           'Bugün Makine',     C_PURPLE),
+    ])
 
-    # Bölüm ilerleme grafiği
+    # ════════ SAYFA 2: GENEL BAKIŞ (görsel) ════════
+    _page_break(doc)
+    _section_title(doc, 'Genel Bakış')
+
+    # 1) Bölüm bazında montaj ilerleme grafiği
     chart = _chart_section_bars(data['sec_progress'])
     if chart:
-        _para(doc, 'Bölüm Bazında Montaj İlerlemesi', size=10, bold=True,
-              color=C_GRAY, space_before=6, space_after=4)
-        doc.add_picture(chart, width=Mm(150))
+        hp = _para(doc, 'Bölüm Bazında Montaj İlerlemesi', size=10.5, bold=True,
+                   color=C_NAVY, space_before=4, space_after=4)
+        _keep_with_next(hp)
+        doc.add_picture(chart, width=Mm(155))
+
+    # 2) Sevkiyat kategori ilerlemesi
+    bom_cats = data.get('bom_cats') or []
+    cat_bars = [(c[0], c[1], ['3B82F6','10B981','F59E0B','8B5CF6','EF4444','06B6D4'][i % 6])
+                for i, c in enumerate(bom_cats) if (c[3] or 0) > 0]
+    if cat_bars:
+        ch2 = _chart_section_bars(cat_bars)
+        if ch2:
+            hp = _para(doc, 'Sevkiyat — Kategori Bazında Gelen Oranı', size=10.5, bold=True,
+                       color=C_NAVY, space_before=10, space_after=4)
+            _keep_with_next(hp)
+            doc.add_picture(ch2, width=Mm(155))
+
+    # 3) Aylık üretim trendi
+    prod_daily = data.get('prod_daily') or {}
+    if any(prod_daily.values()):
+        ch3 = _chart_daily_bars(prod_daily, data['days_in_month'], color='3B82F6')
+        if ch3:
+            try:
+                mm = int(data['month'][5:7]); yy = data['month'][:4]
+                trend_lbl = f"Aylık Üretim Trendi ({MONTHS_TR[mm-1]} {yy})"
+            except Exception:
+                trend_lbl = 'Aylık Üretim Trendi'
+            hp = _para(doc, trend_lbl, size=10.5, bold=True, color=C_NAVY,
+                       space_before=10, space_after=4)
+            _keep_with_next(hp)
+            doc.add_picture(ch3, width=Mm(165))
+
+    # 4) İş gücü dağılımı + günün anlık değerleri
+    wbf = data.get('workers_by_firm') or []
+    if wbf:
+        hp = _para(doc, 'Bugün Çalışan İş Gücü (Firma Bazında)', size=10.5, bold=True,
+                   color=C_NAVY, space_before=10, space_after=4)
+        _keep_with_next(hp)
+        wt2 = doc.add_table(rows=len(wbf) + 1, cols=2)
+        _thin_borders(wt2)
+        _shade(wt2.rows[0].cells[0], C_NAVY); _shade(wt2.rows[0].cells[1], C_NAVY)
+        _cell(wt2.rows[0].cells[0], 'Firma', size=9.5, bold=True, color=C_WHITE)
+        _cell(wt2.rows[0].cells[1], 'Kişi', size=9.5, bold=True, color=C_WHITE,
+              align=WD_ALIGN_PARAGRAPH.CENTER)
+        for i, (firm, cnt) in enumerate(wbf, start=1):
+            wt2.rows[i].cells[0].width = Mm(140); wt2.rows[i].cells[1].width = Mm(36)
+            _cell(wt2.rows[i].cells[0], firm, size=10)
+            _cell(wt2.rows[i].cells[1], str(cnt), size=10, bold=True, align=WD_ALIGN_PARAGRAPH.CENTER)
+        _table_cant_split(wt2)
+
+    # 5) Beton kümülatif bilgisi (varsa)
+    if (data['beton']['m3'] or 0) > 0 or (data['beton_total']['m3'] or 0) > 0:
+        _para(doc, f"Beton: bugün {_fmt(data['beton']['m3'], 1)} m³  ·  "
+                   f"toplam {_fmt(data['beton_total']['m3'], 1)} m³",
+              size=10, color=C_GRAY, space_before=10)
 
     # ════════ MODÜL ÖZETLERİ ════════
     if module_summaries:
-        _section_title(doc, 'Modül Özetleri')
+        _section_title(doc, 'Modül Detayları')
         for summ in module_summaries:
-            # Modül başlığı
-            _para(doc, summ['label'], size=12, bold=True, color=C_NAVY,
-                  space_before=8, space_after=4)
+            # Modül başlığı — bir sonraki (tablo) ile aynı sayfada kalsın
+            mh = _para(doc, summ['label'], size=12, bold=True, color=C_NAVY,
+                       space_before=8, space_after=4)
+            _keep_with_next(mh)
             # Bugün / Toplam iki kolonlu kart
             t = doc.add_table(rows=1, cols=2)
             _thin_borders(t)
+            _table_cant_split(t)
             cells = t.rows[0].cells
             cells[0].width = Mm(88); cells[1].width = Mm(88)
             for cell, head_lbl, headline, caption, lines in (
@@ -539,6 +724,7 @@ def build_report_docx(conn, sid, date, module_summaries, get_weather_icon_path_f
             _cell(eq.rows[i].cells[0], r['cat_name'], size=10)
             _cell(eq.rows[i].cells[1], str(r['cnt']), size=10, bold=True,
                   align=WD_ALIGN_PARAGRAPH.CENTER)
+        _table_cant_split(eq)
 
     # ════════ HARCAMALAR ════════
     if data['expenses']:
@@ -565,6 +751,7 @@ def build_report_docx(conn, sid, date, module_summaries, get_weather_icon_path_f
         _cell(last.cells[1], '', size=9.5)
         _cell(last.cells[2], f"{_fmt(total, 2)} ₺", size=10, bold=True,
               color=C_NAVY, align=WD_ALIGN_PARAGRAPH.RIGHT)
+        _table_cant_split(ex)
 
     # ════════ TUTANAKLAR ════════
     if data['tutanaklar']:
