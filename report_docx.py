@@ -502,6 +502,358 @@ def _weather_icon_path(weather_kind, get_weather_icon_path_fn):
         return None
 
 
+# ── Detaylı (isim isim) günlük modül render'ları ────────────────────────
+PUAN_ST = {'worked': 'Çalıştı', 'paid_leave': 'Ücretli İzin', 'annual_leave': 'Yıllık İzin',
+           'unpaid_leave': 'Ücretsiz İzin', 'sick': 'Raporlu', 'absent': 'Gelmedi',
+           'holiday_worked': 'Resmi Tatil Çalıştı'}
+MAK_ST = {'worked': 'Çalıştı', 'idle': 'Çalışmadı', 'maintenance': 'Bakım', 'waiting': 'Bekleme'}
+PRESENT = ('worked', 'holiday_worked')
+
+
+def _intro(doc, text):
+    _para(doc, text, size=9.5, color=C_GRAY, italic=True, space_before=2, space_after=6)
+
+
+def _none(doc, text):
+    _para(doc, text, size=9.5, color=C_GRAY, italic=True, space_before=2, space_after=6)
+
+
+def _data_table(doc, headers, rows, widths, aligns=None, total_row=None):
+    """Başlık satırı lacivert; gövde; opsiyonel toplam satırı."""
+    n = len(headers)
+    nrows = 1 + len(rows) + (1 if total_row else 0)
+    t = doc.add_table(rows=nrows, cols=n)
+    _thin_borders(t)
+    for j, h in enumerate(headers):
+        _shade(t.rows[0].cells[j], C_NAVY)
+        _cell(t.rows[0].cells[j], h, size=9, bold=True, color=C_WHITE,
+              align=(aligns[j] if aligns else None))
+    for i, row in enumerate(rows, start=1):
+        for j, val in enumerate(row):
+            t.rows[i].cells[j].width = Mm(widths[j])
+            _cell(t.rows[i].cells[j], '' if val is None else str(val), size=9.5,
+                  align=(aligns[j] if aligns else None))
+    if total_row:
+        r = t.rows[nrows - 1]
+        for j, val in enumerate(total_row):
+            _shade(r.cells[j], C_LIGHT)
+            _cell(r.cells[j], '' if val is None else str(val), size=9.5, bold=True,
+                  color=C_NAVY, align=(aligns[j] if aligns else None))
+    _table_cant_split(t)
+    return t
+
+
+def _firm_name(conn, sid, entity_type, entity_id):
+    if entity_type == 'sub':
+        r = conn.execute('SELECT name FROM subcontractors WHERE id=?', (entity_id,)).fetchone()
+        return r['name'] if r else 'Taşeron'
+    return 'Kendi Bünyemiz'
+
+
+def _render_tasks(doc, conn, sid, date):
+    rows = conn.execute(
+        '''SELECT w.id, w.item_name, w.item_type, w.planned_qty, w.actual_qty,
+                  COALESCE((SELECT SUM(quantity) FROM production_log
+                            WHERE work_item_id=w.id AND date=?),0) today
+           FROM work_items w WHERE w.site_id=? ORDER BY w.section_id, w.id''',
+        (date, sid)
+    ).fetchall()
+    todays = [r for r in rows if (r['today'] or 0) > 0]
+    _intro(doc, 'Bu tarihte sahada yapılan imalat işleri. "Bugün" o gün yapılan miktar, '
+                '"Toplam" işin başından beri yapılan, "İlerleme" planlanana göre tamamlanma oranıdır.')
+    if not todays:
+        _none(doc, 'Bu tarihte imalat girişi yapılmamış.')
+        return
+    body = []
+    for r in todays:
+        planned = r['planned_qty'] or 0
+        actual = r['actual_qty'] or 0
+        pct = round(min(100, actual / planned * 100)) if planned > 0 else 0
+        body.append([r['item_name'], _fmt(r['today'], 0), _fmt(actual, 0),
+                     _fmt(planned, 0) if planned else '—', f"%{pct}" if planned else '—'])
+    _data_table(doc, ['İş Kalemi', 'Bugün', 'Toplam', 'Planlanan', 'İlerleme'],
+                body, [78, 24, 26, 28, 22],
+                aligns=[None, WD_ALIGN_PARAGRAPH.CENTER, WD_ALIGN_PARAGRAPH.CENTER,
+                        WD_ALIGN_PARAGRAPH.CENTER, WD_ALIGN_PARAGRAPH.CENTER])
+
+
+def _render_shipments(doc, conn, sid, date):
+    ships = conn.execute(
+        '''SELECT s.shipment_no, s.waybill_no, s.plate, s.quantity, s.quantity_ton,
+                  b.material_name, b.unit, b.part_code
+           FROM shipments s JOIN bom_items b ON b.id=s.bom_item_id
+           WHERE s.site_id=? AND s.date=? ORDER BY s.shipment_no, s.id''',
+        (sid, date)
+    ).fetchall()
+    _intro(doc, 'Bu tarihte sahaya gelen sevkiyatlar, her TIR (sevkiyat) ayrı ayrı, '
+                'içindeki tüm malzeme kalemleriyle birlikte.')
+    if not ships:
+        _none(doc, 'Bu tarihte sevkiyat kaydı yok.')
+        return
+    groups = {}
+    for s in ships:
+        key = s['shipment_no'] or 0
+        groups.setdefault(key, {'waybill': s['waybill_no'], 'plate': s['plate'], 'items': []})
+        groups[key]['items'].append(s)
+    for no in sorted(groups.keys()):
+        g = groups[no]
+        head = f"{no}. Sevkiyat" if no else "Sevkiyat"
+        bits = []
+        if g['waybill']:
+            bits.append(f"İrsaliye: {g['waybill']}")
+        if g['plate']:
+            bits.append(f"Plaka: {g['plate']}")
+        sub = head + ("  ·  " + "  ·  ".join(bits) if bits else "")
+        hp = _para(doc, sub, size=10, bold=True, color=C_NAVY, space_before=6, space_after=3)
+        _keep_with_next(hp)
+        body = []
+        for it in g['items']:
+            qty = it['quantity'] or 0
+            ton = it['quantity_ton'] or 0
+            code = (it['part_code'] + ' · ') if it['part_code'] else ''
+            body.append([code + (it['material_name'] or '—'),
+                         f"{_fmt(qty, 0)} {it['unit'] or 'adet'}",
+                         f"{_fmt(ton, 3)} ton" if ton else '—'])
+        _data_table(doc, ['Malzeme', 'Miktar', 'Ağırlık'], body, [110, 36, 30],
+                    aligns=[None, WD_ALIGN_PARAGRAPH.RIGHT, WD_ALIGN_PARAGRAPH.RIGHT])
+
+
+def _render_finance(doc, conn, sid, date):
+    try:
+        pays = conn.execute(
+            '''SELECT fp.payment_type, fp.amount, fp.subcontractor_id,
+                      s.name AS sub_name
+               FROM finance_payments fp
+               LEFT JOIN subcontractors s ON s.id=fp.subcontractor_id
+               WHERE fp.site_id=? AND fp.date=? ORDER BY fp.id''',
+            (sid, date)
+        ).fetchall()
+    except Exception:
+        pays = []
+    _intro(doc, 'Bu tarihteki finans hareketleri. "Tahsilat" işverenden alınan, '
+                '"Ödeme" taşeronlara/giderlere yapılan ödemedir.')
+    if not pays:
+        _none(doc, 'Bu tarihte finans hareketi yok.')
+        return
+    body = []
+    trec = tpay = 0
+    for p in pays:
+        is_rec = p['payment_type'] == 'received'
+        amt = p['amount'] or 0
+        if is_rec:
+            trec += amt
+        else:
+            tpay += amt
+        body.append(['Tahsilat' if is_rec else 'Ödeme',
+                     p['sub_name'] or ('İşveren' if is_rec else '—'),
+                     f"${_fmt(amt, 2)}"])
+    _data_table(doc, ['Tür', 'Taraf', 'Tutar'], body, [40, 96, 40],
+                aligns=[None, None, WD_ALIGN_PARAGRAPH.RIGHT],
+                total_row=['Net', f"Tahsilat ${_fmt(trec, 0)} · Ödeme ${_fmt(tpay, 0)}",
+                           f"${_fmt(trec - tpay, 2)}"])
+
+
+def _render_puantaj(doc, conn, sid, date):
+    people = conn.execute(
+        '''SELECT p.full_name, p.role, p.entity_type, p.entity_id, c.name AS catname,
+                  d.status, d.overtime_hours
+           FROM puantaj_person_days d
+           JOIN puantaj_persons p ON p.id=d.person_id
+           LEFT JOIN puantaj_categories c ON c.id=p.category_id
+           WHERE d.site_id=? AND d.date=? AND p.active=1
+           ORDER BY p.entity_type, p.entity_id, p.full_name''',
+        (sid, date)
+    ).fetchall()
+    _intro(doc, 'Bu tarihte sahadaki personel — isim isim, firması, görevi ve durumu. '
+                'Üstteki "Bugün Çalışan" sayısı bu listedeki çalışan/ resmi tatil çalışan kişilerden gelir.')
+    present = [p for p in people if p['status'] in PRESENT]
+    if not present and not people:
+        _none(doc, 'Bu tarihte personel girişi yok.')
+        return
+    body = []
+    for p in (people or []):
+        firm = _firm_name(conn, sid, p['entity_type'], p['entity_id'])
+        ot = p['overtime_hours'] or 0
+        body.append([p['full_name'], firm, p['catname'] or p['role'] or '—',
+                     PUAN_ST.get(p['status'], p['status'] or '—'),
+                     f"{_fmt(ot, 1)} sa" if ot else '—'])
+    _data_table(doc, ['Ad-Soyad', 'Firma', 'Görev', 'Durum', 'F.Mesai'],
+                body, [56, 44, 34, 30, 18],
+                aligns=[None, None, None, None, WD_ALIGN_PARAGRAPH.CENTER])
+
+
+def _render_makine(doc, conn, sid, date):
+    mach = conn.execute(
+        '''SELECT a.name, a.plate, a.operator_name, c.name AS catname,
+                  d.status, d.day_part, d.fuel_amount, a.fuel_unit, d.downtime_hours
+           FROM makine_asset_days d
+           JOIN makine_assets a ON a.id=d.asset_id
+           LEFT JOIN makine_categories c ON c.id=a.category_id
+           WHERE d.site_id=? AND d.date=? AND a.active=1
+           ORDER BY c.name, a.name''',
+        (sid, date)
+    ).fetchall()
+    _intro(doc, 'Bu tarihteki makineler — her makine tek tek (aynı türden birden fazla varsa ayrı satır). '
+                'Plaka ve operatör ile hangi makine olduğu nettir.')
+    if not mach:
+        _none(doc, 'Bu tarihte makine kaydı yok.')
+        return
+    body = []
+    for m in mach:
+        st = MAK_ST.get(m['status'], m['status'] or '—')
+        if m['status'] == 'worked' and m['day_part'] == 'half':
+            st += ' (yarım gün)'
+        fuel = f"{_fmt(m['fuel_amount'], 1)} {m['fuel_unit'] or 'L'}" if (m['fuel_amount'] or 0) else '—'
+        dt = f"{_fmt(m['downtime_hours'], 1)} sa" if (m['downtime_hours'] or 0) else ''
+        if dt:
+            st += f" · arıza {dt}"
+        body.append([m['name'], m['catname'] or '—', m['plate'] or '—',
+                     m['operator_name'] or '—', st, fuel])
+    _data_table(doc, ['Makine', 'Kategori', 'Plaka', 'Operatör', 'Durum', 'Yakıt'],
+                body, [38, 30, 28, 32, 34, 20],
+                aligns=[None, None, None, None, None, WD_ALIGN_PARAGRAPH.RIGHT])
+
+
+def _render_beton(doc, conn, sid, date):
+    rows = conn.execute(
+        '''SELECT m3, ordered_m3, concrete_class, plant, requested_by, irsaliye_no,
+                  plaka, slump_cm, slump_ok, sample_taken
+           FROM beton_entries WHERE site_id=? AND date=? ORDER BY id''',
+        (sid, date)
+    ).fetchall()
+    total_cum = conn.execute(
+        'SELECT COALESCE(SUM(m3),0) m3 FROM beton_entries WHERE site_id=? AND date<=?',
+        (sid, date)
+    ).fetchone()['m3']
+    _intro(doc, 'Bu tarihte gelen beton teslimatları — her mikser ayrı satır. '
+                'Slump kıvam testi, Numune ise kalite örneği alınıp alınmadığını gösterir.')
+    if not rows:
+        _none(doc, f'Bu tarihte beton dökümü yok. (Proje toplamı: {_fmt(total_cum, 1)} m³)')
+        return
+    body = []
+    tday = 0
+    for b in rows:
+        tday += b['m3'] or 0
+        slump = (f"{_fmt(b['slump_cm'], 0)} cm "
+                 + ('✓' if b['slump_ok'] == 1 else ('✗' if b['slump_ok'] == 0 else ''))) \
+                if b['slump_cm'] is not None else '—'
+        body.append([b['concrete_class'] or '—', f"{_fmt(b['m3'], 1)}",
+                     b['plant'] or '—', b['irsaliye_no'] or '—',
+                     b['plaka'] or '—', slump,
+                     'Alındı' if b['sample_taken'] else '—'])
+    _data_table(doc, ['Sınıf', 'm³', 'Santral', 'İrsaliye', 'Plaka', 'Slump', 'Numune'],
+                body, [22, 16, 30, 30, 26, 24, 22],
+                aligns=[None, WD_ALIGN_PARAGRAPH.RIGHT, None, None, None, None, WD_ALIGN_PARAGRAPH.CENTER],
+                total_row=['TOPLAM', _fmt(tday, 1), '', '', '', '', ''])
+    _para(doc, f"Bu gün toplam {_fmt(tday, 1)} m³ döküldü · Proje başından beri toplam {_fmt(total_cum, 1)} m³.",
+          size=9, color=C_GRAY, space_before=3)
+
+
+def _render_muhasebe(doc, conn, sid, date):
+    rows = conn.execute(
+        '''SELECT m.amount, m.description, c.name AS cat_name
+           FROM muhasebe_entries m
+           LEFT JOIN muhasebe_categories c ON c.id=m.category_id
+           WHERE m.site_id=? AND m.date=? ORDER BY m.id''', (sid, date)
+    ).fetchall()
+    _intro(doc, 'Bu tarihte sahada yapılan harcamalar (mutfak, yakıt, sarf vb.).')
+    if not rows:
+        _none(doc, 'Bu tarihte harcama kaydı yok.')
+        return
+    body = []
+    total = 0
+    for e in rows:
+        total += e['amount'] or 0
+        body.append([e['description'] or '—', e['cat_name'] or '—', f"{_fmt(e['amount'], 2)} ₺"])
+    _data_table(doc, ['Açıklama', 'Kategori', 'Tutar'], body, [96, 46, 34],
+                aligns=[None, None, WD_ALIGN_PARAGRAPH.RIGHT],
+                total_row=['TOPLAM', '', f"{_fmt(total, 2)} ₺"])
+
+
+def _render_depo(doc, conn, sid, date):
+    rows = conn.execute(
+        '''SELECT di.id AS item_id, di.name, di.unit, dt.quantity, dt.receipt_no
+           FROM depo_transactions dt JOIN depo_items di ON di.id=dt.item_id
+           WHERE dt.site_id=? AND dt.date=? ORDER BY di.name, dt.id''', (sid, date)
+    ).fetchall()
+    _intro(doc, 'Bu tarihteki depo hareketleri. "Giriş" depoya alınan, "Çıkış" sahada kullanılan miktar. '
+                '"Kalan Stok" o malzemenin güncel toplam stoğudur.')
+    if not rows:
+        _none(doc, 'Bu tarihte depo hareketi yok.')
+        return
+    body = []
+    for r in rows:
+        q = r['quantity'] or 0
+        giris = _fmt(q, 1) if q > 0 else '—'
+        cikis = _fmt(abs(q), 1) if q < 0 else '—'
+        stock = conn.execute(
+            'SELECT COALESCE(SUM(quantity),0) s FROM depo_transactions WHERE item_id=?',
+            (r['item_id'],)
+        ).fetchone()['s']
+        unit = r['unit'] or ''
+        body.append([r['name'], f"{giris} {unit}".strip() if giris != '—' else '—',
+                     f"{cikis} {unit}".strip() if cikis != '—' else '—',
+                     r['receipt_no'] or '—', f"{_fmt(stock, 1)} {unit}".strip()])
+    _data_table(doc, ['Malzeme', 'Giriş', 'Çıkış', 'Fiş/Fatura No', 'Kalan Stok'],
+                body, [50, 28, 28, 40, 30],
+                aligns=[None, WD_ALIGN_PARAGRAPH.RIGHT, WD_ALIGN_PARAGRAPH.RIGHT, None, WD_ALIGN_PARAGRAPH.RIGHT])
+
+
+def _render_extra_works(doc, conn, sid, date):
+    type_lbl = {'profil_delme': 'Profil Delme', 'profil_kesme': 'Profil Kesme',
+                'galvaniz_sprey': 'Galvaniz Sprey/Boya', 'sokulen_ayak': 'Sökülen Ayak',
+                'delgi_geri_donus': 'Delgi Geri Dönüş', 'tekrar_cakim': 'Tekrar Çakım',
+                'tekrar_beton': 'Tekrar Beton'}
+    rows = conn.execute(
+        'SELECT work_type, application_qty, manpower_days, notes FROM extra_works WHERE site_id=? AND date=? ORDER BY id',
+        (sid, date)
+    ).fetchall()
+    _intro(doc, 'Plana ek olarak bu tarihte yapılan işler. "Uygulama" yapılan miktar, '
+                '"Yevmiye" harcanan kişi-gün iş gücüdür.')
+    if not rows:
+        _none(doc, 'Bu tarihte ekstra iş kaydı yok.')
+        return
+    body = [[type_lbl.get(r['work_type'], r['work_type']),
+             _fmt(r['application_qty'], 1) if (r['application_qty'] or 0) else '—',
+             _fmt(r['manpower_days'], 1) if (r['manpower_days'] or 0) else '—',
+             r['notes'] or '—'] for r in rows]
+    _data_table(doc, ['İş', 'Uygulama', 'Yevmiye', 'Not'], body, [44, 26, 26, 80],
+                aligns=[None, WD_ALIGN_PARAGRAPH.CENTER, WD_ALIGN_PARAGRAPH.CENTER, None])
+
+
+def _render_tutanak(doc, conn, sid, date):
+    rows = conn.execute(
+        'SELECT yazi_no, company, subject, decision FROM tutanak_entries WHERE site_id=? AND date=? ORDER BY id',
+        (sid, date)
+    ).fetchall()
+    _intro(doc, 'Bu tarihte düzenlenen resmi tutanaklar.')
+    if not rows:
+        _none(doc, 'Bu tarihte tutanak yok.')
+        return
+    for t in rows:
+        head = ((t['yazi_no'] + '  ·  ') if t['yazi_no'] else '') + (t['company'] or '—')
+        hp = _para(doc, head, size=10, bold=True, color=C_NAVY, space_before=6, space_after=2)
+        _keep_with_next(hp)
+        if t['subject']:
+            _para(doc, 'Konu: ' + t['subject'], size=9.5, color=C_DARKTX, space_after=1)
+        if t['decision']:
+            _para(doc, 'Karar: ' + t['decision'], size=9.5, color=C_GRAY, space_after=2)
+
+
+_MODULE_RENDERERS = {
+    'tasks': _render_tasks, 'shipments': _render_shipments, 'finance': _render_finance,
+    'puantaj': _render_puantaj, 'makine': _render_makine, 'beton': _render_beton,
+    'muhasebe': _render_muhasebe, 'depo': _render_depo, 'extra_works': _render_extra_works,
+    'tutanak': _render_tutanak,
+}
+_MODULE_TITLES = {
+    'tasks': 'Montaj / İmalat', 'shipments': 'Sevkiyat', 'finance': 'Finans',
+    'puantaj': 'Puantaj (Personel)', 'makine': 'Makine', 'beton': 'Beton',
+    'muhasebe': 'Muhasebe (Harcamalar)', 'depo': 'Depo', 'extra_works': 'Ekstra İşler',
+    'tutanak': 'Tutanaklar',
+}
+
+
 # ── Ana üretici ─────────────────────────────────────────────────────────
 def build_report_docx(conn, sid, date, module_summaries, get_weather_icon_path_fn=None):
     data = _gather(conn, sid, date)
@@ -576,22 +928,32 @@ def build_report_docx(conn, sid, date, module_summaries, get_weather_icon_path_f
         meta_rows.append(('Sebep', report['no_work_reason']))
     _meta_table(doc, meta_rows)
 
-    # Hava durumu — etiket | ikon | değer, üçü de dikey ortalı (hizalama sorunu çözüldü)
-    _para(doc, '', space_after=2)
-    wt = doc.add_table(rows=1, cols=3)
+    # Hava durumu — sağa hizalı küçük chip: ikon üstte, açıklama ikonun altında ortalı
+    _para(doc, '', space_after=0)
+    wt = doc.add_table(rows=2, cols=1)
+    wt.alignment = WD_TABLE_ALIGNMENT.RIGHT
     _no_borders(wt)
-    wcells = wt.rows[0].cells
-    wcells[0].width = Mm(48); wcells[1].width = Mm(10); wcells[2].width = Mm(118)
-    for c in wcells:
-        c.vertical_alignment = WD_CELL_VERTICAL_ALIGNMENT.CENTER
-    _cell(wcells[0], 'Hava Durumu', size=10, color=C_GRAY)
-    wcells[1].text = ''
+    wt.columns[0].width = Mm(40)
+    icon_cell = wt.rows[0].cells[0]
+    icon_cell.width = Mm(40)
+    icon_cell.text = ''
+    ip = icon_cell.paragraphs[0]
+    ip.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    ip.paragraph_format.space_after = Pt(0)
     if icon_path and os.path.exists(icon_path):
         try:
-            wcells[1].paragraphs[0].add_run().add_picture(icon_path, width=Mm(7))
+            ip.add_run().add_picture(icon_path, width=Mm(11))
         except Exception:
             pass
-    _cell(wcells[2], weather_label, size=11, bold=True, color=C_DARKTX)
+    lbl_cell = wt.rows[1].cells[0]
+    lbl_cell.width = Mm(40)
+    _cell(lbl_cell, weather_label, size=9.5, bold=True, color=C_DARKTX,
+          align=WD_ALIGN_PARAGRAPH.CENTER)
+    cap = lbl_cell.add_paragraph()
+    cap.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    cap.paragraph_format.space_before = Pt(0)
+    rc = cap.add_run('Hava Durumu')
+    rc.font.size = Pt(7.5); rc.font.color.rgb = RGBColor.from_string(C_GRAY)
 
     # ── Kapak üzeri hero KPI (anında saha hissi) ──
     _para(doc, '', space_after=4)
@@ -641,128 +1003,36 @@ def build_report_docx(conn, sid, date, module_summaries, get_weather_icon_path_f
             _keep_with_next(hp)
             doc.add_picture(ch3, width=Mm(165))
 
-    # 4) İş gücü dağılımı + günün anlık değerleri
-    wbf = data.get('workers_by_firm') or []
-    if wbf:
-        hp = _para(doc, 'Bugün Çalışan İş Gücü (Firma Bazında)', size=10.5, bold=True,
-                   color=C_NAVY, space_before=10, space_after=4)
-        _keep_with_next(hp)
-        wt2 = doc.add_table(rows=len(wbf) + 1, cols=2)
-        _thin_borders(wt2)
-        _shade(wt2.rows[0].cells[0], C_NAVY); _shade(wt2.rows[0].cells[1], C_NAVY)
-        _cell(wt2.rows[0].cells[0], 'Firma', size=9.5, bold=True, color=C_WHITE)
-        _cell(wt2.rows[0].cells[1], 'Kişi', size=9.5, bold=True, color=C_WHITE,
-              align=WD_ALIGN_PARAGRAPH.CENTER)
-        for i, (firm, cnt) in enumerate(wbf, start=1):
-            wt2.rows[i].cells[0].width = Mm(140); wt2.rows[i].cells[1].width = Mm(36)
-            _cell(wt2.rows[i].cells[0], firm, size=10)
-            _cell(wt2.rows[i].cells[1], str(cnt), size=10, bold=True, align=WD_ALIGN_PARAGRAPH.CENTER)
-        _table_cant_split(wt2)
+    # ════════ SAYFA 3+: GÜNÜN DETAYLARI (isim isim, somut) ════════
+    module_names = [s.get('module') for s in (module_summaries or []) if s.get('module')]
+    if not module_names:
+        module_names = ['tasks', 'shipments', 'finance']
+    seen = set(); ordered = []
+    for m in module_names:
+        if m not in seen and m in _MODULE_RENDERERS:
+            seen.add(m); ordered.append(m)
 
-    # 5) Beton kümülatif bilgisi (varsa)
-    if (data['beton']['m3'] or 0) > 0 or (data['beton_total']['m3'] or 0) > 0:
-        _para(doc, f"Beton: bugün {_fmt(data['beton']['m3'], 1)} m³  ·  "
-                   f"toplam {_fmt(data['beton_total']['m3'], 1)} m³",
-              size=10, color=C_GRAY, space_before=10)
-
-    # ════════ MODÜL ÖZETLERİ ════════
-    if module_summaries:
-        _section_title(doc, 'Modül Detayları')
-        for summ in module_summaries:
-            # Modül başlığı — bir sonraki (tablo) ile aynı sayfada kalsın
-            mh = _para(doc, summ['label'], size=12, bold=True, color=C_NAVY,
-                       space_before=8, space_after=4)
+    if ordered:
+        _page_break(doc)
+        _section_title(doc, 'Günün Detayları')
+        _para(doc, f"Aşağıda {date_label} tarihinde sahada olan biten her şey modül modül, "
+                   "isim ve kalem bazında açıklanmıştır.", size=9.5, color=C_GRAY,
+              italic=True, space_after=6)
+        for i, m in enumerate(ordered):
+            mh = _para(doc, _MODULE_TITLES.get(m, m.title()), size=13, bold=True,
+                       color=C_NAVY, space_before=(2 if i == 0 else 14), space_after=2)
             _keep_with_next(mh)
-            # Bugün / Toplam iki kolonlu kart
-            t = doc.add_table(rows=1, cols=2)
-            _thin_borders(t)
-            _table_cant_split(t)
-            cells = t.rows[0].cells
-            cells[0].width = Mm(88); cells[1].width = Mm(88)
-            for cell, head_lbl, headline, caption, lines in (
-                (cells[0], 'BUGÜN', summ['daily_headline'], summ['daily_caption'], summ['daily_lines']),
-                (cells[1], 'TOPLAM', summ['total_headline'], summ['total_caption'], summ['total_lines']),
-            ):
-                _shade(cell, C_LIGHT)
-                _set_cell_margins(cell, top=120, bottom=120, left=140, right=140)
-                cell.text = ''
-                ph = cell.paragraphs[0]
-                ph.paragraph_format.space_after = Pt(2)
-                rh = ph.add_run(head_lbl)
-                rh.font.size = Pt(8); rh.font.bold = True
-                rh.font.color.rgb = RGBColor.from_string(C_GRAY)
-                pv = cell.add_paragraph()
-                pv.paragraph_format.space_after = Pt(0)
-                rv = pv.add_run(str(headline))
-                rv.font.size = Pt(15); rv.font.bold = True
-                rv.font.color.rgb = RGBColor.from_string(C_NAVY)
-                pc = cell.add_paragraph()
-                pc.paragraph_format.space_after = Pt(4)
-                rc = pc.add_run(caption)
-                rc.font.size = Pt(8.5); rc.font.color.rgb = RGBColor.from_string(C_GRAY)
-                for ln in (lines or []):
-                    pl = cell.add_paragraph()
-                    pl.paragraph_format.space_after = Pt(1)
-                    rl = pl.add_run('• ' + str(ln))
-                    rl.font.size = Pt(9)
-                    rl.font.color.rgb = RGBColor.from_string(C_DARKTX)
-            _para(doc, '', space_after=2)
-
-    # ════════ SAHA EKİPMANI ════════
-    if data['equip']:
-        _section_title(doc, 'Saha Ekipmanı')
-        eq = doc.add_table(rows=len(data['equip']) + 1, cols=2)
-        _thin_borders(eq)
-        _shade(eq.rows[0].cells[0], C_NAVY)
-        _shade(eq.rows[0].cells[1], C_NAVY)
-        _cell(eq.rows[0].cells[0], 'Makine Türü', size=9.5, bold=True, color=C_WHITE)
-        _cell(eq.rows[0].cells[1], 'Adet', size=9.5, bold=True, color=C_WHITE,
-              align=WD_ALIGN_PARAGRAPH.CENTER)
-        for i, r in enumerate(data['equip'], start=1):
-            eq.rows[i].cells[0].width = Mm(140)
-            eq.rows[i].cells[1].width = Mm(36)
-            _cell(eq.rows[i].cells[0], r['cat_name'], size=10)
-            _cell(eq.rows[i].cells[1], str(r['cnt']), size=10, bold=True,
-                  align=WD_ALIGN_PARAGRAPH.CENTER)
-        _table_cant_split(eq)
-
-    # ════════ HARCAMALAR ════════
-    if data['expenses']:
-        _section_title(doc, 'Harcamalar')
-        ex = doc.add_table(rows=len(data['expenses']) + 2, cols=3)
-        _thin_borders(ex)
-        for j, h in enumerate(('Açıklama', 'Kategori', 'Tutar')):
-            _shade(ex.rows[0].cells[j], C_NAVY)
-            _cell(ex.rows[0].cells[j], h, size=9.5, bold=True, color=C_WHITE,
-                  align=WD_ALIGN_PARAGRAPH.RIGHT if j == 2 else None)
-        total = 0
-        for i, e in enumerate(data['expenses'], start=1):
-            ex.rows[i].cells[0].width = Mm(96)
-            ex.rows[i].cells[1].width = Mm(46)
-            ex.rows[i].cells[2].width = Mm(34)
-            _cell(ex.rows[i].cells[0], e['description'] or '—', size=9.5)
-            _cell(ex.rows[i].cells[1], e['cat_name'] or '—', size=9.5, color=C_GRAY)
-            _cell(ex.rows[i].cells[2], f"{_fmt(e['amount'], 2)} ₺", size=9.5,
-                  align=WD_ALIGN_PARAGRAPH.RIGHT)
-            total += e['amount'] or 0
-        last = ex.rows[len(data['expenses']) + 1]
-        _shade(last.cells[0], C_LIGHT); _shade(last.cells[1], C_LIGHT); _shade(last.cells[2], C_LIGHT)
-        _cell(last.cells[0], 'TOPLAM', size=9.5, bold=True)
-        _cell(last.cells[1], '', size=9.5)
-        _cell(last.cells[2], f"{_fmt(total, 2)} ₺", size=10, bold=True,
-              color=C_NAVY, align=WD_ALIGN_PARAGRAPH.RIGHT)
-        _table_cant_split(ex)
-
-    # ════════ TUTANAKLAR ════════
-    if data['tutanaklar']:
-        _section_title(doc, 'Tutanaklar')
-        for t in data['tutanaklar']:
-            head = ((t['yazi_no'] + '  ·  ') if t['yazi_no'] else '') + (t['company'] or '—')
-            _para(doc, head, size=10, bold=True, color=C_NAVY, space_before=6, space_after=2)
-            if t['subject']:
-                _para(doc, 'Konu: ' + t['subject'], size=9.5, color=C_DARKTX, space_after=1)
-            if t['decision']:
-                _para(doc, 'Karar: ' + t['decision'], size=9.5, color=C_GRAY, space_after=2)
+            # başlık altı ince mavi çizgi
+            pPr = mh._p.get_or_add_pPr()
+            pBdr = OxmlElement('w:pBdr')
+            bt = OxmlElement('w:bottom')
+            bt.set(qn('w:val'), 'single'); bt.set(qn('w:sz'), '6')
+            bt.set(qn('w:space'), '3'); bt.set(qn('w:color'), C_BLUE)
+            pBdr.append(bt); pPr.append(pBdr)
+            try:
+                _MODULE_RENDERERS[m](doc, conn, sid, date)
+            except Exception as e:
+                _none(doc, f"(Bu bölüm oluşturulurken hata: {e})")
 
     # ════════ İMZALAR ════════
     _para(doc, '', space_before=18, space_after=0)
