@@ -840,17 +840,94 @@ def _render_tutanak(doc, conn, sid, date):
             _para(doc, 'Karar: ' + t['decision'], size=9.5, color=C_GRAY, space_after=2)
 
 
+def _render_issues(doc, conn, sid, date):
+    pri_lbl = {'urgent': 'Çok Acil', 'high': 'Acil', 'normal': 'Önemli'}
+    st_lbl = {'open': 'Açık', 'in_progress': 'Devam Ediyor', 'closed': 'Kapandı'}
+    rows = conn.execute(
+        '''SELECT priority, status, title, assignee, opened_date, target_date, closed_date
+           FROM issues WHERE site_id=?
+           ORDER BY CASE status WHEN 'open' THEN 1 WHEN 'in_progress' THEN 2 ELSE 3 END,
+                    CASE priority WHEN 'urgent' THEN 1 WHEN 'high' THEN 2 ELSE 3 END, id DESC''',
+        (sid,)
+    ).fetchall()
+    _intro(doc, 'Sahada takip edilen konular. Açık ve devam eden konular önceliğe göre '
+                'sıralıdır; o gün açılan/kapanan konular ayrıca belirtilir.')
+    open_rows = [r for r in rows if r['status'] != 'closed']
+    if not rows:
+        _none(doc, 'Henüz konu kaydı yok.')
+        return
+    if open_rows:
+        body = []
+        for r in open_rows:
+            overdue = (r['target_date'] and r['status'] != 'closed' and r['target_date'] < date)
+            tgt = (r['target_date'] or '—') + (' ⚠ gecikti' if overdue else '')
+            body.append([pri_lbl.get(r['priority'], r['priority']),
+                         st_lbl.get(r['status'], r['status']),
+                         r['title'], r['assignee'] or '—', tgt])
+        _data_table(doc, ['Önem', 'Durum', 'Konu', 'Sorumlu', 'Hedef Tarih'],
+                    body, [22, 26, 70, 30, 28],
+                    aligns=[None, None, None, None, None])
+    else:
+        _none(doc, 'Açık konu yok — tüm konular kapanmış.')
+    # o gün açılan / kapanan
+    opened_today = [r['title'] for r in rows if r['opened_date'] == date]
+    closed_today = [r['title'] for r in rows if r['closed_date'] == date]
+    if opened_today:
+        _para(doc, 'Bu tarihte açılan: ' + ', '.join(opened_today), size=9, color=C_GRAY, space_before=3)
+    if closed_today:
+        _para(doc, 'Bu tarihte kapanan: ' + ', '.join(closed_today), size=9, color=C_GREEN, space_before=1)
+
+
+def _render_meetings(doc, conn, sid, date):
+    todays = conn.execute(
+        'SELECT * FROM meetings WHERE site_id=? AND date=? ORDER BY id', (sid, date)
+    ).fetchall()
+    _intro(doc, 'Bu tarihte yapılan toplantılar, katılımcıları ve görüşülen konu notları.')
+    if not todays:
+        last = conn.execute(
+            'SELECT * FROM meetings WHERE site_id=? AND date<=? ORDER BY date DESC, id DESC LIMIT 1',
+            (sid, date)
+        ).fetchone()
+        if last:
+            _none(doc, f"Bu tarihte toplantı yok. En son toplantı: {last['date']}"
+                       + (f" — {last['title']}" if last['title'] else ''))
+        else:
+            _none(doc, 'Toplantı kaydı yok.')
+        return
+    for m in todays:
+        head = (m['title'] or 'Toplantı')
+        hp = _para(doc, head, size=10.5, bold=True, color=C_NAVY, space_before=6, space_after=1)
+        _keep_with_next(hp)
+        meta_bits = []
+        if m['location']:
+            meta_bits.append('Yer: ' + m['location'])
+        if m['participants']:
+            meta_bits.append('Katılımcılar: ' + m['participants'])
+        if meta_bits:
+            _para(doc, '  ·  '.join(meta_bits), size=9, color=C_GRAY, space_after=2)
+        if m['summary']:
+            _para(doc, m['summary'], size=9.5, color=C_DARKTX, space_after=2)
+        notes = conn.execute(
+            '''SELECT mn.note, i.title AS issue_title
+               FROM meeting_notes mn LEFT JOIN issues i ON i.id=mn.issue_id
+               WHERE mn.meeting_id=? ORDER BY mn.id''', (m['id'],)
+        ).fetchall()
+        for n in notes:
+            prefix = (f"[{n['issue_title']}] " if n['issue_title'] else '')
+            _para(doc, '• ' + prefix + (n['note'] or ''), size=9.5, color=C_DARKTX, space_after=1)
+
+
 _MODULE_RENDERERS = {
     'tasks': _render_tasks, 'shipments': _render_shipments, 'finance': _render_finance,
     'puantaj': _render_puantaj, 'makine': _render_makine, 'beton': _render_beton,
     'muhasebe': _render_muhasebe, 'depo': _render_depo, 'extra_works': _render_extra_works,
-    'tutanak': _render_tutanak,
+    'tutanak': _render_tutanak, 'issues': _render_issues, 'meetings': _render_meetings,
 }
 _MODULE_TITLES = {
     'tasks': 'Montaj / İmalat', 'shipments': 'Sevkiyat', 'finance': 'Finans',
     'puantaj': 'Puantaj (Personel)', 'makine': 'Makine', 'beton': 'Beton',
     'muhasebe': 'Muhasebe (Harcamalar)', 'depo': 'Depo', 'extra_works': 'Ekstra İşler',
-    'tutanak': 'Tutanaklar',
+    'tutanak': 'Tutanaklar', 'issues': 'Konu Takibi', 'meetings': 'Toplantı Notları',
 }
 
 
