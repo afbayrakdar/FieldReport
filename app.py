@@ -1312,6 +1312,77 @@ def summarize_report_module(conn, sid, module_name, date):
             ],
         )
 
+    if module_name == 'tutanak':
+        d = conn.execute("SELECT COUNT(*) c FROM tutanak_entries WHERE site_id=? AND date=?", (sid, date)).fetchone()
+        t = conn.execute("SELECT COUNT(*) c FROM tutanak_entries WHERE site_id=? AND date<=?", (sid, date)).fetchone()
+        drows = conn.execute("SELECT yazi_no, company, subject FROM tutanak_entries WHERE site_id=? AND date=? ORDER BY id", (sid, date)).fetchall()
+        trows = conn.execute("SELECT yazi_no, company, subject FROM tutanak_entries WHERE site_id=? AND date<=? ORDER BY id DESC", (sid, date)).fetchall()
+        def _tl(r):
+            pre = (str(r['yazi_no']) + ' · ') if r['yazi_no'] else ''
+            return f"{pre}{r['company'] or '—'}: {(r['subject'] or '')[:40]}"
+        return build_module_summary(
+            module_name, label,
+            f"{d['c']} tutanak", 'Bugün düzenlenen' if d['c'] else 'Bugün tutanak yok',
+            f"{t['c']} tutanak", 'Başından beri toplam' if t['c'] else 'Toplam tutanak yok',
+            [_tl(r) for r in drows[:3]], [_tl(r) for r in trows[:3]],
+        )
+
+    if module_name == 'extra_works':
+        ew_lbl = {'profil_delme': 'Profil Delme', 'profil_kesme': 'Profil Kesme',
+                  'galvaniz_sprey': 'Galvaniz Sprey/Boya', 'sokulen_ayak': 'Sökülen Ayak',
+                  'delgi_geri_donus': 'Delgi Geri Dönüş', 'tekrar_cakim': 'Tekrar Çakım',
+                  'tekrar_beton': 'Tekrar Beton'}
+        d = conn.execute("SELECT COALESCE(SUM(application_qty),0) a, COALESCE(SUM(manpower_days),0) m, COUNT(*) c FROM extra_works WHERE site_id=? AND date=?", (sid, date)).fetchone()
+        t = conn.execute("SELECT COALESCE(SUM(application_qty),0) a, COALESCE(SUM(manpower_days),0) m, COUNT(*) c FROM extra_works WHERE site_id=? AND date<=?", (sid, date)).fetchone()
+        drows = conn.execute("SELECT work_type, SUM(application_qty) a, SUM(manpower_days) m FROM extra_works WHERE site_id=? AND date=? GROUP BY work_type ORDER BY a DESC", (sid, date)).fetchall()
+        trows = conn.execute("SELECT work_type, SUM(application_qty) a, SUM(manpower_days) m FROM extra_works WHERE site_id=? AND date<=? GROUP BY work_type ORDER BY a DESC", (sid, date)).fetchall()
+        def _el(r):
+            return f"{ew_lbl.get(r['work_type'], r['work_type'])}: {fmt_report_number(r['a'] or 0, 1)} ({fmt_report_number(r['m'] or 0, 1)} yev.)"
+        return build_module_summary(
+            module_name, label,
+            f"{d['c']} iş", f"{fmt_report_number(d['m'], 1)} yevmiye" if d['c'] else 'Bugün ekstra iş yok',
+            f"{t['c']} iş", f"{fmt_report_number(t['m'], 1)} yevmiye" if t['c'] else 'Toplam ekstra iş yok',
+            [_el(r) for r in drows[:3]], [_el(r) for r in trows[:3]],
+        )
+
+    if module_name == 'issues':
+        pri = {'urgent': 'Çok Acil', 'high': 'Acil', 'normal': 'Önemli'}
+        openc = conn.execute("SELECT COUNT(*) c FROM issues WHERE site_id=? AND status!='closed'", (sid,)).fetchone()['c']
+        urgent = conn.execute("SELECT COUNT(*) c FROM issues WHERE site_id=? AND status!='closed' AND priority='urgent'", (sid,)).fetchone()['c']
+        allc = conn.execute("SELECT COUNT(*) c FROM issues WHERE site_id=?", (sid,)).fetchone()['c']
+        open_rows = conn.execute(
+            """SELECT title, priority FROM issues WHERE site_id=? AND status!='closed'
+               ORDER BY CASE priority WHEN 'urgent' THEN 1 WHEN 'high' THEN 2 ELSE 3 END, id DESC""", (sid,)
+        ).fetchall()
+        opened_today = conn.execute("SELECT COUNT(*) c FROM issues WHERE site_id=? AND opened_date=?", (sid, date)).fetchone()['c']
+        closed_today = conn.execute("SELECT COUNT(*) c FROM issues WHERE site_id=? AND closed_date=?", (sid, date)).fetchone()['c']
+        tl = []
+        if opened_today: tl.append(f"Bugün açılan: {opened_today}")
+        if closed_today: tl.append(f"Bugün kapanan: {closed_today}")
+        if not tl: tl = [f"Toplam {allc} konu"]
+        return build_module_summary(
+            module_name, label,
+            f"{openc} açık konu", (f"{urgent} çok acil" if urgent else 'Takip ediliyor') if openc else 'Açık konu yok',
+            f"{allc} toplam", 'Tüm konular',
+            [f"{pri.get(r['priority'], '')}: {(r['title'] or '')[:42]}" for r in open_rows[:3]], tl,
+        )
+
+    if module_name == 'meetings':
+        d = conn.execute("SELECT COUNT(*) c FROM meetings WHERE site_id=? AND date=?", (sid, date)).fetchone()['c']
+        t = conn.execute("SELECT COUNT(*) c FROM meetings WHERE site_id=?", (sid,)).fetchone()['c']
+        drows = conn.execute("SELECT title, participants FROM meetings WHERE site_id=? AND date=? ORDER BY id", (sid, date)).fetchall()
+        last = conn.execute("SELECT date, title FROM meetings WHERE site_id=? AND date<=? ORDER BY date DESC, id DESC LIMIT 1", (sid, date)).fetchone()
+        tlines = []
+        if last:
+            tlines = [f"Son toplantı: {last['date']}" + (f" — {last['title']}" if last['title'] else '')]
+        return build_module_summary(
+            module_name, label,
+            f"{d} toplantı", 'Bugün yapılan' if d else 'Bugün toplantı yok',
+            f"{t} toplantı", 'Başından beri toplam' if t else 'Toplam toplantı yok',
+            [(r['title'] or 'Toplantı') + (f" ({r['participants'][:25]})" if r['participants'] else '') for r in drows[:3]],
+            tlines,
+        )
+
     return build_module_summary(
         module_name, label,
         '0', 'Bugun veri yok',
