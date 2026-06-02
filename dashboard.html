@@ -247,6 +247,13 @@ button{cursor:pointer;font-family:inherit}
 .task-day-input{background:var(--surface2);border:1px solid var(--border);color:var(--sky);padding:5px 8px;border-radius:6px;font-size:0.82rem;font-weight:700;text-align:center;outline:none;transition:border 0.15s}
 .task-day-input:focus{border-color:var(--sky);background:rgba(14,165,233,0.05)}
 .task-day-input:not(:placeholder-shown){background:rgba(14,165,233,0.08);border-color:rgba(14,165,233,0.4)}
+.wi-rem-cell{display:flex;align-items:center;gap:6px}
+.wi-rem-num{font-size:0.82rem;font-weight:700;color:var(--text);min-width:28px;text-align:right}
+.wi-rem-bar{flex:1;height:6px;background:var(--surface2);border-radius:3px;overflow:hidden;min-width:24px}
+.wi-rem-fill{height:100%;background:linear-gradient(90deg,#3b82f6,#0ea5e9);transition:width 0.3s}
+.wi-rem-fill.done{background:var(--success)}
+.wi-rem-pct{font-size:0.7rem;font-weight:700;color:var(--text2);min-width:30px;text-align:right}
+.wi-rem-pct.done{color:var(--success)}
 .task-pct-bar{flex:1;height:4px;background:var(--bg);border-radius:2px;overflow:hidden}
 .task-pct-fill{height:100%;border-radius:2px;background:var(--primary);transition:width 0.3s}
 .task-pct-label{font-size:0.72rem;color:var(--muted);width:35px;text-align:right}
@@ -695,19 +702,14 @@ input:focus,select:focus,textarea:focus{
 .beton-total-trips-lbl{font-size:0.68rem;color:var(--muted)}
 .beton-list{display:flex;flex-direction:column;gap:8px;margin-bottom:16px}
 
-/* ── ÖZET MİNİ GRAFİKLER ── */
-.sum-mini-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:14px}
-.sum-mini-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-sm);padding:14px 18px}
-.sum-mini-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}
-.sum-mini-title{font-size:0.78rem;color:var(--text2);font-weight:700;text-transform:uppercase;letter-spacing:0.05em;display:flex;align-items:center;gap:6px}
-.sum-mini-val{font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:1.5rem;color:var(--text)}
-.sum-mini-bars{display:flex;gap:2px;align-items:flex-end;height:60px;padding:2px}
-.sum-mini-bar-col{flex:1;min-width:4px;height:100%;display:flex;align-items:flex-end;background:var(--surface2);border-radius:2px}
-.sum-mini-bar-fill{width:100%;background:linear-gradient(180deg,#0EA5E9,#3b82f6);border-radius:2px}
-.sum-mini-footer{font-size:0.7rem;color:var(--muted);margin-top:6px;text-align:right}
-.sum-issue-row{display:flex;flex-wrap:wrap;gap:6px}
-.sum-issue-pill{font-size:0.74rem;font-weight:700;padding:5px 10px;border-radius:6px;display:inline-flex;align-items:center;gap:5px}
-@media (max-width: 768px){.sum-mini-grid{grid-template-columns:1fr}}
+/* ── ÖZET: AÇIK KONU BİLDİRİM ÇUBUĞU ── */
+.issue-banner{display:flex;align-items:center;gap:12px;background:var(--surface);border:1px solid var(--border);border-left:4px solid #3b82f6;border-radius:var(--radius-sm);padding:12px 16px;margin-bottom:14px;transition:background 0.15s}
+.issue-banner:hover{background:var(--surface2)}
+.issue-banner-body{display:flex;flex-direction:column;gap:3px;min-width:0;flex:1}
+.issue-banner-top{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.issue-banner-top strong{font-size:0.9rem;color:var(--text)}
+.issue-banner-titles{font-size:0.76rem;color:var(--text2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sum-issue-pill{font-size:0.72rem;font-weight:700;padding:3px 9px;border-radius:6px;display:inline-flex;align-items:center;gap:5px}
 
 /* ── KONU TAKİBİ ── */
 .issue-filter-row{display:flex;align-items:center;gap:8px;margin-bottom:14px;flex-wrap:wrap}
@@ -2839,12 +2841,10 @@ function renderTabs() {
 async function loadTabData(tab) {
   const sid = S.site.id;
   if (tab === 'summary') {
-    const m = new Date().toISOString().slice(0,7);
-    [S.workItems, S.finance, S.summaryProd, S.summaryIssues] = await Promise.all([
+    [S.workItems, S.finance, S.summaryIssues] = await Promise.all([
       S.workItems ? Promise.resolve(S.workItems) : api('GET', `/api/sites/${sid}/work-items`),
       S.finance   ? Promise.resolve(S.finance)   : api('GET', `/api/sites/${sid}/finance`),
-      api('GET', `/api/sites/${sid}/production/monthly?month=${m}`).catch(() => null),
-      api('GET', `/api/sites/${sid}/issues`).catch(() => null),
+      (S.modules?.issues ? api('GET', `/api/sites/${sid}/issues`).catch(() => null) : Promise.resolve(null)),
     ]);
     renderSummaryTab();
   } else if (tab === 'parameters') {
@@ -3070,77 +3070,48 @@ function renderSummaryTab() {
       </div>
     </div>`;
 
-  // ── Mini Grafikler ──
-  const sp = S.summaryProd || {};
-  const byDay = sp.daily_total || {};
-  const daysIn = sp.days_in_month || 30;
-  const dailyVals = [];
-  for (let d = 1; d <= daysIn; d++) {
-    dailyVals.push(byDay[String(d).padStart(2,'0')] || 0);
-  }
-  const maxProd = Math.max(0, ...dailyVals);
-  const totalProd = dailyVals.reduce((a,b) => a+b, 0);
-  const MONTHS_TR = ['Ocak','Şubat','Mart','Nisan','Mayıs','Haziran',
-                      'Temmuz','Ağustos','Eylül','Ekim','Kasım','Aralık'];
-  const nowMo = new Date().getMonth();
-  const prodMiniCard = `
-    <div class="sum-mini-card">
-      <div class="sum-mini-header">
-        <span class="sum-mini-title"><i class="ph ph-chart-line-up"></i> Bu Ay Üretim</span>
-        <span class="sum-mini-val">${fmt(totalProd, 0)}</span>
-      </div>
-      ${maxProd > 0 ? `
-        <div class="sum-mini-bars">
-          ${dailyVals.map((v, i) => {
-            const h = maxProd > 0 ? (v / maxProd) * 100 : 0;
-            return `<div class="sum-mini-bar-col" title="${i+1}: ${fmt(v,0)}">
-              ${v > 0 ? `<div class="sum-mini-bar-fill" style="height:${h}%"></div>` : ''}
-            </div>`;
-          }).join('')}
-        </div>
-        <div class="sum-mini-footer">${MONTHS_TR[nowMo]} · ${dailyVals.filter(v => v > 0).length} aktif gün</div>
-      ` : `<div style="color:var(--muted);font-size:0.78rem;padding:12px 0;text-align:center">Henüz üretim girişi yok</div>`}
-    </div>`;
-
-  // Konu Takibi Mini
+  // ── Açık Konular bildirim çubuğu (üstte) ──
   const issuesAll = (S.summaryIssues?.entries) || [];
   const issueStats = { urgent: 0, high: 0, normal: 0, open_total: 0 };
+  const urgentTitles = [];
   issuesAll.forEach(i => {
     if (i.status !== 'closed') {
       issueStats[i.priority] = (issueStats[i.priority] || 0) + 1;
       issueStats.open_total++;
+      if (i.priority === 'urgent' && urgentTitles.length < 2) urgentTitles.push(i.title);
     }
   });
-  const issueMiniCard = `
-    <div class="sum-mini-card" style="cursor:pointer" onclick="switchTab('issues')">
-      <div class="sum-mini-header">
-        <span class="sum-mini-title"><i class="ph ph-flag"></i> Açık Konular</span>
-        <span class="sum-mini-val">${issueStats.open_total}</span>
-      </div>
-      ${issueStats.open_total > 0 ? `
-        <div class="sum-issue-row">
-          ${issueStats.urgent > 0 ? `<div class="sum-issue-pill" style="background:rgba(239,68,68,0.15);color:#ef4444">
-            <i class="ph ph-warning-octagon"></i> ${issueStats.urgent} Çok Acil
-          </div>` : ''}
-          ${issueStats.high > 0 ? `<div class="sum-issue-pill" style="background:rgba(245,158,11,0.15);color:#f59e0b">
-            <i class="ph ph-warning"></i> ${issueStats.high} Acil
-          </div>` : ''}
-          ${issueStats.normal > 0 ? `<div class="sum-issue-pill" style="background:rgba(59,130,246,0.15);color:#3b82f6">
-            <i class="ph ph-info"></i> ${issueStats.normal} Önemli
-          </div>` : ''}
+  let issueBanner = '';
+  if (S.modules?.issues && issueStats.open_total > 0) {
+    const tone = issueStats.urgent > 0 ? 'urgent' : (issueStats.high > 0 ? 'high' : 'normal');
+    const toneColor = tone === 'urgent' ? '#ef4444' : (tone === 'high' ? '#f59e0b' : '#3b82f6');
+    const icon = tone === 'urgent' ? 'ph-warning-octagon' : (tone === 'high' ? 'ph-warning' : 'ph-info');
+    const pills = [
+      issueStats.urgent ? `<span class="sum-issue-pill" style="background:rgba(239,68,68,0.15);color:#ef4444">${issueStats.urgent} Çok Acil</span>` : '',
+      issueStats.high   ? `<span class="sum-issue-pill" style="background:rgba(245,158,11,0.15);color:#f59e0b">${issueStats.high} Acil</span>` : '',
+      issueStats.normal ? `<span class="sum-issue-pill" style="background:rgba(59,130,246,0.15);color:#3b82f6">${issueStats.normal} Önemli</span>` : '',
+    ].filter(Boolean).join('');
+    const extra = urgentTitles.length ? `<span class="issue-banner-titles">${urgentTitles.join(' · ')}</span>` : '';
+    issueBanner = `
+      <div class="issue-banner" style="border-left-color:${toneColor};cursor:pointer" onclick="switchTab('issues')">
+        <i class="ph ${icon}" style="color:${toneColor};font-size:1.3rem"></i>
+        <div class="issue-banner-body">
+          <div class="issue-banner-top">
+            <strong>${issueStats.open_total} açık konu takipte</strong>
+            ${pills}
+          </div>
+          ${extra}
         </div>
-      ` : `<div style="color:var(--muted);font-size:0.78rem;padding:12px 0;text-align:center">Tüm konular kapalı 👍</div>`}
-    </div>`;
+        <i class="ph ph-caret-right" style="color:var(--muted);margin-left:auto"></i>
+      </div>`;
+  }
 
   document.getElementById('tabContent').innerHTML = `
+    ${issueBanner}
     <div class="summary-3col">
       ${kurulumCard}
       ${sevkiyatCard}
       ${finansCard}
-    </div>
-    <div class="sum-mini-grid">
-      ${prodMiniCard}
-      ${issueMiniCard}
     </div>
   `;
 }
@@ -3167,7 +3138,8 @@ function renderTasksTab() {
 
   // grid tanımları
   const isMobile  = window.innerWidth < 640;
-  const HDR_GRID  = isMobile ? '1fr 70px 78px 40px 28px' : '1fr 72px 82px 88px 68px 44px 28px';
+  // Masaüstü: Ad | Bugün | Toplam | Planlanan | Sahada kalan | Projeye kalan(+bar) | sil
+  const HDR_GRID  = isMobile ? '1fr 58px 56px 26px' : '1fr 60px 62px 66px 74px 130px 26px';
   const ROW_GRID  = HDR_GRID;
 
   document.getElementById('tabContent').innerHTML = `
@@ -3208,11 +3180,11 @@ function renderTasksTab() {
               : `${hasNum ? `
                 <div style="display:grid;grid-template-columns:${HDR_GRID};gap:8px;padding:0 0 7px;border-bottom:1px solid rgba(255,255,255,0.07);margin-bottom:4px;align-items:end">
                   <div class="wi-hdr">İş Kalemi</div>
-                  <div class="wi-hdr wi-hdr-c">Plan</div>
-                  ${!isMobile ? `<div class="wi-hdr wi-hdr-c" style="color:var(--sky)">${dayColLabel}</div>` : ''}
-                  <div class="wi-hdr wi-hdr-c">Yapılan</div>
-                  ${!isMobile ? `<div class="wi-hdr wi-hdr-c">Kalan</div>` : ''}
-                  <div class="wi-hdr wi-hdr-c">%</div>
+                  <div class="wi-hdr wi-hdr-c" style="color:var(--sky)" title="${dayColLabel} yapılan">${dayColLabel}</div>
+                  <div class="wi-hdr wi-hdr-c" title="Toplam yapılan">Toplam</div>
+                  ${!isMobile ? `<div class="wi-hdr wi-hdr-c" title="Projede planlanan">Planlanan</div>` : ''}
+                  ${!isMobile ? `<div class="wi-hdr wi-hdr-c" title="Sahadaki sevkiyata göre kalan (gelen - yapılan)">Sahada kalan</div>` : ''}
+                  ${!isMobile ? `<div class="wi-hdr wi-hdr-c" title="Projeye göre kalan (planlanan - yapılan)">Projeye kalan</div>` : ''}
                   <div></div>
                 </div>` : ''}
                 ${items.map(it => {
@@ -3231,24 +3203,39 @@ function renderTasksTab() {
                       <button class="fpayment-del" onclick="deleteWorkItem(${it.id})" title="Sil"><i class="ph ph-x"></i></button>
                     </div>`;
                   }
-                  const dayQty    = dayMap[it.id] || '';
-                  const remaining = Math.max(0, (it.planned_qty || 0) - (it.actual_qty || 0));
-                  const pct       = it.progress || 0;
+                  const dayQty   = dayMap[it.id] || '';
+                  const actual   = it.actual_qty || 0;
+                  const planned  = it.planned_qty || 0;
+                  const unit     = it.item_type || '';
+                  const pct      = it.progress || 0;
+                  const done     = pct >= 100;
+                  const projeyeKalan = Math.max(0, planned - actual);
+                  const shipped  = it.shipped;  // null ise BOM eşleşmesi yok
+                  const sahadaKalan = (shipped === null || shipped === undefined)
+                        ? null : Math.max(0, shipped - actual);
+                  const sahadaStr = sahadaKalan === null ? '—' : fmt(sahadaKalan, 0);
+                  const sahadaColor = (sahadaKalan !== null && sahadaKalan <= 0 && projeyeKalan > 0)
+                        ? 'var(--warning)' : 'var(--text2)';
                   return `
                   <div class="task-item" id="wi_${it.id}" style="display:grid;grid-template-columns:${ROW_GRID};gap:8px;align-items:center">
                     <div class="task-item-name">${it.item_name}
-                      ${!isMobile ? `<span style="font-size:0.62rem;color:var(--muted);margin-left:3px">[${it.item_type}]</span>` : ''}
+                      ${!isMobile ? `<span style="font-size:0.62rem;color:var(--muted);margin-left:3px">[${unit}]</span>` : ''}
                     </div>
-                    <input class="task-pct-input" style="width:100%;text-align:center;font-size:0.82rem" type="number"
-                           id="wi_plan_${it.id}" value="${fmt(it.planned_qty,0)}" min="0" placeholder="0"
-                           title="Planlanan miktarı düzenleyin">
+                    <input class="task-day-input" type="number" min="0" step="0.5" placeholder="0"
+                           data-wid="${it.id}" value="${dayQty}"
+                           style="width:100%;text-align:center;font-size:0.82rem" title="${dayColLabel} yapılan">
+                    <div style="text-align:center;font-weight:700;color:var(--primary);font-size:0.86rem;padding:5px 0">${fmt(actual,0)}</div>
                     ${!isMobile ? `
-                      <input class="task-day-input" type="number" min="0" step="0.5" placeholder="0"
-                             data-wid="${it.id}" value="${dayQty}"
-                             style="width:100%;text-align:center;font-size:0.82rem">` : ''}
-                    <div style="text-align:center;font-weight:700;color:var(--primary);font-size:0.88rem;padding:5px 0">${fmt(it.actual_qty,0)}</div>
-                    ${!isMobile ? `<div style="text-align:center;color:var(--muted);font-size:0.82rem;padding:5px 0">${fmt(remaining,0)}</div>` : ''}
-                    <div style="text-align:center;font-size:0.78rem;font-weight:700;color:${pct>=100?'var(--success)':'var(--text2)'}">%${fmt(pct,0)}</div>
+                      <input class="task-pct-input" style="width:100%;text-align:center;font-size:0.82rem" type="number"
+                             id="wi_plan_${it.id}" value="${fmt(planned,0)}" min="0" placeholder="0"
+                             title="Projede planlanan miktar">` : ''}
+                    ${!isMobile ? `<div style="text-align:center;font-size:0.82rem;font-weight:600;color:${sahadaColor}" title="Sahaya gelen: ${shipped===null||shipped===undefined?'bilinmiyor':fmt(shipped,0)}">${sahadaStr}</div>` : ''}
+                    ${!isMobile ? `
+                      <div class="wi-rem-cell">
+                        <span class="wi-rem-num">${fmt(projeyeKalan,0)}</span>
+                        <div class="wi-rem-bar"><div class="wi-rem-fill ${done?'done':''}" style="width:${Math.min(100,pct)}%"></div></div>
+                        <span class="wi-rem-pct ${done?'done':''}">%${fmt(pct,0)}</span>
+                      </div>` : ''}
                     <button class="fpayment-del" onclick="deleteWorkItem(${it.id})" title="Sil"><i class="ph ph-x"></i></button>
                   </div>`;
                 }).join('')}`}
@@ -3263,7 +3250,7 @@ function renderTasksTab() {
 
     <div class="puan-detail-section">
       <div class="puan-detail-header">
-        <h3 class="puan-detail-title">Aylık Üretim Grafiği</h3>
+        <h3 class="puan-detail-title">Aylık Montaj Grafiği</h3>
         <div style="display:flex;gap:8px;align-items:center">
           <button class="btn-ghost btn-sm" onclick="tasksMonthShift(-1)"><i class="ph ph-caret-left"></i></button>
           <span id="tasksMonthLabel" style="font-weight:600">${MONTHS[parseInt(mm)-1]} ${yy}</span>
@@ -3310,75 +3297,54 @@ async function renderTasksMonthlyChart() {
   if (label) label.textContent = `${MONTHS[mo-1]} ${y}`;
 
   const data = await api('GET', `/api/sites/${sid}/production/monthly?month=${month}`);
-  const days = data.days_in_month || 30;
-  const byDaySec = data.by_day_section || {};
   const byItem = data.by_item || {};
-  const dailyTotal = data.daily_total || {};
-  const sections = Array.from(new Set(Object.values(byDaySec).flatMap(d => Object.keys(d))));
-  const maxDaily = Math.max(0, ...Object.values(dailyTotal));
   const wrap = document.getElementById('tasksMonthlyWrap');
   if (!wrap) return;
 
-  if (!sections.length || maxDaily === 0) {
-    wrap.innerHTML = `<div style="color:var(--muted);text-align:center;padding:20px">Bu ay için üretim kaydı yok.</div>`;
+  // Kalem adı -> birim haritası (work_items'tan)
+  const unitMap = {};
+  Object.values(S.workItems?.sections || {}).forEach(s => {
+    (s.items || []).forEach(it => { unitMap[it.item_name] = it.item_type || ''; });
+  });
+
+  // Bu ay üretim yapılmış kalemleri birim bazında grupla (karışık birim toplamı yok)
+  const groups = {};  // unit -> [{name, qty}]
+  Object.entries(byItem).forEach(([name, qty]) => {
+    if (!qty || qty <= 0) return;
+    const u = (unitMap[name] || 'adet');
+    if (u === 'checkbox') return;  // tamamlandı kalemleri grafikte değil
+    (groups[u] = groups[u] || []).push({ name, qty });
+  });
+
+  const unitOrder = Object.keys(groups);
+  if (!unitOrder.length) {
+    wrap.innerHTML = `<div style="color:var(--muted);text-align:center;padding:20px">Bu ay için montaj girişi yok.</div>`;
     return;
   }
 
-  const dailyBarsHtml = `
-    <div class="prod-chart-box">
-      <div class="beton-chart-title">Günlük Üretim (Bölüm Bazlı)</div>
-      <div class="prod-stacked-wrap">
-        <div class="prod-stacked-bars">
-          ${Array.from({length: days}, (_, i) => i + 1).map(d => {
-            const key = String(d).padStart(2,'0');
-            const dayData = byDaySec[key] || {};
-            const total = dailyTotal[key] || 0;
-            const heightPct = maxDaily > 0 ? (total / maxDaily) * 100 : 0;
+  const unitLabel = { adet: 'adet', metre: 'm', m: 'm', m2: 'm²', m3: 'm³', kg: 'kg', ton: 'ton' };
+  let html = '';
+  unitOrder.forEach(u => {
+    const rows = groups[u].sort((a, b) => b.qty - a.qty);
+    const max = rows[0].qty || 1;
+    const ul = unitLabel[u] || u;
+    html += `
+      <div class="prod-chart-box">
+        <div class="beton-chart-title">Bu Ay Montaj — ${ul} bazında</div>
+        <div class="beton-hbar-list">
+          ${rows.map(r => {
+            const w = max > 0 ? (r.qty / max) * 100 : 0;
             return `
-              <div class="prod-day-col" title="${d}: ${fmt(total)}">
-                <div class="prod-stacked-bar" style="height:${heightPct}%">
-                  ${sections.map(sec => {
-                    const v = dayData[sec] || 0;
-                    if (v === 0) return '';
-                    const pct = total > 0 ? (v / total) * 100 : 0;
-                    return `<div class="prod-stack-seg" style="height:${pct}%;background:${sectionColor(sec)}" title="${sectionLabel(sec)}: ${fmt(v)}"></div>`;
-                  }).join('')}
-                </div>
-                <div class="prod-day-num">${d}</div>
+              <div class="beton-hbar-row">
+                <div class="beton-hbar-name">${r.name}</div>
+                <div class="beton-hbar-track"><div class="beton-hbar-fill" style="width:${w}%"></div></div>
+                <div class="beton-hbar-val">${fmt(r.qty)} ${ul}</div>
               </div>`;
           }).join('')}
         </div>
-        <div class="prod-legend">
-          ${sections.map(sec => `
-            <div class="prod-legend-item">
-              <span class="prod-legend-dot" style="background:${sectionColor(sec)}"></span>
-              <span>${sectionLabel(sec)}</span>
-            </div>`).join('')}
-        </div>
-      </div>
-    </div>`;
-
-  const sortedItems = Object.entries(byItem).sort((a,b) => b[1] - a[1]).slice(0, 8);
-  const maxItem = sortedItems[0]?.[1] || 0;
-  const topItemsHtml = sortedItems.length ? `
-    <div class="prod-chart-box">
-      <div class="beton-chart-title">Bu Ay En Çok Üretim Yapılan Kalemler</div>
-      <div class="beton-hbar-list">
-        ${sortedItems.map(([name, qty]) => {
-          const w = maxItem > 0 ? (qty / maxItem) * 100 : 0;
-          return `
-            <div class="beton-hbar-row">
-              <div class="beton-hbar-name">${name}</div>
-              <div class="beton-hbar-track">
-                <div class="beton-hbar-fill" style="width:${w}%"></div>
-              </div>
-              <div class="beton-hbar-val">${fmt(qty)}</div>
-            </div>`;
-        }).join('')}
-      </div>
-    </div>` : '';
-
-  wrap.innerHTML = dailyBarsHtml + topItemsHtml;
+      </div>`;
+  });
+  wrap.innerHTML = html;
 }
 
 async function saveTasksDayProduction() {
@@ -7458,7 +7424,7 @@ function renderBomTab() {
   const ships = S.shipments;
 
   // Kategoriye göre grupla — sıra: Çelik Yapı önce, Bağlantı Elemanları sonra, diğerleri en sonda
-  const CAT_ORDER = ['Çelik Yapı', 'Bağlantı Elemanları'];
+  const CAT_ORDER = ['Çelik Yapı', 'Bağlantı Elemanları', 'Elektrik'];
   const catMap = {};
   bom.forEach(item => {
     const cat = item.category || 'Diğer';
@@ -7470,7 +7436,7 @@ function renderBomTab() {
     ...Object.keys(catMap).filter(c => !CAT_ORDER.includes(c))
   ];
 
-  const CAT_ICONS = { 'Çelik Yapı': '<i class="ph ph-wrench"></i>', 'Bağlantı Elemanları': '<i class="ph ph-nut"></i>' };
+  const CAT_ICONS = { 'Çelik Yapı': '<i class="ph ph-wrench"></i>', 'Bağlantı Elemanları': '<i class="ph ph-nut"></i>', 'Elektrik': '<i class="ph ph-lightning"></i>' };
 
   const bomHTML = !bom.length
     ? `<div class="empty-state" style="padding:40px 20px">
@@ -7688,8 +7654,8 @@ function openIrsaliyeModal() {
   document.getElementById('irsCounter').textContent = '0 kalem girildi';
 
   // Kategoriye göre grupla
-  const CAT_ORDER = ['Çelik Yapı', 'Bağlantı Elemanları'];
-  const CAT_ICONS = { 'Çelik Yapı': '<i class="ph ph-wrench"></i>', 'Bağlantı Elemanları': '<i class="ph ph-nut"></i>' };
+  const CAT_ORDER = ['Çelik Yapı', 'Bağlantı Elemanları', 'Elektrik'];
+  const CAT_ICONS = { 'Çelik Yapı': '<i class="ph ph-wrench"></i>', 'Bağlantı Elemanları': '<i class="ph ph-nut"></i>', 'Elektrik': '<i class="ph ph-lightning"></i>' };
   const catMap = {};
   bom.forEach(item => {
     const cat = item.category || 'Diğer';

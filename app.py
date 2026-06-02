@@ -179,6 +179,48 @@ DEFAULT_WORK_ITEMS = [
     ('scada',    'Topraklama',                       'checkbox', 0),
 ]
 
+# GES sahalarında kullanılan tipik elektrik malzemeleri — yeni sahalara
+# 'Elektrik' kategorisinde varsayılan BOM kalemi olarak eklenir.
+# Kullanıcı silebilir / yenisini ekleyebilir.
+DEFAULT_BOM_ELEKTRIK = [
+    # (part_code, material_name, unit)
+    ('', 'DC Solar Kablo 4mm²',          'metre'),
+    ('', 'DC Solar Kablo 6mm²',          'metre'),
+    ('', 'AC Kablo (NYY)',               'metre'),
+    ('', 'OG Kablo (Orta Gerilim)',      'metre'),
+    ('', 'MC4 Konnektör',                'adet'),
+    ('', 'DC Combiner Box (String Box)', 'adet'),
+    ('', 'İnverter',                     'adet'),
+    ('', 'Trafo',                        'adet'),
+    ('', 'AG Dağıtım Panosu',            'adet'),
+    ('', 'Topraklama Kablosu (Bakır)',   'metre'),
+    ('', 'Topraklama Çubuğu',            'adet'),
+    ('', 'Kablo Taşıma Tavası',          'metre'),
+    ('', 'Spiral Boru (Flexible)',       'metre'),
+    ('', 'SPD (Parafudr)',               'adet'),
+]
+
+# Montaj iş kalemi → BOM malzeme adı eşleştirme (sahaya gelen miktarı hesabı).
+# Bir montaj kalemi BOM'da birden fazla "tip"e karşılık gelebilir (ör. Ön Ayak
+# TİP-1/2/3). Anahtarlar norm_tr ile (küçük, ASCII, boşluksuz) eşleştirilir.
+# Bağlantı elemanları (civata/somun vb.) yapısal kalemlere yanlış eşleşmesin —
+# bunlar BOM'da on binlerce adet olur, montaj kalemiyle karıştırılırsa hesap bozulur.
+_FASTENER_EXC = ['civata', 'somun', 'rondela', 'pul', 'clamp', 'klemp', 'vida',
+                 'bolt', 'nut', 'washer', 'din']
+MONTAJ_BOM_MAP = {
+    'onayakmontaji':    {'inc': ['onayak', 'frontpile'],          'exc': ['dcbox'] + _FASTENER_EXC},
+    'arkaayakmontaji':  {'inc': ['arkaayak', 'rearpile'],         'exc': ['dcbox'] + _FASTENER_EXC},
+    'kirismontaji':     {'inc': ['kiris', 'girder'],              'exc': ['arabaglanti', 'connector', 'baglanti', 'dcbox'] + _FASTENER_EXC},
+    'asikmontaji':      {'inc': ['asik', 'acik', 'purlin'],       'exc': ['arabaglanti', 'baglanti', 'connector', 'dcbox'] + _FASTENER_EXC},
+    'panelmontaji':     {'inc': ['panel', 'modul', 'modül'],      'exc': ['tutucu'] + _FASTENER_EXC},
+    'payandamontaji':   {'inc': ['payanda', 'strut'],             'exc': _FASTENER_EXC},
+    'ruzgarlikmontaji': {'inc': ['ruzgar', 'windbreaker'],        'exc': _FASTENER_EXC},
+    # Elektrik
+    'dckablocekimi':    {'inc': ['dckablo', 'solarkablo', 'dcsolar'], 'exc': []},
+    'ackablocekimi':    {'inc': ['ackablo', 'agkablo', 'nyy'],     'exc': []},
+    'ogkablocekimi':    {'inc': ['ogkablo', 'ortagerilim'],       'exc': []},
+}
+
 # ─── DB ────────────────────────────────────────────────────────────────
 
 def get_db():
@@ -734,6 +776,18 @@ def migrate_db():
         if col not in beton_cols:
             conn.execute(f"ALTER TABLE beton_entries ADD COLUMN {col} {sql}")
 
+    # Mevcut sahalara 'Elektrik' kategorisi BOM kalemlerini bir kez ekle
+    site_cols = [r[1] for r in conn.execute("PRAGMA table_info(sites)").fetchall()]
+    if 'elektrik_seeded' not in site_cols:
+        conn.execute("ALTER TABLE sites ADD COLUMN elektrik_seeded INTEGER DEFAULT 0")
+    for site_row in conn.execute('SELECT id FROM sites WHERE COALESCE(elektrik_seeded,0)=0').fetchall():
+        sid = site_row[0]
+        for (code, name, unit) in DEFAULT_BOM_ELEKTRIK:
+            conn.execute(
+                'INSERT INTO bom_items (site_id, part_code, category, material_name, unit, planned_qty) VALUES (?,?,?,?,?,0)',
+                (sid, code, 'Elektrik', name, unit))
+        conn.execute('UPDATE sites SET elektrik_seeded=1 WHERE id=?', (sid,))
+
     # Yeni varsayılan iş kalemleri — mevcut sahalar için eksik olanları ekle
     new_default_items = [
         ('insaat', 'Tam Sehpa Ayak',  'adet', 0),
@@ -959,7 +1013,45 @@ def tr_upper(text):
     return str(text or '').replace('i', 'İ').replace('ı', 'I').upper()
 
 def norm_tr(text):
-    return tr(str(text or '').lower()).replace(' ', '')
+    """Türkçe-güvenli normalleştirme: küçük harf + Türkçe karakter ASCII +
+    boşluksuz. İ/I/ı hepsi 'i' olur (Python .lower()'ın İ→combining-dot
+    sorunundan kaçınmak için harfler önce elle çevrilir)."""
+    import unicodedata
+    s = str(text or '')
+    repl = {'İ': 'i', 'I': 'i', 'ı': 'i', 'Ş': 's', 'ş': 's', 'Ç': 'c', 'ç': 'c',
+            'Ğ': 'g', 'ğ': 'g', 'Ö': 'o', 'ö': 'o', 'Ü': 'u', 'ü': 'u'}
+    for k, v in repl.items():
+        s = s.replace(k, v)
+    s = s.lower()
+    s = ''.join(c for c in unicodedata.normalize('NFKD', s) if not unicodedata.combining(c))
+    return s.replace(' ', '')
+
+def montaj_shipped(conn, sid, item_name, _bom_cache=None):
+    """Bir montaj kalemine karşılık gelen BOM kalemlerinin sahaya gelen
+    (sevk edilen) toplam miktarını döndürür. Eşleşme yoksa None."""
+    m = MONTAJ_BOM_MAP.get(norm_tr(item_name))
+    if not m:
+        return None
+    if _bom_cache is None:
+        _bom_cache = conn.execute(
+            'SELECT id, material_name, category, part_code FROM bom_items WHERE site_id=?', (sid,)
+        ).fetchall()
+    matched = []
+    for b in _bom_cache:
+        keys = b.keys() if hasattr(b, 'keys') else []
+        cat = b['category'] if 'category' in keys else ''
+        code = b['part_code'] if 'part_code' in keys else ''
+        nm = norm_tr(f"{b['material_name']} {cat or ''} {code or ''}")
+        if any(k in nm for k in m['inc']) and not any(x in nm for x in m['exc']):
+            matched.append(b['id'])
+    if not matched:
+        return None
+    ph = ','.join('?' * len(matched))
+    row = conn.execute(
+        f'SELECT COALESCE(SUM(quantity),0) q FROM shipments WHERE bom_item_id IN ({ph})',
+        matched
+    ).fetchone()
+    return row['q'] or 0
 
 def build_module_summary(module_name, label, daily_headline, daily_caption, total_headline, total_caption,
                          daily_lines=None, total_lines=None):
@@ -1450,6 +1542,14 @@ def add_site():
     for (sec_id, name, itype, qty) in DEFAULT_WORK_ITEMS:
         c.execute('INSERT INTO work_items (site_id, section_id, item_name, item_type, planned_qty) VALUES (?,?,?,?,?)',
                   (site_id, sec_id, name, itype, qty))
+    # Varsayılan elektrik BOM kalemleri ('Elektrik' kategorisi)
+    for (code, name, unit) in DEFAULT_BOM_ELEKTRIK:
+        c.execute('INSERT INTO bom_items (site_id, part_code, category, material_name, unit, planned_qty) VALUES (?,?,?,?,?,0)',
+                  (site_id, code, 'Elektrik', name, unit))
+    try:
+        c.execute('UPDATE sites SET elektrik_seeded=1 WHERE id=?', (site_id,))
+    except Exception:
+        pass
     conn.commit()
     conn.close()
     return jsonify({'id': site_id})
@@ -1496,7 +1596,10 @@ def get_work_items(sid):
     rows = conn.execute(
         'SELECT * FROM work_items WHERE site_id=? ORDER BY section_id, id', (sid,)
     ).fetchall()
-    conn.close()
+    bom_cache = conn.execute(
+        'SELECT id, material_name, category, part_code FROM bom_items WHERE site_id=?', (sid,)
+    ).fetchall()
+    conn2 = conn  # aynı bağlantı
     result = {}
     for sec in WORK_SECTIONS:
         items = [dict(r) for r in rows if r['section_id'] == sec['id']]
@@ -1507,8 +1610,14 @@ def get_work_items(sid):
                 it['progress'] = round(min(100.0, it['actual_qty'] / it['planned_qty'] * 100), 1)
             else:
                 it['progress'] = 0.0
+            # Sahaya gelen (sevk edilen) miktar — BOM eşleşmesinden
+            if it['item_type'] != 'checkbox':
+                it['shipped'] = montaj_shipped(conn2, sid, it['item_name'], bom_cache)
+            else:
+                it['shipped'] = None
         sec_prog = round(sum(i['progress'] for i in items) / len(items), 1) if items else 0.0
         result[sec['id']] = {**sec, 'items': items, 'progress': sec_prog}
+    conn.close()
     all_progs = [i['progress'] for s in result.values() for i in s['items']]
     overall   = round(sum(all_progs) / len(all_progs), 1) if all_progs else 0.0
     return jsonify({'sections': result, 'overall': overall,
