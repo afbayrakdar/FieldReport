@@ -478,6 +478,10 @@ input:focus,select:focus,textarea:focus{
 .bom-cat-bar-fill{height:100%;background:var(--primary);transition:width 0.5s}
 .bom-category .bom-table-wrap{border-radius:0 0 var(--radius) var(--radius);border-top:none;margin-bottom:0}
 .part-code{font-size:0.68rem;color:var(--muted);background:var(--surface2);padding:2px 7px;border-radius:4px;font-family:'Space Grotesk',sans-serif;white-space:nowrap}
+.bom-plan-input{width:74px;text-align:right;padding:4px 7px;font-size:0.8rem;font-family:'Space Grotesk',sans-serif;border:1px solid var(--border);border-radius:6px;background:var(--bg);color:var(--text)}
+.bom-plan-input:focus{border-color:var(--primary-brd);background:var(--surface);outline:none}
+.bom-plan-savebar{display:flex;align-items:center;justify-content:space-between;gap:12px;background:var(--primary-dim);border:1px solid var(--primary-brd);border-radius:var(--radius);padding:9px 14px;margin-bottom:14px;font-size:0.8rem;color:var(--text)}
+.bom-plan-savebar span{display:flex;align-items:center;gap:7px}
 
 /* ── UPLOAD ZONE ── */
 .upload-zone{border:2px dashed var(--border);border-radius:var(--radius);padding:24px;text-align:center;cursor:pointer;transition:all 0.2s}
@@ -1350,6 +1354,63 @@ input:focus,select:focus,textarea:focus{
       <div style="font-size:0.78rem;color:var(--muted)" id="irsCounter">0 kalem girildi</div>
       <button class="btn-ghost" onclick="closeModal('modalIrsaliye')">İptal</button>
       <button class="btn-primary" onclick="submitIrsaliye()">Kaydet</button>
+    </div>
+  </div>
+</div>
+
+<!-- ── MODAL: BOM ÜRÜN EKLE / DÜZENLE ── -->
+<div class="modal-overlay" id="modalBomItem">
+  <div class="modal">
+    <div class="modal-title">
+      <i class="ph ph-package"></i> <span id="bomItemModalTitle">Ürün Ekle</span>
+      <button class="modal-close" onclick="closeModal('modalBomItem')"><i class="ph ph-x"></i></button>
+    </div>
+    <input type="hidden" id="bomItemId" value="">
+    <div class="form-row">
+      <div class="form-group">
+        <label>Kategori *</label>
+        <input type="text" id="bomItemCategory" list="bomCatList" placeholder="Elektrik">
+        <datalist id="bomCatList">
+          <option value="Çelik Yapı"></option>
+          <option value="Bağlantı Elemanları"></option>
+          <option value="Elektrik"></option>
+        </datalist>
+      </div>
+      <div class="form-group">
+        <label>Parça Kodu <span style="color:var(--muted);font-weight:400">(opsiyonel)</span></label>
+        <input type="text" id="bomItemCode" placeholder="örn. VP-001">
+      </div>
+    </div>
+    <div class="form-group">
+      <label>Parça Adı *</label>
+      <input type="text" id="bomItemName" placeholder="örn. DC Solar Kablo 6mm²">
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label>Birim</label>
+        <select id="bomItemUnit">
+          <option value="adet">adet</option>
+          <option value="metre">metre</option>
+          <option value="m²">m²</option>
+          <option value="kg">kg</option>
+          <option value="ton">ton</option>
+          <option value="takım">takım</option>
+          <option value="paket">paket</option>
+          <option value="rulo">rulo</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label>Planlanan (Adet/Miktar)</label>
+        <input type="number" id="bomItemQty" min="0" step="any" placeholder="0">
+      </div>
+      <div class="form-group">
+        <label>Planlanan (Ton) <span style="color:var(--muted);font-weight:400">(ops.)</span></label>
+        <input type="number" id="bomItemTon" min="0" step="0.001" placeholder="0">
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn-ghost" onclick="closeModal('modalBomItem')">İptal</button>
+      <button class="btn-primary" onclick="submitBomItem()">Kaydet</button>
     </div>
   </div>
 </div>
@@ -7837,7 +7898,7 @@ function renderBomTab() {
   const bomHTML = !bom.length
     ? `<div class="empty-state" style="padding:40px 20px">
          <div class="empty-icon"><i class="ph ph-inbox"></i></div>
-         <div class="empty-text">BOM listesi boş.<br>Yönetim panelinden Vergo BOM Excel'ini yükleyin.</div>
+         <div class="empty-text">BOM listesi boş.<br>Yukarıdan <b>Ürün Ekle</b> ile tek tek girebilir, <b>Şablon İndir</b> edip Excel'i doldurarak toplu yükleyebilirsiniz.</div>
        </div>`
     : orderedCats.map(catName => {
         const items = catMap[catName];
@@ -7872,6 +7933,7 @@ function renderBomTab() {
                   <th style="text-align:right">Gelen${bomView==='ton'?' (ton)':''}</th>
                   <th style="text-align:right">Kalan${bomView==='ton'?' (ton)':''}</th>
                   <th>İlerleme</th>
+                  <th style="width:60px"></th>
                 </tr></thead>
                 <tbody>
                   ${items.map(item => {
@@ -7882,12 +7944,16 @@ function renderBomTab() {
                     const pct    = isTon ? (item.pct_ton       || 0) : (item.pct         || 0);
                     const done   = pct >= 100;
                     const warn   = pct >= 75 && !done;
-                    const colSpan = (hasCode ? 7 : 6);
+                    const colSpan = (hasCode ? 8 : 7);
                     return `<tr class="bom-row" id="bomRow_${item.id}" onclick="togglePartShipments(${item.id})">
                       <td class="bom-chev-cell"><span class="bom-chev" id="bomChev_${item.id}"><i class="ph ph-caret-right"></i></span></td>
                       ${hasCode ? `<td>${item.part_code ? `<span class="part-code">${item.part_code}</span>` : '<span style="color:var(--muted)">—</span>'}</td>` : ''}
-                      <td style="font-weight:600;color:var(--text)">${item.material_name}</td>
-                      <td style="text-align:right">${fmt(plan)}</td>
+                      <td style="font-weight:600;color:var(--text)">${item.material_name} <span style="color:var(--muted);font-weight:400;font-size:0.72rem">${item.unit||''}</span></td>
+                      <td style="text-align:right" onclick="event.stopPropagation()">
+                        <input class="bom-plan-input" type="number" min="0" step="${isTon?'0.001':'1'}"
+                          data-id="${item.id}" data-field="${isTon?'planned_ton':'planned_qty'}"
+                          value="${plan || ''}" placeholder="0" oninput="markBomPlanDirty()">
+                      </td>
                       <td style="text-align:right;color:var(--primary);font-weight:700">${fmt(ship)}</td>
                       <td style="text-align:right">${fmt(rem)}</td>
                       <td>
@@ -7895,6 +7961,10 @@ function renderBomTab() {
                           <div class="bom-mini-bar"><div class="bom-mini-fill ${done?'done':''}" style="width:${Math.min(100,pct)}%"></div></div>
                           <span class="badge ${done?'badge-done':warn?'badge-warn':'badge-info'}">${pct}%</span>
                         </div>
+                      </td>
+                      <td onclick="event.stopPropagation()" style="white-space:nowrap;text-align:right">
+                        <button class="btn-ghost btn-xs" onclick="openBomItem(${item.id})" title="Düzenle"><i class="ph ph-pencil"></i></button>
+                        <button class="fpayment-del" onclick="deleteBomItemConfirm(${item.id})" title="Sil"><i class="ph ph-x"></i></button>
                       </td>
                     </tr>
                     <tr class="bom-detail-row" id="bomDetail_${item.id}" style="display:none">
@@ -7910,12 +7980,18 @@ function renderBomTab() {
   document.getElementById('tabContent').innerHTML = `
     <div class="bom-actions">
       <button class="btn-primary btn-sm" onclick="openIrsaliyeModal()"><i class="ph ph-truck"></i> İrsaliye Gir</button>
+      <button class="btn-ghost btn-sm" onclick="openBomItem()"><i class="ph ph-plus"></i> Ürün Ekle</button>
       <button class="btn-ghost btn-sm" onclick="navigate('admin')"><i class="ph ph-file-arrow-up"></i> BOM Excel Yükle</button>
+      <a class="btn-ghost btn-sm" href="/api/sites/${S.site.id}/bom/template" download><i class="ph ph-file-arrow-down"></i> Şablon İndir</a>
       <div class="bom-view-toggle" style="margin-left:auto;display:flex;gap:4px">
         <button class="btn-sm ${bomView==='adet'?'btn-primary':'btn-ghost'}" onclick="setBomView('adet')">Adet</button>
         <button class="btn-sm ${bomView==='ton' ?'btn-primary':'btn-ghost'}" onclick="setBomView('ton')">Ton</button>
       </div>
     </div>
+    ${bom.length ? `<div class="bom-plan-savebar" id="bomPlanSaveBar" style="display:none">
+      <span><i class="ph ph-info"></i> Planlanan değerler değişti.</span>
+      <button class="btn-primary btn-sm" onclick="saveBomPlan()"><i class="ph ph-check"></i> Planı Kaydet</button>
+    </div>` : ''}
     ${bomHTML}
     <div class="sub-section-title" style="margin-top:${bom.length?'20px':'0'}">
       İrsaliye Geçmişi
@@ -7960,6 +8036,102 @@ function renderBomTab() {
 }
 
 function setBomView(v) { bomView = v; renderBomTab(); }
+
+// ── BOM ÜRÜN EKLE / DÜZENLE ───────────────────────────────────────────
+function openBomItem(id) {
+  const isEdit = !!id;
+  const item = isEdit ? (S.bom || []).find(b => b.id === id) : null;
+  document.getElementById('bomItemModalTitle').textContent = isEdit ? 'Ürünü Düzenle' : 'Ürün Ekle';
+  document.getElementById('bomItemId').value       = id || '';
+  document.getElementById('bomItemCategory').value = item ? (item.category || '') : (bomLastCat || '');
+  document.getElementById('bomItemCode').value     = item ? (item.part_code || '') : '';
+  document.getElementById('bomItemName').value     = item ? (item.material_name || '') : '';
+  document.getElementById('bomItemUnit').value     = item ? (item.unit || 'adet') : 'adet';
+  document.getElementById('bomItemQty').value      = item && item.planned_qty ? item.planned_qty : '';
+  document.getElementById('bomItemTon').value      = item && item.planned_ton ? item.planned_ton : '';
+  openModal('modalBomItem');
+  setTimeout(() => document.getElementById('bomItemName').focus(), 60);
+}
+
+let bomLastCat = ''; // son eklenen kategoriyi hatırla (peş peşe ekleme kolaylığı)
+
+async function submitBomItem() {
+  const id   = document.getElementById('bomItemId').value;
+  const cat  = document.getElementById('bomItemCategory').value.trim();
+  const code = document.getElementById('bomItemCode').value.trim();
+  const name = document.getElementById('bomItemName').value.trim();
+  const unit = document.getElementById('bomItemUnit').value;
+  const qty  = parseFloat(document.getElementById('bomItemQty').value) || 0;
+  const ton  = parseFloat(document.getElementById('bomItemTon').value) || 0;
+  if (!name) { toast('Parça adı zorunlu', 'error'); return; }
+  if (!cat)  { toast('Kategori zorunlu', 'error');  return; }
+  bomLastCat = cat;
+
+  const body = { category: cat, part_code: code, material_name: name, unit, planned_qty: qty, planned_ton: ton };
+  const btn = document.querySelector('#modalBomItem .btn-primary');
+  if (btn) { btn.disabled = true; btn.textContent = 'Kaydediliyor…'; }
+
+  const res = id
+    ? await api('PUT',  `/api/sites/${S.site.id}/bom/${id}`, body)
+    : await api('POST', `/api/sites/${S.site.id}/bom`, body);
+
+  if (btn) { btn.disabled = false; btn.textContent = 'Kaydet'; }
+
+  if (res && (res.ok || res.id)) {
+    closeModal('modalBomItem');
+    S.bom = await api('GET', `/api/sites/${S.site.id}/bom`);
+    renderBomTab();
+    toast(`<i class="ph ph-check"></i> ${id ? 'Ürün güncellendi' : 'Ürün eklendi'}`);
+  } else {
+    toast('Kayıt hatası: ' + ((res && res.error) || 'Sunucu hatası'), 'error');
+  }
+}
+
+async function deleteBomItemConfirm(id) {
+  const item = (S.bom || []).find(b => b.id === id);
+  const nm = item ? item.material_name : 'Bu ürün';
+  if (!confirm(`"${nm}" silinecek.\nBu ürüne ait sevkiyat kayıtları da silinecek. Emin misiniz?`)) return;
+  const res = await api('DELETE', `/api/sites/${S.site.id}/bom/${id}`);
+  if (res && res.ok) {
+    S.bom       = await api('GET', `/api/sites/${S.site.id}/bom`);
+    S.shipments = await api('GET', `/api/sites/${S.site.id}/shipments`);
+    renderBomTab();
+    toast('<i class="ph ph-check"></i> Ürün silindi');
+  } else {
+    toast('Silme hatası', 'error');
+  }
+}
+
+// ── PLANLANAN MİKTARLARI INLINE KAYDET ────────────────────────────────
+function markBomPlanDirty() {
+  const bar = document.getElementById('bomPlanSaveBar');
+  if (bar) bar.style.display = 'flex';
+}
+
+async function saveBomPlan() {
+  const updates = [];
+  document.querySelectorAll('.bom-plan-input').forEach(el => {
+    const id    = parseInt(el.dataset.id);
+    const field = el.dataset.field;
+    const val   = parseFloat(el.value) || 0;
+    const item  = (S.bom || []).find(b => b.id === id);
+    if (!item) return;
+    const cur = field === 'planned_ton' ? (item.planned_ton || 0) : (item.planned_qty || 0);
+    if (Math.abs(cur - val) > 1e-9) updates.push({ id, field, val });
+  });
+  const bar = document.getElementById('bomPlanSaveBar');
+  if (!updates.length) { if (bar) bar.style.display = 'none'; return; }
+
+  const btn = bar ? bar.querySelector('.btn-primary') : null;
+  if (btn) { btn.disabled = true; btn.textContent = 'Kaydediliyor…'; }
+
+  for (const u of updates) {
+    await api('PUT', `/api/sites/${S.site.id}/bom/${u.id}`, { [u.field]: u.val });
+  }
+  S.bom = await api('GET', `/api/sites/${S.site.id}/bom`);
+  renderBomTab();
+  toast(`<i class="ph ph-check"></i> ${updates.length} kalem güncellendi`);
+}
 
 // ── PARÇA SEVKİYAT DETAY (açılır) ─────────────────────────────────────
 function togglePartShipments(itemId) {

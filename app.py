@@ -1875,15 +1875,36 @@ def add_bom_item(sid):
     conn = get_db()
     c = conn.cursor()
     c.execute(
-        '''INSERT INTO bom_items (site_id, part_code, category, material_name, unit, planned_qty)
-           VALUES (?,?,?,?,?,?)''',
+        '''INSERT INTO bom_items (site_id, part_code, category, material_name, unit, planned_qty, planned_ton)
+           VALUES (?,?,?,?,?,?,?)''',
         (sid, d.get('part_code', ''), d.get('category', ''),
-         d['material_name'], d.get('unit', 'adet'), d.get('planned_qty', 0))
+         d['material_name'], d.get('unit', 'adet'),
+         float(d.get('planned_qty', 0) or 0), float(d.get('planned_ton', 0) or 0))
     )
     conn.commit()
     item_id = c.lastrowid
     conn.close()
     return jsonify({'id': item_id})
+
+@app.route('/api/sites/<int:sid>/bom/<int:item_id>', methods=['PUT'])
+def update_bom_item(sid, item_id):
+    d = request.json or {}
+    conn = get_db()
+    # Sadece gönderilen alanları güncelle (inline plan kaydı için esnek)
+    fields, vals = [], []
+    for key, col in (('part_code', 'part_code'), ('category', 'category'),
+                     ('material_name', 'material_name'), ('unit', 'unit')):
+        if key in d:
+            fields.append(f'{col}=?'); vals.append((d.get(key) or '').strip())
+    for key in ('planned_qty', 'planned_ton'):
+        if key in d:
+            fields.append(f'{key}=?'); vals.append(float(d.get(key) or 0))
+    if fields:
+        vals.extend([item_id, sid])
+        conn.execute(f'UPDATE bom_items SET {", ".join(fields)} WHERE id=? AND site_id=?', vals)
+        conn.commit()
+    conn.close()
+    return jsonify({'ok': True})
 
 @app.route('/api/sites/<int:sid>/bom/<int:item_id>', methods=['DELETE'])
 def delete_bom_item(sid, item_id):
@@ -1892,6 +1913,35 @@ def delete_bom_item(sid, item_id):
     conn.commit()
     conn.close()
     return jsonify({'ok': True})
+
+@app.route('/api/sites/<int:sid>/bom/template')
+def bom_template(sid):
+    conn = get_db()
+    site  = conn.execute('SELECT * FROM sites WHERE id=?', (sid,)).fetchone()
+    items = conn.execute('SELECT * FROM bom_items WHERE site_id=? ORDER BY category, id', (sid,)).fetchall()
+    conn.close()
+    from openpyxl.styles import Font, PatternFill, Alignment
+    wb = openpyxl.Workbook(); ws = wb.active; ws.title = 'BOM'
+    ws.append([f"Saha: {site['name'] if site else ''}"])
+    ws.append(['Kategori', 'Parça Kodu', 'Parça Adı', 'Birim', 'Planlanan (Adet)', 'Planlanan (Ton)'])
+    blue = PatternFill('solid', start_color='1E3350'); hf = Font(bold=True, color='FFFFFF', name='Arial')
+    for cell in ws[2]:
+        cell.font = hf; cell.fill = blue; cell.alignment = Alignment(horizontal='center')
+    widths = [22, 22, 38, 12, 16, 16]
+    for i, wdt in enumerate(widths, start=1):
+        ws.column_dimensions[chr(64 + i)].width = wdt
+    if items:
+        for it in items:
+            ws.append([it['category'] or '', it['part_code'] or '', it['material_name'] or '',
+                       it['unit'] or 'adet', it['planned_qty'] or 0, it['planned_ton'] or 0])
+    else:
+        # örnek satırlar
+        ws.append(['Çelik Yapı', 'P1', 'Ön Ayak (Tip-1)', 'adet', 0, 0])
+        ws.append(['Elektrik', '', 'DC Solar Kablo 6mm²', 'metre', 0, 0])
+    buf = io.BytesIO(); wb.save(buf); buf.seek(0)
+    safe = tr(site['name']).replace(' ', '_') if site else 'saha'
+    return send_file(buf, mimetype='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+                     as_attachment=True, download_name=f'BOM_sablon_{safe}.xlsx')
 
 # ─── SHIPMENTS ─────────────────────────────────────────────────────────
 
