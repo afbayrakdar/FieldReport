@@ -782,7 +782,7 @@ input:focus,select:focus,textarea:focus{
 }
 
 /* ── 3B PANEL GÖRSELLEŞTİRİCİ ── */
-.panel3d-wrap{background:radial-gradient(ellipse at 50% 30%, rgba(59,130,246,0.10), transparent 70%), var(--surface);border:1px solid var(--border);border-radius:var(--radius-sm);padding:6px;margin:14px 0;position:relative}
+.panel3d-wrap{background:radial-gradient(ellipse at 50% 35%, rgba(59,130,246,0.07), transparent 65%);border:1px solid rgba(255,255,255,0.06);border-radius:var(--radius-sm);padding:6px;margin:14px 0;position:relative}
 .panel3d-canvas{width:100%;height:300px;border-radius:var(--radius-sm);overflow:hidden}
 .panel3d-canvas canvas{display:block;width:100%;height:100%}
 .panel3d-hint{font-size:0.72rem;color:var(--muted);text-align:center;padding:4px 0 2px;display:flex;align-items:center;justify-content:center;gap:5px}
@@ -6061,9 +6061,9 @@ function _panelBackTexture(o) {
   x.fillStyle = '#ffffff'; x.strokeStyle = '#c7ccd3'; x.lineWidth = 2;
   x.fillRect(lx, ly, lw, lh); x.strokeRect(lx, ly, lw, lh);
   x.textAlign = 'center'; x.textBaseline = 'middle';
-  // marka (kırmızı)
-  x.fillStyle = '#e11d2a'; x.font = `bold ${Math.round(lh * 0.16)}px Arial`;
-  x.fillText((o.brand || 'AE SOLAR'), cw / 2, ly + lh * 0.16);
+  // marka
+  x.fillStyle = '#1b3a6b'; x.font = `bold ${Math.round(lh * 0.16)}px Arial`;
+  x.fillText((o.brand || 'Vergo Enerji'), cw / 2, ly + lh * 0.16);
   // model
   x.fillStyle = '#333'; x.font = `${Math.round(lh * 0.11)}px Arial`;
   x.fillText(o.model || '—', cw / 2, ly + lh * 0.34);
@@ -6110,8 +6110,34 @@ function buildPanelViewer(container, initOpts) {
   const yaw = new THREE.Group(); scene.add(yaw);
   const tiltG = new THREE.Group(); yaw.add(tiltG);
 
-  let slab = null, jbox = null;
+  let slab = null, jbox = null, cables = [];
   const state = Object.assign({ brand: '', model: '', power: 0, tilt: 20, lengthMm: 2384, widthMm: 1134 }, initOpts || {});
+
+  function makeCable(sign, w, h, backZ) {
+    // junction box üstünden çıkıp yana/aşağı kıvrılan kablo (+ / - seri bağlantı)
+    const side = sign;  // -1 sol, +1 sağ
+    const topY = h * 0.18 + h * 0.028;
+    const x0 = side * w * 0.05;
+    const pts = [
+      new THREE.Vector3(x0, topY, backZ - 0.01),
+      new THREE.Vector3(side * w * 0.14, topY + h * 0.06, backZ - 0.05),
+      new THREE.Vector3(side * w * 0.30, topY + h * 0.02, backZ - 0.08),
+      new THREE.Vector3(side * w * 0.34, topY - h * 0.12, backZ - 0.08),
+    ];
+    const curve = new THREE.CatmullRomCurve3(pts);
+    const geo = new THREE.TubeGeometry(curve, 24, w * 0.012, 8, false);
+    const mat = new THREE.MeshStandardMaterial({ color: 0x161616, roughness: 0.55 });
+    const tube = new THREE.Mesh(geo, mat);
+    // uç konnektör (MC4) — renk: + kırmızı ipucu, - siyah
+    const conn = new THREE.Mesh(
+      new THREE.CylinderGeometry(w * 0.018, w * 0.018, h * 0.04, 10),
+      new THREE.MeshStandardMaterial({ color: side > 0 ? 0xb91c1c : 0x222222, roughness: 0.5 })
+    );
+    const end = pts[pts.length - 1];
+    conn.position.copy(end);
+    conn.rotation.z = Math.PI / 2;
+    return [tube, conn];
+  }
 
   function build() {
     if (slab) {
@@ -6119,6 +6145,8 @@ function buildPanelViewer(container, initOpts) {
       slab.material.forEach(m => { if (m.map) m.map.dispose(); m.dispose(); });
     }
     if (jbox) { tiltG.remove(jbox); jbox.geometry.dispose(); jbox.material.dispose(); }
+    cables.forEach(c => { tiltG.remove(c); c.geometry.dispose(); c.material.dispose(); });
+    cables = [];
     const lenMm = state.lengthMm || 2384, widMm = state.widthMm || 1134;
     const longU = 2.4;
     const h = longU, w = longU * (widMm / lenMm), t = 0.05;
@@ -6128,54 +6156,70 @@ function buildPanelViewer(container, initOpts) {
     const geo = new THREE.BoxGeometry(w, h, t);
     slab = new THREE.Mesh(geo, [frame, frame, frame, frame, front, back]);
     tiltG.add(slab);
+    const backZ = -(t / 2) - 0.025;
     const jb = new THREE.BoxGeometry(w * 0.16, h * 0.05, 0.05);
     jbox = new THREE.Mesh(jb, new THREE.MeshStandardMaterial({ color: 0x141414, roughness: 0.6 }));
-    jbox.position.set(0, h * 0.18, -(t / 2) - 0.025);
+    jbox.position.set(0, h * 0.18, backZ);
     tiltG.add(jbox);
+    // + ve - kablolar (seri bağlantı kabloları)
+    [-1, 1].forEach(side => {
+      makeCable(side, w, h, backZ).forEach(c => { tiltG.add(c); cables.push(c); });
+    });
   }
-  function applyTilt() { tiltG.rotation.x = -((state.tilt || 0) * Math.PI / 180); }
-  build(); applyTilt();
+  build();
 
-  // ── kamera/odak durumu (smooth lerp ile) ──
+  // ── kamera/odak durumu (yumuşak, yavaş geçişler) ──
   let dragging = false, px = 0, yawV = 0.5; yaw.rotation.y = yawV;
-  let autoRot = true;
-  let tYaw = yawV;            // hedef yaw (auto kapalıyken)
+  let autoRot = true, flatten = false;
+  let tYaw = yawV;
   let camDist = 5.4, tDist = 5.4;
   let lookY = 0.2, tLookY = 0.2;
+  let tiltCur = 0;  // anlık eğim (radyan)
 
   function focus(mode) {
-    if (mode === 'model') {          // ön alt çerçeve (marka/model)
-      autoRot = false; tYaw = 0; tDist = 3.5; tLookY = -0.75;
-    } else if (mode === 'power') {   // arka etiket (güç)
-      autoRot = false; tYaw = Math.PI; tDist = 3.3; tLookY = 0.45;
-    } else if (mode === 'tilt') {    // yandan eğim
-      autoRot = false; tYaw = Math.PI / 2; tDist = 4.4; tLookY = 0.0;
+    if (mode === 'model') {          // ön alt çerçeve (marka/model) — düz dur (tilt yok)
+      autoRot = false; flatten = true; tYaw = 0; tDist = 3.4; tLookY = -0.7;
+    } else if (mode === 'power') {   // arka etiket (güç) — düz dur
+      autoRot = false; flatten = true; tYaw = Math.PI; tDist = 3.2; tLookY = 0.4;
+    } else if (mode === 'tilt') {    // gerçek eğimi yandan göster
+      autoRot = false; flatten = false; tYaw = Math.PI / 2; tDist = 4.4; tLookY = 0.0;
     } else if (mode === 'front') {
-      autoRot = false; tYaw = 0; tDist = 4.4; tLookY = 0.0;
+      autoRot = false; flatten = false; tYaw = 0; tDist = 4.4; tLookY = 0.0;
     } else {                         // reset
-      autoRot = true; tDist = 5.4; tLookY = 0.2;
+      autoRot = true; flatten = false; tDist = 5.4; tLookY = 0.2;
     }
   }
 
   const onDown = e => { dragging = true; autoRot = false; px = (e.touches ? e.touches[0].clientX : e.clientX); renderer.domElement.style.cursor = 'grabbing'; };
   const onMove = e => { if (!dragging) return; const cx = (e.touches ? e.touches[0].clientX : e.clientX); yawV += (cx - px) * 0.01; tYaw = yawV; px = cx; };
   const onUp = () => { dragging = false; renderer.domElement.style.cursor = 'grab'; };
+  const onWheel = e => {
+    e.preventDefault();
+    tDist = Math.max(2.0, Math.min(8.0, tDist + (e.deltaY > 0 ? 0.45 : -0.45)));
+  };
   renderer.domElement.addEventListener('pointerdown', onDown);
+  renderer.domElement.addEventListener('wheel', onWheel, { passive: false });
   window.addEventListener('pointermove', onMove);
   window.addEventListener('pointerup', onUp);
 
+  // yumuşak yardımcı (ease) — küçük katsayı = yavaş & fade hissi
+  const EZ = 0.045;
   let raf;
   (function loop() {
     raf = requestAnimationFrame(loop);
-    if (autoRot && !dragging) { yawV += 0.0035; tYaw = yawV; }
+    if (autoRot && !dragging) { yawV += 0.003; tYaw = yawV; }
     else if (!dragging) {
       let d = ((tYaw - yawV + Math.PI) % (2 * Math.PI)) - Math.PI;
       if (d < -Math.PI) d += 2 * Math.PI;
-      yawV += d * 0.12;
+      yawV += d * (EZ * 1.4);
     }
     yaw.rotation.y = yawV;
-    camDist += (tDist - camDist) * 0.1;
-    lookY   += (tLookY - lookY) * 0.1;
+    camDist += (tDist - camDist) * EZ;
+    lookY   += (tLookY - lookY) * EZ;
+    // eğim: odaktayken 0'a düzleş, değilse gerçek tilt
+    const tiltTarget = flatten ? 0 : -((state.tilt || 0) * Math.PI / 180);
+    tiltCur += (tiltTarget - tiltCur) * EZ;
+    tiltG.rotation.x = tiltCur;
     camera.position.set(0, lookY * 0.5 + 0.35, camDist);
     camera.lookAt(0, lookY, 0);
     renderer.render(scene, camera);
@@ -6188,10 +6232,11 @@ function buildPanelViewer(container, initOpts) {
   window.addEventListener('resize', onResize);
 
   return {
-    update(o) { Object.assign(state, o); build(); applyTilt(); },
+    update(o) { Object.assign(state, o); build(); },
     focus,
     dispose() {
       cancelAnimationFrame(raf);
+      renderer.domElement.removeEventListener('wheel', onWheel);
       window.removeEventListener('pointermove', onMove);
       window.removeEventListener('pointerup', onUp);
       window.removeEventListener('resize', onResize);
