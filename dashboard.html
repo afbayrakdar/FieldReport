@@ -6050,8 +6050,6 @@ function _panelBackTexture(o) {
   const ch = Math.round(cw * aspect);
   const cv = document.createElement('canvas'); cv.width = cw; cv.height = ch;
   const x = cv.getContext('2d');
-  // arkayı yatay aynala (─Z yüze düzgün okunsun)
-  x.translate(cw, 0); x.scale(-1, 1);
   // arka yüzey (beyaz backsheet) + çerçeve
   x.fillStyle = '#cfd3d9'; x.fillRect(0, 0, cw, ch);
   const fb = cw * 0.04;
