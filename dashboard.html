@@ -6131,26 +6131,26 @@ function buildPanelViewer(container, initOpts) {
     return g;
   }
 
-  // Yanlardan yukarı çıkıp üstte loop yapan, konnektörü aşağı sarkan ince kablo.
-  // idx: 0/1 → üstte hafif z kaymasıyla "üst üste" duruş.
-  function makeCable(side, w, h, backZ, idx) {
+  // Dış junction box'tan çıkıp küçük kıvrım (pigtail) yapan + ucu aşağı MC4.
+  function makeCurl(side, w, h, boxY, boxX, jbW, backZ) {
     const out = [];
-    const z = backZ - 0.012 - idx * 0.014;   // arkaya yapışık + üst üste stagger
-    const zc = backZ - 0.012;
-    const topY = h * 0.18 + h * 0.03;         // jbox üst kenarı
-    const pts = [
-      new THREE.Vector3(side * w * 0.05, topY,             zc),  // jbox üstünden çıkış
-      new THREE.Vector3(side * w * 0.05, topY + h * 0.13,  z),   // yukarı
-      new THREE.Vector3(side * w * 0.20, topY + h * 0.21,  z),   // yukarı-dışa (loop)
-      new THREE.Vector3(side * w * 0.31, topY + h * 0.12,  z),   // loop dış
-      new THREE.Vector3(side * w * 0.24, topY + h * 0.02,  z),   // loop alt (üstte kapanır)
-      new THREE.Vector3(side * w * 0.33, topY - h * 0.06,  z),   // dış kenardan aşağı
-      new THREE.Vector3(side * w * 0.33, topY - h * 0.18,  zc),  // konnektör ucu (aşağı bakar)
-    ];
+    const zc = backZ - 0.012, z = backZ - 0.012;
+    const cx = boxX + side * w * 0.12;   // loop merkezi (dış kutunun dışında)
+    const cy = boxY - h * 0.06;          // biraz aşağıda
+    const rx = w * 0.05, ry = h * 0.065;
+    const exitX = boxX + side * jbW * 0.5;
+    const pts = [new THREE.Vector3(exitX, boxY, zc)];
+    const turns = 12;
+    const startA = Math.PI / 2;           // loop tepesinden başla
+    for (let k = 0; k <= turns; k++) {
+      const a = startA - side * (k / turns) * (Math.PI * 2 * 1.05);
+      pts.push(new THREE.Vector3(cx + Math.cos(a) * rx, cy + Math.sin(a) * ry, z));
+    }
+    pts.push(new THREE.Vector3(cx + side * rx * 0.2, cy - ry * 2.0, zc));  // kuyruk aşağı
     const curve = new THREE.CatmullRomCurve3(pts, false, 'catmullrom', 0.5);
-    const tube = new THREE.Mesh(new THREE.TubeGeometry(curve, 64, w * 0.0065, 10, false), MAT_CABLE());
+    const tube = new THREE.Mesh(new THREE.TubeGeometry(curve, 90, w * 0.006, 10, false), MAT_CABLE());
     out.push(tube);
-    const rad = w * 0.017;
+    const rad = w * 0.013;
     const mc4 = makeMC4(rad);
     const end = curve.getPoint(1);
     const tan = curve.getTangent(1).normalize();
@@ -6178,26 +6178,31 @@ function buildPanelViewer(container, initOpts) {
     tiltG.add(slab);
 
     const backZ = -(t / 2);
-    // ── Junction box (yassı, gerçekçi) ──
-    const jbY = h * 0.18, jbW = w * 0.24, jbH = h * 0.055, jbD = 0.02;
+    const zc = backZ - 0.012;
+    // ── 3'lü junction box (yarım-hücre paneli arkası) — yatay sıra, merkezde ──
+    const boxY = -h * 0.05;                 // merkezin biraz altında
+    const jbW = w * 0.12, jbH = h * 0.042, jbD = 0.014;
     const boxMat = new THREE.MeshStandardMaterial({ color: 0x0a0a0a, roughness: 0.45, metalness: 0.08 });
-    const jbody = new THREE.Mesh(new THREE.BoxGeometry(jbW, jbH, jbD), boxMat);
-    jbody.position.set(0, jbY, backZ - jbD / 2);
-    tiltG.add(jbody); extras.push(jbody);
-    // hafif kapak kabartması
-    const lid = new THREE.Mesh(new THREE.BoxGeometry(jbW * 0.88, jbH * 0.7, jbD * 0.5),
-      new THREE.MeshStandardMaterial({ color: 0x161616, roughness: 0.4 }));
-    lid.position.set(0, jbY, backZ - jbD - jbD * 0.24);
-    tiltG.add(lid); extras.push(lid);
-    // kablo rakorları (çıkış ağızları) — kutu ÜSTÜNDE
-    [-1, 1].forEach(side => {
-      const gland = new THREE.Mesh(new THREE.CylinderGeometry(w * 0.014, w * 0.016, h * 0.03, 12), boxMat);
-      gland.position.set(side * w * 0.05, jbY + jbH / 2 + h * 0.012, backZ - jbD / 2);
-      tiltG.add(gland); extras.push(gland);
+    const boxXs = [-0.28, 0, 0.28].map(f => f * w);
+    boxXs.forEach(bx => {
+      const b = new THREE.Mesh(new THREE.BoxGeometry(jbW, jbH, jbD), boxMat);
+      b.position.set(bx, boxY, backZ - jbD / 2);
+      tiltG.add(b); extras.push(b);
+      const lid = new THREE.Mesh(new THREE.BoxGeometry(jbW * 0.78, jbH * 0.62, jbD * 0.5),
+        new THREE.MeshStandardMaterial({ color: 0x171717, roughness: 0.4 }));
+      lid.position.set(bx, boxY, backZ - jbD - jbD * 0.22);
+      tiltG.add(lid); extras.push(lid);
     });
-    // ── + / - kablolar (her ikisi siyah, yanlardan yukarı loop, arkaya yapışık) ──
-    [-1, 1].forEach((side, i) => {
-      makeCable(side, w, h, backZ, i).forEach(c => { tiltG.add(c); extras.push(c); });
+    // kutular arası ince yatay bus kablosu
+    const busCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(boxXs[0], boxY, zc), new THREE.Vector3(0, boxY, zc), new THREE.Vector3(boxXs[2], boxY, zc),
+    ]);
+    const bus = new THREE.Mesh(new THREE.TubeGeometry(busCurve, 24, w * 0.005, 8, false), MAT_CABLE());
+    tiltG.add(bus); extras.push(bus);
+    // dış iki kutudan küçük kıvrım (pigtail) + MC4 konnektör
+    [-1, 1].forEach(side => {
+      const bx = side * 0.28 * w;
+      makeCurl(side, w, h, boxY, bx, jbW, backZ).forEach(c => { tiltG.add(c); extras.push(c); });
     });
   }
   build();
