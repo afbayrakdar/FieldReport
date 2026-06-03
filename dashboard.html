@@ -787,6 +787,18 @@ input:focus,select:focus,textarea:focus{
 .panel3d-canvas canvas{display:block;width:100%;height:100%}
 .panel3d-hint{font-size:0.72rem;color:var(--muted);text-align:center;padding:4px 0 2px;display:flex;align-items:center;justify-content:center;gap:5px}
 
+/* ── PARAMETRELER inline düzenleme ── */
+.param-top{display:grid;grid-template-columns:minmax(280px,1fr) minmax(330px,1.15fr);gap:18px;align-items:stretch;margin-top:14px}
+.param-form-col{display:flex;flex-direction:column;gap:4px}
+.param-3d-col{display:flex}
+.param-3d-col .panel3d-wrap{width:100%;display:flex;flex-direction:column;justify-content:center}
+.param-3d-col .panel3d-canvas{flex:1;min-height:340px}
+.param-inp{width:100%;background:var(--surface2);border:1px solid var(--border);color:var(--text);padding:7px 10px;border-radius:8px;font-size:0.86rem;outline:none;transition:border 0.15s}
+.param-inp:focus{border-color:var(--primary);background:var(--bg)}
+.param-inp[data-focus]:focus{border-color:var(--sky);box-shadow:0 0 0 2px rgba(14,165,233,0.18)}
+.param-save-status{margin-left:auto;font-size:0.78rem;font-weight:600;transition:color 0.2s}
+@media (max-width:860px){.param-top{grid-template-columns:1fr}.param-3d-col{order:-1}}
+
 /* ── SAHA PARAMETRELERİ ── */
 .param-section{margin:18px 0}
 .param-section-title{font-size:0.72rem;font-weight:700;color:var(--text2);text-transform:uppercase;letter-spacing:0.06em;margin-bottom:10px;padding-bottom:5px;border-bottom:1px solid var(--border)}
@@ -6124,16 +6136,50 @@ function buildPanelViewer(container, initOpts) {
   function applyTilt() { tiltG.rotation.x = -((state.tilt || 0) * Math.PI / 180); }
   build(); applyTilt();
 
+  // ── kamera/odak durumu (smooth lerp ile) ──
   let dragging = false, px = 0, yawV = 0.5; yaw.rotation.y = yawV;
-  const onDown = e => { dragging = true; px = (e.touches ? e.touches[0].clientX : e.clientX); renderer.domElement.style.cursor = 'grabbing'; };
-  const onMove = e => { if (!dragging) return; const cx = (e.touches ? e.touches[0].clientX : e.clientX); yawV += (cx - px) * 0.01; px = cx; yaw.rotation.y = yawV; };
+  let autoRot = true;
+  let tYaw = yawV;            // hedef yaw (auto kapalıyken)
+  let camDist = 5.4, tDist = 5.4;
+  let lookY = 0.2, tLookY = 0.2;
+
+  function focus(mode) {
+    if (mode === 'model') {          // ön alt çerçeve (marka/model)
+      autoRot = false; tYaw = 0; tDist = 3.5; tLookY = -0.75;
+    } else if (mode === 'power') {   // arka etiket (güç)
+      autoRot = false; tYaw = Math.PI; tDist = 3.3; tLookY = 0.45;
+    } else if (mode === 'tilt') {    // yandan eğim
+      autoRot = false; tYaw = Math.PI / 2; tDist = 4.4; tLookY = 0.0;
+    } else if (mode === 'front') {
+      autoRot = false; tYaw = 0; tDist = 4.4; tLookY = 0.0;
+    } else {                         // reset
+      autoRot = true; tDist = 5.4; tLookY = 0.2;
+    }
+  }
+
+  const onDown = e => { dragging = true; autoRot = false; px = (e.touches ? e.touches[0].clientX : e.clientX); renderer.domElement.style.cursor = 'grabbing'; };
+  const onMove = e => { if (!dragging) return; const cx = (e.touches ? e.touches[0].clientX : e.clientX); yawV += (cx - px) * 0.01; tYaw = yawV; px = cx; };
   const onUp = () => { dragging = false; renderer.domElement.style.cursor = 'grab'; };
   renderer.domElement.addEventListener('pointerdown', onDown);
   window.addEventListener('pointermove', onMove);
   window.addEventListener('pointerup', onUp);
 
   let raf;
-  (function loop() { raf = requestAnimationFrame(loop); if (!dragging) yaw.rotation.y += 0.0018; renderer.render(scene, camera); })();
+  (function loop() {
+    raf = requestAnimationFrame(loop);
+    if (autoRot && !dragging) { yawV += 0.0035; tYaw = yawV; }
+    else if (!dragging) {
+      let d = ((tYaw - yawV + Math.PI) % (2 * Math.PI)) - Math.PI;
+      if (d < -Math.PI) d += 2 * Math.PI;
+      yawV += d * 0.12;
+    }
+    yaw.rotation.y = yawV;
+    camDist += (tDist - camDist) * 0.1;
+    lookY   += (tLookY - lookY) * 0.1;
+    camera.position.set(0, lookY * 0.5 + 0.35, camDist);
+    camera.lookAt(0, lookY, 0);
+    renderer.render(scene, camera);
+  })();
 
   function onResize() {
     const w = container.clientWidth, h = container.clientHeight;
@@ -6143,6 +6189,7 @@ function buildPanelViewer(container, initOpts) {
 
   return {
     update(o) { Object.assign(state, o); build(); applyTilt(); },
+    focus,
     dispose() {
       cancelAnimationFrame(raf);
       window.removeEventListener('pointermove', onMove);
@@ -6180,145 +6227,182 @@ function renderParametersTab() {
   const usdPerKwp = (p.total_dc_power_kwp || 0) > 0 ? null : null;  // future
   const tonajPerKwp = (p.total_dc_power_kwp || 0) > 0 ? totalKg / 1000 / (p.total_dc_power_kwp / 1000) : 0;
 
-  const paramCards = `
-    <div class="param-section">
-      <div class="param-section-title">PANEL</div>
-      <div class="param-grid">
-        <div class="param-cell"><div class="param-lbl">Modeli</div><div class="param-val">${val(p.panel_model)}</div></div>
-        <div class="param-cell"><div class="param-lbl">Güç</div><div class="param-val">${val(p.panel_power_wp, 'Wp')}</div></div>
-        <div class="param-cell"><div class="param-lbl">Boy</div><div class="param-val">${val(p.panel_length_mm, 'mm')}</div></div>
-        <div class="param-cell"><div class="param-lbl">En</div><div class="param-val">${val(p.panel_width_mm, 'mm')}</div></div>
-        <div class="param-cell"><div class="param-lbl">Kalınlık</div><div class="param-val">${val(p.panel_thickness_mm, 'mm')}</div></div>
-        <div class="param-cell"><div class="param-lbl">Tilt Açısı</div><div class="param-val">${val(p.tilt_angle, '°')}</div></div>
-      </div>
-    </div>
-    <div class="param-section">
-      <div class="param-section-title">SEHPA &amp; MONTAJ</div>
-      <div class="param-grid">
-        <div class="param-cell"><div class="param-lbl">Sehpa Tipi</div><div class="param-val">${val(p.sehpa_type)}</div></div>
-        <div class="param-cell"><div class="param-lbl">Dizayn</div><div class="param-val">${val(p.design_type)}</div></div>
-        <div class="param-cell"><div class="param-lbl">Malzeme</div><div class="param-val">${val(p.material_grade)}</div></div>
-        <div class="param-cell"><div class="param-lbl">Sehpa Sayısı</div><div class="param-val">${val(p.sehpa_count)}</div></div>
-        <div class="param-cell"><div class="param-lbl">Panel/Sehpa</div><div class="param-val">${val(p.panels_per_sehpa)}</div></div>
-        <div class="param-cell"><div class="param-lbl">Toplam Panel</div><div class="param-val">${val(p.total_panel_count)}</div></div>
-        <div class="param-cell"><div class="param-lbl">Ayak/Sehpa</div><div class="param-val">${val(p.foot_count_per_sehpa)}</div></div>
-        <div class="param-cell"><div class="param-lbl">Kiriş Y Sıra</div><div class="param-val">${val(p.girder_y_row)}</div></div>
-        <div class="param-cell"><div class="param-lbl">Açık X Sıra</div><div class="param-val">${val(p.purlin_x_row)}</div></div>
-        <div class="param-cell"><div class="param-lbl">Panel Altı</div><div class="param-val">${val(p.panel_under_height_mm, 'mm')}</div></div>
-        <div class="param-cell"><div class="param-lbl">Toprak Altı</div><div class="param-val">${val(p.ground_below_mm, 'mm')}</div></div>
-        <div class="param-cell"><div class="param-lbl">Ön-Arka Ayak</div><div class="param-val">${val(p.front_rear_distance_mm, 'mm')}</div></div>
-        <div class="param-cell"><div class="param-lbl">Toplam DC Güç</div><div class="param-val">${val(fmtNum(p.total_dc_power_kwp, 2), 'kWp')}</div></div>
-        <div class="param-cell"><div class="param-lbl">Galvaniz Oranı</div><div class="param-val">${val(((p.galvanize_rate || 0)*100).toFixed(1), '%')}</div></div>
-      </div>
-    </div>`;
+  // ── düzenlenebilir input yardımcısı ──
+  const pInp = (key, label, o = {}) => {
+    const v = p[key]; const dv = (v === null || v === undefined) ? '' : v;
+    const dispV = o.galv ? ((p.galvanize_rate ?? 0.05) * 100).toFixed(2) : dv;
+    return `<div class="form-group">
+      <label>${label}${o.unit ? ` <span style="color:var(--muted);font-weight:400">(${o.unit})</span>` : ''}</label>
+      <input type="${o.type || 'text'}" class="param-inp" data-pkey="${key}"
+        ${o.focus ? `data-focus="${o.focus}"` : ''} ${o.live ? 'data-live="1"' : ''} ${o.galv ? 'data-galv="1"' : ''}
+        value="${dispV}" placeholder="${o.ph || ''}" ${o.step ? `step="${o.step}"` : ''}></div>`;
+  };
 
-  // Profil tonaj tablosu
-  const profilesHtml = !profiles.length
-    ? `<div style="text-align:center;color:var(--muted);padding:30px 10px;font-size:0.85rem">
-         Henüz profil eklenmedi. Aşağıdaki butonla ekle.
-       </div>`
-    : `<div class="param-tablewrap">
-        <table class="param-table">
-          <thead>
-            <tr>
-              <th>Kod</th>
-              <th>Ad</th>
-              <th>Tip</th>
-              <th>Sırt × Yanak × İç × Kal.</th>
-              <th>Malzeme</th>
-              <th style="text-align:right">Açınım</th>
-              <th style="text-align:right">Boy</th>
-              <th style="text-align:right">kg/adet</th>
-              <th style="text-align:right">×Sehpa</th>
-              <th style="text-align:right">Toplam kg</th>
-              <th></th>
-            </tr>
-          </thead>
-          <tbody>
-            ${profiles.map(pr => {
-              const dims = `${pr.height_mm || 0}×${pr.width_mm || 0}${pr.inner_mm ? '×' + pr.inner_mm : ''}×${pr.thickness_mm || 0}`;
-              const perSehpa = (pr.kg_per_unit || 0) * (pr.count_per_sehpa || 0);
-              const projTotal = perSehpa * sehpaCount;
-              return `<tr onclick="openSiteProfile(${pr.id})" style="cursor:pointer">
-                <td style="font-family:monospace;font-weight:700;color:var(--primary)">${pr.code || '—'}</td>
-                <td style="font-size:0.78rem">${pr.name}</td>
-                <td style="color:var(--text2)">${pr.profile_type || '—'}</td>
-                <td style="font-family:monospace;font-size:0.74rem;color:var(--text2)">${dims}</td>
-                <td style="color:var(--text2);font-size:0.78rem">${pr.material || '—'}</td>
-                <td style="text-align:right">${fmtNum(pr.unfolded_mm, 0)}</td>
-                <td style="text-align:right">${fmtNum(pr.length_mm, 0)}</td>
-                <td style="text-align:right;font-family:monospace">${fmtNum(pr.kg_per_unit, 3)}</td>
-                <td style="text-align:right">${pr.count_per_sehpa}</td>
-                <td style="text-align:right;font-weight:700;color:var(--primary)">${fmtNum(projTotal, 1)}</td>
-                <td><button class="fpayment-del" onclick="event.stopPropagation();confirmDeleteProfile(${pr.id})"><i class="ph ph-x"></i></button></td>
-              </tr>`;
-            }).join('')}
-          </tbody>
-          <tfoot>
-            <tr>
-              <td colspan="9" style="text-align:right;font-weight:700">SEHPA TOPLAM (kg/adet):</td>
-              <td style="text-align:right;font-weight:700;color:var(--primary)">${fmtNum(kgPerSehpa, 2)}</td>
-              <td></td>
-            </tr>
-            <tr>
-              <td colspan="9" style="text-align:right;font-weight:700">PROJE ÇELİK TONAJI (kg):</td>
-              <td style="text-align:right;font-weight:700;color:var(--primary)">${fmtNum(totalKg, 0)}</td>
-              <td></td>
-            </tr>
-            <tr>
-              <td colspan="9" style="text-align:right;color:var(--text2)">+ Galvaniz (${((p.galvanize_rate || 0)*100).toFixed(1)}%):</td>
-              <td style="text-align:right;color:var(--text2)">${fmtNum(galvKg, 0)}</td>
-              <td></td>
-            </tr>
-            <tr>
-              <td colspan="9" style="text-align:right;font-weight:700">TOPLAM (kg):</td>
-              <td style="text-align:right;font-weight:700;color:var(--success)">${fmtNum(grandKg, 0)}</td>
-              <td></td>
-            </tr>
-            ${(p.total_dc_power_kwp || 0) > 0 ? `
-            <tr>
-              <td colspan="9" style="text-align:right;color:var(--muted);font-size:0.76rem">Tonaj/kWp (ton/MWp):</td>
-              <td style="text-align:right;color:var(--muted);font-size:0.76rem">${fmtNum(tonajPerKwp, 2)}</td>
-              <td></td>
-            </tr>` : ''}
-          </tfoot>
-        </table>
-       </div>`;
+  const curSehpa = () => { const el = document.querySelector('[data-pkey="sehpa_count"]'); return el ? (parseFloat(el.value) || 0) : (p.sehpa_count || 0); };
+  const curGalv  = () => { const el = document.querySelector('[data-galv]'); return el ? ((parseFloat(el.value) || 0) / 100) : (p.galvanize_rate || 0); };
+
+  function profilesSectionHtml() {
+    const profs = (S.parameters && S.parameters.profiles) || [];
+    const sc = curSehpa(); const galv = curGalv();
+    let kgPer = 0; profs.forEach(pr => kgPer += (pr.kg_per_unit || 0) * (pr.count_per_sehpa || 0));
+    const total = kgPer * sc, gk = total * galv, grand = total + gk;
+    const dc = parseFloat((document.querySelector('[data-pkey="total_dc_power_kwp"]') || {}).value) || (p.total_dc_power_kwp || 0);
+    const tonPerKwp = dc > 0 ? total / 1000 / (dc / 1000) : 0;
+    if (!profs.length) {
+      return `<div style="text-align:center;color:var(--muted);padding:30px 10px;font-size:0.85rem">Henüz profil eklenmedi. Yukarıdaki butonla ekle.</div>`;
+    }
+    return `<div class="param-tablewrap">
+      <table class="param-table">
+        <thead><tr>
+          <th>Kod</th><th>Ad</th><th>Tip</th><th>Sırt × Yanak × İç × Kal.</th><th>Malzeme</th>
+          <th style="text-align:right">Açınım</th><th style="text-align:right">Boy</th>
+          <th style="text-align:right">kg/adet</th><th style="text-align:right">×Sehpa</th>
+          <th style="text-align:right">Toplam kg</th><th></th>
+        </tr></thead>
+        <tbody>
+          ${profs.map(pr => {
+            const dims = `${pr.height_mm || 0}×${pr.width_mm || 0}${pr.inner_mm ? '×' + pr.inner_mm : ''}×${pr.thickness_mm || 0}`;
+            const projTotal = (pr.kg_per_unit || 0) * (pr.count_per_sehpa || 0) * sc;
+            return `<tr onclick="openSiteProfile(${pr.id})" style="cursor:pointer">
+              <td style="font-family:monospace;font-weight:700;color:var(--primary)">${pr.code || '—'}</td>
+              <td style="font-size:0.78rem">${pr.name}</td>
+              <td style="color:var(--text2)">${pr.profile_type || '—'}</td>
+              <td style="font-family:monospace;font-size:0.74rem;color:var(--text2)">${dims}</td>
+              <td style="color:var(--text2);font-size:0.78rem">${pr.material || '—'}</td>
+              <td style="text-align:right">${fmtNum(pr.unfolded_mm, 0)}</td>
+              <td style="text-align:right">${fmtNum(pr.length_mm, 0)}</td>
+              <td style="text-align:right;font-family:monospace">${fmtNum(pr.kg_per_unit, 3)}</td>
+              <td style="text-align:right">${pr.count_per_sehpa}</td>
+              <td style="text-align:right;font-weight:700;color:var(--primary)">${fmtNum(projTotal, 1)}</td>
+              <td><button class="fpayment-del" onclick="event.stopPropagation();confirmDeleteProfile(${pr.id})"><i class="ph ph-x"></i></button></td>
+            </tr>`;
+          }).join('')}
+        </tbody>
+        <tfoot>
+          <tr><td colspan="9" style="text-align:right;font-weight:700">SEHPA TOPLAM (kg/adet):</td><td style="text-align:right;font-weight:700;color:var(--primary)">${fmtNum(kgPer, 2)}</td><td></td></tr>
+          <tr><td colspan="9" style="text-align:right;font-weight:700">PROJE ÇELİK TONAJI (kg):</td><td style="text-align:right;font-weight:700;color:var(--primary)">${fmtNum(total, 0)}</td><td></td></tr>
+          <tr><td colspan="9" style="text-align:right;color:var(--text2)">+ Galvaniz (${(galv * 100).toFixed(1)}%):</td><td style="text-align:right;color:var(--text2)">${fmtNum(gk, 0)}</td><td></td></tr>
+          <tr><td colspan="9" style="text-align:right;font-weight:700">TOPLAM (kg):</td><td style="text-align:right;font-weight:700;color:var(--success)">${fmtNum(grand, 0)}</td><td></td></tr>
+          ${dc > 0 ? `<tr><td colspan="9" style="text-align:right;color:var(--muted);font-size:0.76rem">Tonaj/kWp (ton/MWp):</td><td style="text-align:right;color:var(--muted);font-size:0.76rem">${fmtNum(tonPerKwp, 2)}</td><td></td></tr>` : ''}
+        </tfoot>
+      </table>
+    </div>`;
+  }
 
   document.getElementById('tabContent').innerHTML = `
     <div class="puan-header">
       <div style="font-size:1.05rem;font-weight:700;color:var(--text)">Saha Teknik Parametreleri</div>
-      <button class="btn-ghost btn-sm" style="margin-left:auto" onclick="openSiteParamsModal()"><i class="ph ph-pencil"></i> Düzenle</button>
+      <span id="paramSaveStatus" class="param-save-status"></span>
     </div>
 
-    <div class="panel3d-wrap">
-      <div class="panel3d-canvas" id="paramPanel3D"></div>
-      <div class="panel3d-hint"><i class="ph ph-hand-pointing"></i> Sürükleyerek çevirin · arkada güç etiketi görünür</div>
+    <div class="param-top">
+      <div class="param-form-col">
+        <div class="param-section-title">PANEL</div>
+        <div class="form-row">
+          ${pInp('panel_model', 'Panel Modeli', { focus: 'model', live: true, ph: 'AE ICME-132BDS' })}
+          ${pInp('panel_power_wp', 'Güç', { type: 'number', step: '1', unit: 'Wp', focus: 'power', live: true })}
+        </div>
+        <div class="form-row">
+          ${pInp('panel_length_mm', 'Boy', { type: 'number', unit: 'mm', live: true })}
+          ${pInp('panel_width_mm', 'En', { type: 'number', unit: 'mm', live: true })}
+          ${pInp('panel_thickness_mm', 'Kalınlık', { type: 'number', unit: 'mm' })}
+        </div>
+        <div class="form-row">
+          ${pInp('tilt_angle', 'Tilt Açısı', { type: 'number', step: '0.5', unit: '°', focus: 'tilt', live: true })}
+          <div class="form-group"></div>
+        </div>
+      </div>
+      <div class="param-3d-col">
+        <div class="panel3d-wrap" style="margin:0;height:100%">
+          <div class="panel3d-canvas" id="paramPanel3D" style="height:380px"></div>
+          <div class="panel3d-hint"><i class="ph ph-cursor-click"></i> Bir alana tıkla → panel oraya döner · sürükleyerek de çevir</div>
+        </div>
+      </div>
     </div>
 
-    ${paramCards}
+    <div class="param-section" style="margin-top:18px">
+      <div class="param-section-title">SEHPA &amp; MONTAJ</div>
+      <div class="form-row">${pInp('sehpa_type', 'Sehpa Tipi')}${pInp('design_type', 'Dizayn Tipi')}${pInp('material_grade', 'Malzeme')}</div>
+      <div class="form-row">${pInp('sehpa_count', 'Sehpa Sayısı', { type: 'number' })}${pInp('panels_per_sehpa', 'Panel/Sehpa', { type: 'number' })}${pInp('total_panel_count', 'Toplam Panel', { type: 'number' })}</div>
+      <div class="form-row">${pInp('foot_count_per_sehpa', 'Ayak/Sehpa', { type: 'number' })}${pInp('girder_y_row', 'Kiriş Y Sıra', { type: 'number' })}${pInp('purlin_x_row', 'Açık X Sıra', { type: 'number' })}</div>
+      <div class="form-row">${pInp('panel_under_height_mm', 'Panel Altı', { type: 'number', unit: 'mm' })}${pInp('ground_below_mm', 'Toprak Altı', { type: 'number', unit: 'mm' })}${pInp('front_rear_distance_mm', 'Ön-Arka Ayak', { type: 'number', unit: 'mm' })}</div>
+      <div class="form-row">${pInp('total_dc_power_kwp', 'Toplam DC Güç', { type: 'number', step: '0.01', unit: 'kWp' })}${pInp('galvanize_rate', 'Galvaniz Oranı', { type: 'number', step: '0.01', unit: '%', galv: true })}<div class="form-group"></div></div>
+      <div class="form-row">${pInp('notes', 'Not')}</div>
+    </div>
 
     <div class="puan-detail-section">
       <div class="puan-detail-header">
         <h3 class="puan-detail-title">Profiller &amp; Tonaj Hesabı</h3>
         <button class="btn-primary btn-sm" onclick="openSiteProfile()"><i class="ph ph-plus"></i> Profil Ekle</button>
       </div>
-      ${profilesHtml}
+      <div id="paramProfilesWrap">${profilesSectionHtml()}</div>
     </div>
   `;
 
-  // 3B panel görselleştirici
+  // ── 3B panel görselleştirici ──
   if (S._panelViewer) { try { S._panelViewer.dispose(); } catch (e) {} S._panelViewer = null; }
-  const pc = document.getElementById('paramPanel3D');
-  if (pc) {
-    S._panelViewer = buildPanelViewer(pc, {
-      model:    p.panel_model || '',
-      power:    p.panel_power_wp || 0,
-      tilt:     p.tilt_angle || 20,
-      lengthMm: p.panel_length_mm || 2384,
-      widthMm:  p.panel_width_mm || 1134,
-    });
+  function readPanelOpts() {
+    const g = k => { const el = document.querySelector(`[data-pkey="${k}"]`); return el ? el.value : ''; };
+    return {
+      model: g('panel_model').trim(), power: parseFloat(g('panel_power_wp')) || 0,
+      tilt: parseFloat(g('tilt_angle')) || 0,
+      lengthMm: parseFloat(g('panel_length_mm')) || 2384, widthMm: parseFloat(g('panel_width_mm')) || 1134,
+    };
   }
+  const pc = document.getElementById('paramPanel3D');
+  if (pc) S._panelViewer = buildPanelViewer(pc, readPanelOpts());
+
+  // ── otomatik kaydet + canlı güncelleme + kamera odağı ──
+  function setParamStatus(s) {
+    const el = document.getElementById('paramSaveStatus'); if (!el) return;
+    el.textContent = s === 'saving' ? 'Kaydediliyor…' : 'Kaydedildi ✓';
+    el.style.color = s === 'saving' ? 'var(--muted)' : 'var(--success)';
+  }
+  function collectParams() {
+    const body = {};
+    document.querySelectorAll('#tabContent [data-pkey]').forEach(el => {
+      const k = el.dataset.pkey;
+      if (el.dataset.galv) { const n = parseFloat(el.value); body[k] = isNaN(n) ? 0.05 : n / 100; }
+      else body[k] = el.value;
+    });
+    return body;
+  }
+  let liveDeb, tonDeb, saveDeb;
+  async function saveParams() {
+    const body = collectParams();
+    await api('PUT', `/api/sites/${S.site.id}/parameters`, body);
+    if (S.parameters) S.parameters.params = Object.assign({}, S.parameters.params, body);
+    setParamStatus('saved');
+  }
+  const tc = document.getElementById('tabContent');
+  if (S._paramTC) {
+    S._paramTC.removeEventListener('input', S._paramOnInput);
+    S._paramTC.removeEventListener('focusin', S._paramOnFocus);
+    S._paramTC.removeEventListener('focusout', S._paramOnBlur);
+  }
+  S._paramOnInput = (e) => {
+    const el = e.target.closest('[data-pkey]'); if (!el) return;
+    if (el.dataset.live) { clearTimeout(liveDeb); liveDeb = setTimeout(() => { if (S._panelViewer) S._panelViewer.update(readPanelOpts()); }, 150); }
+    if (el.dataset.pkey === 'sehpa_count' || el.dataset.galv || el.dataset.pkey === 'total_dc_power_kwp') {
+      clearTimeout(tonDeb); tonDeb = setTimeout(() => { const w = document.getElementById('paramProfilesWrap'); if (w) w.innerHTML = profilesSectionHtml(); }, 250);
+    }
+    clearTimeout(saveDeb); setParamStatus('saving'); saveDeb = setTimeout(saveParams, 800);
+  };
+  S._paramOnFocus = (e) => {
+    const el = e.target.closest('[data-focus]');
+    if (el && S._panelViewer) S._panelViewer.focus(el.dataset.focus);
+  };
+  S._paramOnBlur = (e) => {
+    const el = e.target.closest('[data-focus]'); if (!el) return;
+    setTimeout(() => {
+      const a = document.activeElement;
+      if (!a || !a.getAttribute || !a.getAttribute('data-focus')) { if (S._panelViewer) S._panelViewer.focus('reset'); }
+    }, 60);
+  };
+  tc.addEventListener('input', S._paramOnInput);
+  tc.addEventListener('focusin', S._paramOnFocus);
+  tc.addEventListener('focusout', S._paramOnBlur);
+  S._paramTC = tc;
 }
 
 function openSiteParamsModal() {
