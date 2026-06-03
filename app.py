@@ -646,6 +646,8 @@ def migrate_db():
                 girder_y_row             INTEGER DEFAULT 0,
                 purlin_x_row             INTEGER DEFAULT 0,
                 panels_per_sehpa         INTEGER DEFAULT 0,
+                panels_horizontal        INTEGER DEFAULT 0,
+                panels_vertical          INTEGER DEFAULT 0,
                 total_panel_count        INTEGER DEFAULT 0,
                 total_dc_power_kwp       REAL    DEFAULT 0,
                 material_grade           TEXT    DEFAULT '',
@@ -813,6 +815,14 @@ def migrate_db():
         conn.execute("ALTER TABLE depo_transactions ADD COLUMN receipt_photo BLOB")
     if 'receipt_mime' not in depo_tx_cols:
         conn.execute("ALTER TABLE depo_transactions ADD COLUMN receipt_mime TEXT DEFAULT ''")
+
+    # Sehpa görseli için yatay/dikey panel sayısı
+    sp_cols = [r[1] for r in conn.execute("PRAGMA table_info(site_parameters)").fetchall()]
+    if 'panels_horizontal' not in sp_cols:
+        conn.execute("ALTER TABLE site_parameters ADD COLUMN panels_horizontal INTEGER DEFAULT 0")
+    if 'panels_vertical' not in sp_cols:
+        conn.execute("ALTER TABLE site_parameters ADD COLUMN panels_vertical INTEGER DEFAULT 0")
+
     conn.commit()
     conn.close()
 
@@ -3660,6 +3670,8 @@ def update_site_parameters(sid):
         'girder_y_row':           i('girder_y_row'),
         'purlin_x_row':           i('purlin_x_row'),
         'panels_per_sehpa':       i('panels_per_sehpa'),
+        'panels_horizontal':      i('panels_horizontal'),
+        'panels_vertical':        i('panels_vertical'),
         'total_panel_count':      i('total_panel_count'),
         'total_dc_power_kwp':     f('total_dc_power_kwp') or 0,
         'material_grade':         s('material_grade'),

@@ -6344,6 +6344,241 @@ function buildPanelViewer(container, initOpts) {
   };
 }
 
+// ── SEHPA / MONTAJ 3B GÖRSELLEŞTİRİCİ ─────────────────────────────────
+function buildTableViewer(container, initOpts) {
+  if (!window.THREE) {
+    container.innerHTML = '<div style="padding:24px;color:var(--muted);text-align:center;font-size:0.85rem">3B motoru yüklenemedi (internet?).</div>';
+    return null;
+  }
+  container.innerHTML = '';
+  const W = container.clientWidth || 600, H = container.clientHeight || 340;
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(36, W / H, 0.05, 200);
+  const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+  renderer.setSize(W, H);
+  container.appendChild(renderer.domElement);
+  renderer.domElement.style.cursor = 'grab';
+  renderer.domElement.style.touchAction = 'none';
+
+  scene.add(new THREE.HemisphereLight(0xffffff, 0x2c3a4e, 0.85));
+  const d1 = new THREE.DirectionalLight(0xffffff, 0.95); d1.position.set(4, 6, 5); scene.add(d1);
+  const d2 = new THREE.DirectionalLight(0xffffff, 0.35); d2.position.set(-5, 3, -4); scene.add(d2);
+
+  const yaw = new THREE.Group(); scene.add(yaw);
+  let root = null;
+  const meta = { midY: 0.6, topY: 1.2 };
+
+  const state = Object.assign({
+    design: 'fixed', tilt: 0, yatay: 0, dikey: 0, footCount: 0,
+    panelUnder: 0, groundBelow: 0, frontRear: 0,
+    lengthMm: 2384, widthMm: 1134
+  }, initOpts || {});
+
+  function box(w, h, d, mat) { return new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); }
+
+  function disposeRoot() {
+    if (!root) return;
+    const mats = new Set(), geos = new Set();
+    root.traverse(n => {
+      if (n.geometry) geos.add(n.geometry);
+      if (n.material) (Array.isArray(n.material) ? n.material : [n.material]).forEach(m => mats.add(m));
+    });
+    geos.forEach(g => g.dispose());
+    mats.forEach(m => { if (m.map) m.map.dispose(); m.dispose(); });
+    yaw.remove(root); root = null;
+  }
+
+  function build() {
+    disposeRoot();
+    root = new THREE.Group(); yaw.add(root);
+
+    const isTracker = (state.design === 'tracker');
+    const pw = (state.widthMm  || 1134) / 1000;     // panel eni (X, portre)
+    const pl = (state.lengthMm || 2384) / 1000;     // panel boyu (eğim yönü)
+    const gap = 0.02;
+    const yatay = state.yatay > 0 ? Math.round(state.yatay) : 8;
+    const dikey = state.dikey > 0 ? Math.round(state.dikey) : 2;
+    const tiltDeg = state.tilt > 0 ? state.tilt : (isTracker ? 25 : 20);
+    const theta = tiltDeg * Math.PI / 180;
+    const footCount  = state.footCount  > 0 ? Math.round(state.footCount) : 3;
+    const clearance  = state.panelUnder > 0 ? state.panelUnder / 1000 : 0.7;
+    const underground= state.groundBelow> 0 ? state.groundBelow / 1000 : 1.2;
+    const depth      = state.frontRear  > 0 ? state.frontRear  / 1000 : Math.max(0.6, pl * Math.cos(theta) * 0.8);
+
+    const tableW = yatay * pw + (yatay - 1) * gap;
+    const tableL = dikey * pl + (dikey - 1) * gap;
+
+    // ── paylaşılan materyaller ──
+    const steel  = new THREE.MeshStandardMaterial({ color: 0xb9bdc6, metalness: 0.82, roughness: 0.33 });
+    const fMat   = new THREE.MeshStandardMaterial({ color: 0xc8ccd2, metalness: 0.7,  roughness: 0.4 });
+    const frontTex = _panelFrontTexture({ lengthMm: state.lengthMm, widthMm: state.widthMm, model: '' });
+    const pFront = new THREE.MeshStandardMaterial({ map: frontTex, metalness: 0.12, roughness: 0.5 });
+    const panelMats = [fMat, fMat, pFront, fMat, fMat, fMat]; // +Y (idx2) = ön yüz
+    const pt = 0.035;
+
+    // ── DECK: panel ızgarası + aşıklar (eğimli grup) ──
+    const deck = new THREE.Group();
+    const pGeo = new THREE.BoxGeometry(pw, pt, pl);
+    for (let r = 0; r < dikey; r++) {
+      for (let c = 0; c < yatay; c++) {
+        const m = new THREE.Mesh(pGeo, panelMats);
+        m.position.set(-tableW / 2 + pw / 2 + c * (pw + gap), 0, -tableL / 2 + pl / 2 + r * (pl + gap));
+        deck.add(m);
+      }
+    }
+    // aşıklar (X boyunca raylar, panellerin altında)
+    const purlinZs = dikey >= 2 ? [-tableL * 0.28, tableL * 0.28] : [0];
+    purlinZs.forEach(pz => {
+      const pr = box(tableW + 0.12, 0.05, 0.05, steel);
+      pr.position.set(0, -pt / 2 - 0.03, pz);
+      deck.add(pr);
+    });
+    deck.rotation.x = theta;
+    const deckY = clearance + (tableL / 2) * Math.sin(theta);
+    deck.position.y = deckY;
+    root.add(deck);
+
+    // deck alt yüzeyinin dünya-Y'si (z'ye göre): ön (+z) alçak
+    const tanT = Math.tan(theta);
+    const planeY = (zw) => deckY - zw * tanT;
+
+    // ── ayak X konumları ──
+    const margin = Math.min(pw * 0.5, tableW * 0.14);
+    const xs = [];
+    if (footCount <= 1) xs.push(0);
+    else for (let k = 0; k < footCount; k++) xs.push(-tableW / 2 + margin + k * (tableW - 2 * margin) / (footCount - 1));
+
+    const postSz = Math.max(0.05, Math.min(0.1, tableW * 0.012));
+
+    if (isTracker) {
+      // ── TRACKER: merkezî tork borusu + tek sıra direk ──
+      const tube = new THREE.Mesh(new THREE.CylinderGeometry(postSz * 0.9, postSz * 0.9, tableW + 0.3, 18),
+        new THREE.MeshStandardMaterial({ color: 0x9aa0aa, metalness: 0.85, roughness: 0.3 }));
+      tube.rotation.z = Math.PI / 2; tube.position.set(0, deckY, 0);
+      root.add(tube);
+      xs.forEach(xk => {
+        const topY = deckY - postSz;
+        const len = topY + underground;
+        const post = box(postSz, len, postSz, steel);
+        post.position.set(xk, topY - len / 2, 0);
+        root.add(post);
+      });
+    } else {
+      // ── FIXED: ön/arka ayaklar + eğimli kiriş ──
+      const yFront = planeY(+depth / 2) - 0.02;
+      const yBack  = planeY(-depth / 2) - 0.02;
+      xs.forEach(xk => {
+        // ön ayak (kısa)
+        const fLen = yFront + underground;
+        const fLeg = box(postSz, fLen, postSz, steel);
+        fLeg.position.set(xk, yFront - fLen / 2, depth / 2);
+        root.add(fLeg);
+        // arka ayak (uzun)
+        const bLen = yBack + underground;
+        const bLeg = box(postSz, bLen, postSz, steel);
+        bLeg.position.set(xk, yBack - bLen / 2, -depth / 2);
+        root.add(bLeg);
+        // eğimli kiriş (ön-arka)
+        const rlen = Math.sqrt(depth * depth + (yBack - yFront) * (yBack - yFront)) + postSz;
+        const rafter = box(postSz * 0.9, postSz * 0.9, rlen, steel);
+        rafter.position.set(xk, (yFront + yBack) / 2, 0);
+        rafter.rotation.x = theta;
+        root.add(rafter);
+      });
+    }
+
+    // ── zemin (disk) + toprak kesiti (toprak altını göstermek için yarı saydam) ──
+    const gR = Math.max(tableW, depth, tableL) * 0.85 + 0.5;
+    const ground = new THREE.Mesh(new THREE.CircleGeometry(gR, 48),
+      new THREE.MeshStandardMaterial({ color: 0x6f6a5b, roughness: 1 }));
+    ground.rotation.x = -Math.PI / 2; ground.position.y = 0; root.add(ground);
+    const soil = new THREE.Mesh(new THREE.CylinderGeometry(gR * 0.72, gR * 0.72, underground, 40),
+      new THREE.MeshStandardMaterial({ color: 0x5d4632, roughness: 1, transparent: true, opacity: 0.32, depthWrite: false }));
+    soil.position.y = -underground / 2; root.add(soil);
+
+    // ── ölçek (tüm yapıyı görüş alanına sığdır) ──
+    const horiz = Math.max(tableW, depth, tableL * Math.cos(theta), 1.5);
+    const sc = 3.7 / horiz;
+    root.scale.setScalar(sc);
+    meta.topY = (clearance + tableL * Math.sin(theta)) * sc;
+    meta.midY = meta.topY * 0.5;
+
+    if (frontTex) frontTex.anisotropy = 8;
+  }
+  build();
+
+  // ── kamera/odak durumu (yumuşak geçiş) ──
+  let dragging = false, px = 0, yawV = 0.6; yaw.rotation.y = yawV;
+  let autoRot = true, tYaw = yawV;
+  let camDist = 6.0, tDist = 6.0;
+  let lookY = meta.midY, tLookY = meta.midY;
+
+  function focus(mode) {
+    const mid = meta.midY;
+    if (mode === 'tilt' || mode === 'frontRear' || mode === 'under') {
+      autoRot = false; tYaw = Math.PI / 2; tDist = 5.6; tLookY = mid;
+    } else if (mode === 'ground') {
+      autoRot = false; tYaw = Math.PI / 2 - 0.25; tDist = 5.2; tLookY = mid * 0.3;
+    } else if (mode === 'legs') {
+      autoRot = false; tYaw = 0.25; tDist = 5.2; tLookY = mid * 0.55;
+    } else if (mode === 'grid') {
+      autoRot = false; tYaw = 0.0; tDist = 5.6; tLookY = mid;
+    } else if (mode === 'design') {
+      autoRot = false; tYaw = 0.75; tDist = 6.2; tLookY = mid;
+    } else {
+      autoRot = true; tDist = 6.0; tLookY = mid;
+    }
+  }
+
+  const onDown = e => { dragging = true; autoRot = false; px = (e.touches ? e.touches[0].clientX : e.clientX); renderer.domElement.style.cursor = 'grabbing'; };
+  const onMove = e => { if (!dragging) return; const cx = (e.touches ? e.touches[0].clientX : e.clientX); yawV += (cx - px) * 0.01; tYaw = yawV; px = cx; };
+  const onUp = () => { dragging = false; renderer.domElement.style.cursor = 'grab'; };
+  const onWheel = e => { e.preventDefault(); tDist = Math.max(3.0, Math.min(11.0, tDist + (e.deltaY > 0 ? 0.5 : -0.5))); };
+  renderer.domElement.addEventListener('pointerdown', onDown);
+  renderer.domElement.addEventListener('wheel', onWheel, { passive: false });
+  window.addEventListener('pointermove', onMove);
+  window.addEventListener('pointerup', onUp);
+
+  const EZ = 0.05;
+  let raf;
+  (function loop() {
+    raf = requestAnimationFrame(loop);
+    if (autoRot && !dragging) { yawV += 0.0035; tYaw = yawV; }
+    else if (!dragging) {
+      let dd = ((tYaw - yawV + Math.PI) % (2 * Math.PI)) - Math.PI;
+      if (dd < -Math.PI) dd += 2 * Math.PI;
+      yawV += dd * (EZ * 1.4);
+    }
+    yaw.rotation.y = yawV;
+    camDist += (tDist - camDist) * EZ;
+    lookY += (tLookY - lookY) * EZ;
+    camera.position.set(0, lookY + meta.topY * 0.4 + 0.6, camDist);
+    camera.lookAt(0, lookY, 0);
+    renderer.render(scene, camera);
+  })();
+
+  function onResize() {
+    const w = container.clientWidth, h = container.clientHeight;
+    if (w && h) { camera.aspect = w / h; camera.updateProjectionMatrix(); renderer.setSize(w, h); }
+  }
+  window.addEventListener('resize', onResize);
+
+  return {
+    update(o) { Object.assign(state, o); build(); tLookY = meta.midY; },
+    focus,
+    dispose() {
+      cancelAnimationFrame(raf);
+      renderer.domElement.removeEventListener('wheel', onWheel);
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+      window.removeEventListener('resize', onResize);
+      try { renderer.dispose(); } catch (e) {}
+      container.innerHTML = '';
+    }
+  };
+}
+
 function renderParametersTab() {
   const D = S.parameters || {};
   const p = D.params || {};
@@ -6381,16 +6616,26 @@ function renderParametersTab() {
         value="${dispV}" placeholder="${o.ph || ''}" ${o.step ? `step="${o.step}"` : ''}></div>`;
   };
 
+  // ── açılır menü (select) yardımcısı ──
+  const pSelect = (key, label, opts, o = {}) => {
+    const raw = (p[key] || '').toString();
+    const sel = /track|izle/i.test(raw) ? 'tracker' : (raw ? 'fixed' : '');
+    const options = opts.map(([val, lab]) => `<option value="${val}" ${sel === val ? 'selected' : ''}>${lab}</option>`).join('');
+    return `<div class="form-group">
+      <label>${label}</label>
+      <select class="param-inp" data-pkey="${key}" ${o.focus ? `data-focus="${o.focus}"` : ''} ${o.live ? 'data-live="1"' : ''}>
+        <option value="">— Seç —</option>${options}
+      </select></div>`;
+  };
+
   const curSehpa = () => { const el = document.querySelector('[data-pkey="sehpa_count"]'); return el ? (parseFloat(el.value) || 0) : (p.sehpa_count || 0); };
   const curGalv  = () => { const el = document.querySelector('[data-galv]'); return el ? ((parseFloat(el.value) || 0) / 100) : (p.galvanize_rate || 0); };
 
   function profilesSectionHtml() {
     const profs = (S.parameters && S.parameters.profiles) || [];
-    const sc = curSehpa(); const galv = curGalv();
+    const sc = curSehpa();
     let kgPer = 0; profs.forEach(pr => kgPer += (pr.kg_per_unit || 0) * (pr.count_per_sehpa || 0));
-    const total = kgPer * sc, gk = total * galv, grand = total + gk;
-    const dc = parseFloat((document.querySelector('[data-pkey="total_dc_power_kwp"]') || {}).value) || (p.total_dc_power_kwp || 0);
-    const tonPerKwp = dc > 0 ? total / 1000 / (dc / 1000) : 0;
+    const total = kgPer * sc;
     if (!profs.length) {
       return `<div style="text-align:center;color:var(--muted);padding:30px 10px;font-size:0.85rem">Henüz profil eklenmedi. Yukarıdaki butonla ekle.</div>`;
     }
@@ -6423,10 +6668,7 @@ function renderParametersTab() {
         </tbody>
         <tfoot>
           <tr><td colspan="9" style="text-align:right;font-weight:700">SEHPA TOPLAM (kg/adet):</td><td style="text-align:right;font-weight:700;color:var(--primary)">${fmtNum(kgPer, 2)}</td><td></td></tr>
-          <tr><td colspan="9" style="text-align:right;font-weight:700">PROJE ÇELİK TONAJI (kg):</td><td style="text-align:right;font-weight:700;color:var(--primary)">${fmtNum(total, 0)}</td><td></td></tr>
-          <tr><td colspan="9" style="text-align:right;color:var(--text2)">+ Galvaniz (${(galv * 100).toFixed(1)}%):</td><td style="text-align:right;color:var(--text2)">${fmtNum(gk, 0)}</td><td></td></tr>
-          <tr><td colspan="9" style="text-align:right;font-weight:700">TOPLAM (kg):</td><td style="text-align:right;font-weight:700;color:var(--success)">${fmtNum(grand, 0)}</td><td></td></tr>
-          ${dc > 0 ? `<tr><td colspan="9" style="text-align:right;color:var(--muted);font-size:0.76rem">Tonaj/kWp (ton/MWp):</td><td style="text-align:right;color:var(--muted);font-size:0.76rem">${fmtNum(tonPerKwp, 2)}</td><td></td></tr>` : ''}
+          <tr><td colspan="9" style="text-align:right;font-weight:700">PROJE ÇELİK TONAJI (kg):</td><td style="text-align:right;font-weight:700;color:var(--success)">${fmtNum(total, 0)}</td><td></td></tr>
         </tfoot>
       </table>
     </div>`;
@@ -6465,12 +6707,39 @@ function renderParametersTab() {
 
     <div class="param-section" style="margin-top:18px">
       <div class="param-section-title">SEHPA &amp; MONTAJ</div>
-      <div class="form-row">${pInp('sehpa_type', 'Sehpa Tipi')}${pInp('design_type', 'Dizayn Tipi')}${pInp('material_grade', 'Malzeme')}</div>
-      <div class="form-row">${pInp('sehpa_count', 'Sehpa Sayısı', { type: 'number' })}${pInp('panels_per_sehpa', 'Panel/Sehpa', { type: 'number' })}${pInp('total_panel_count', 'Toplam Panel', { type: 'number' })}</div>
-      <div class="form-row">${pInp('foot_count_per_sehpa', 'Ayak/Sehpa', { type: 'number' })}${pInp('girder_y_row', 'Kiriş Y Sıra', { type: 'number' })}${pInp('purlin_x_row', 'Açık X Sıra', { type: 'number' })}</div>
-      <div class="form-row">${pInp('panel_under_height_mm', 'Panel Altı', { type: 'number', unit: 'mm' })}${pInp('ground_below_mm', 'Toprak Altı', { type: 'number', unit: 'mm' })}${pInp('front_rear_distance_mm', 'Ön-Arka Ayak', { type: 'number', unit: 'mm' })}</div>
-      <div class="form-row">${pInp('total_dc_power_kwp', 'Toplam DC Güç', { type: 'number', step: '0.01', unit: 'kWp' })}${pInp('galvanize_rate', 'Galvaniz Oranı', { type: 'number', step: '0.01', unit: '%', galv: true })}<div class="form-group"></div></div>
-      <div class="form-row">${pInp('notes', 'Not')}</div>
+      <div class="param-top">
+        <div class="param-form-col">
+          <div class="form-row">
+            ${pInp('sehpa_type', 'Sehpa Tipi')}
+            ${pSelect('design_type', 'Dizayn Tipi', [['fixed', 'Sabit (Fixed)'], ['tracker', 'Tracker']], { focus: 'design', live: true })}
+          </div>
+          <div class="form-row">
+            ${pInp('material_grade', 'Malzeme')}
+            ${pInp('sehpa_count', 'Sehpa Sayısı', { type: 'number' })}
+          </div>
+          <div class="form-row">
+            ${pInp('panels_per_sehpa', 'Panel/Sehpa', { type: 'number' })}
+            ${pInp('total_panel_count', 'Toplam Panel', { type: 'number' })}
+          </div>
+          <div class="form-row">
+            ${pInp('panels_horizontal', 'Yatay Panel', { type: 'number', focus: 'grid', live: true, ph: 'örn. 13' })}
+            ${pInp('panels_vertical', 'Dikey Panel', { type: 'number', focus: 'grid', live: true, ph: 'örn. 2' })}
+            ${pInp('foot_count_per_sehpa', 'Ayak/Sehpa', { type: 'number', focus: 'legs', live: true })}
+          </div>
+          <div class="form-row">
+            ${pInp('panel_under_height_mm', 'Panel Altı', { type: 'number', unit: 'mm', focus: 'under', live: true })}
+            ${pInp('ground_below_mm', 'Toprak Altı', { type: 'number', unit: 'mm', focus: 'ground', live: true })}
+            ${pInp('front_rear_distance_mm', 'Ön-Arka Ayak', { type: 'number', unit: 'mm', focus: 'frontRear', live: true })}
+          </div>
+          <div class="form-row">${pInp('notes', 'Not')}</div>
+        </div>
+        <div class="param-3d-col">
+          <div class="panel3d-wrap" style="margin:0;height:100%">
+            <div class="panel3d-canvas" id="paramTable3D" style="height:380px"></div>
+            <div class="panel3d-hint"><i class="ph ph-cursor-click"></i> Bir alana tıkla → kamera oraya döner · sürükle/teker ile çevir-yakınlaş</div>
+          </div>
+        </div>
+      </div>
     </div>
 
     <div class="puan-detail-section">
@@ -6494,6 +6763,27 @@ function renderParametersTab() {
   }
   const pc = document.getElementById('paramPanel3D');
   if (pc) S._panelViewer = buildPanelViewer(pc, readPanelOpts());
+
+  // ── 3B sehpa/montaj görselleştirici ──
+  if (S._tableViewer) { try { S._tableViewer.dispose(); } catch (e) {} S._tableViewer = null; }
+  function readTableOpts() {
+    const g = k => { const el = document.querySelector(`[data-pkey="${k}"]`); return el ? el.value : ''; };
+    const dv = (g('design_type') || '').toLowerCase();
+    return {
+      design: /track|izle/.test(dv) ? 'tracker' : 'fixed',
+      tilt: parseFloat(g('tilt_angle')) || 0,
+      yatay: parseInt(g('panels_horizontal')) || 0,
+      dikey: parseInt(g('panels_vertical')) || 0,
+      footCount: parseInt(g('foot_count_per_sehpa')) || 0,
+      panelUnder: parseFloat(g('panel_under_height_mm')) || 0,
+      groundBelow: parseFloat(g('ground_below_mm')) || 0,
+      frontRear: parseFloat(g('front_rear_distance_mm')) || 0,
+      lengthMm: parseFloat(g('panel_length_mm')) || 2384,
+      widthMm: parseFloat(g('panel_width_mm')) || 1134,
+    };
+  }
+  const tcv = document.getElementById('paramTable3D');
+  if (tcv) S._tableViewer = buildTableViewer(tcv, readTableOpts());
 
   // ── otomatik kaydet + canlı güncelleme + kamera odağı ──
   function setParamStatus(s) {
@@ -6523,23 +6813,36 @@ function renderParametersTab() {
     S._paramTC.removeEventListener('focusin', S._paramOnFocus);
     S._paramTC.removeEventListener('focusout', S._paramOnBlur);
   }
+  const PANEL_FOCUS = ['model', 'power', 'tilt', 'front'];
+  const TABLE_FOCUS = ['design', 'grid', 'legs', 'under', 'ground', 'frontRear', 'tilt'];
   S._paramOnInput = (e) => {
     const el = e.target.closest('[data-pkey]'); if (!el) return;
-    if (el.dataset.live) { clearTimeout(liveDeb); liveDeb = setTimeout(() => { if (S._panelViewer) S._panelViewer.update(readPanelOpts()); }, 150); }
-    if (el.dataset.pkey === 'sehpa_count' || el.dataset.galv || el.dataset.pkey === 'total_dc_power_kwp') {
+    if (el.dataset.live) {
+      clearTimeout(liveDeb);
+      liveDeb = setTimeout(() => {
+        if (S._panelViewer) S._panelViewer.update(readPanelOpts());
+        if (S._tableViewer) S._tableViewer.update(readTableOpts());
+      }, 150);
+    }
+    if (el.dataset.pkey === 'sehpa_count') {
       clearTimeout(tonDeb); tonDeb = setTimeout(() => { const w = document.getElementById('paramProfilesWrap'); if (w) w.innerHTML = profilesSectionHtml(); }, 250);
     }
     clearTimeout(saveDeb); setParamStatus('saving'); saveDeb = setTimeout(saveParams, 800);
   };
   S._paramOnFocus = (e) => {
-    const el = e.target.closest('[data-focus]');
-    if (el && S._panelViewer) S._panelViewer.focus(el.dataset.focus);
+    const el = e.target.closest('[data-focus]'); if (!el) return;
+    const f = el.dataset.focus;
+    if (S._panelViewer && PANEL_FOCUS.includes(f)) S._panelViewer.focus(f);
+    if (S._tableViewer && TABLE_FOCUS.includes(f)) S._tableViewer.focus(f);
   };
   S._paramOnBlur = (e) => {
     const el = e.target.closest('[data-focus]'); if (!el) return;
     setTimeout(() => {
       const a = document.activeElement;
-      if (!a || !a.getAttribute || !a.getAttribute('data-focus')) { if (S._panelViewer) S._panelViewer.focus('reset'); }
+      if (!a || !a.getAttribute || !a.getAttribute('data-focus')) {
+        if (S._panelViewer) S._panelViewer.focus('reset');
+        if (S._tableViewer) S._tableViewer.focus('reset');
+      }
     }, 60);
   };
   tc.addEventListener('input', S._paramOnInput);
