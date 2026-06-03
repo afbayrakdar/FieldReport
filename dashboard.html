@@ -8,6 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@phosphor-icons/web@2.1.1/src/regular/style.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <style>
 :root {
   --bg:          #0B1929;
@@ -779,6 +780,12 @@ input:focus,select:focus,textarea:focus{
   .prod-row{grid-template-columns:1fr 70px;gap:8px}
   .prod-row-bar{display:none}
 }
+
+/* ── 3B PANEL GÖRSELLEŞTİRİCİ ── */
+.panel3d-wrap{background:radial-gradient(ellipse at 50% 30%, rgba(59,130,246,0.10), transparent 70%), var(--surface);border:1px solid var(--border);border-radius:var(--radius-sm);padding:6px;margin:14px 0;position:relative}
+.panel3d-canvas{width:100%;height:300px;border-radius:var(--radius-sm);overflow:hidden}
+.panel3d-canvas canvas{display:block;width:100%;height:100%}
+.panel3d-hint{font-size:0.72rem;color:var(--muted);text-align:center;padding:4px 0 2px;display:flex;align-items:center;justify-content:center;gap:5px}
 
 /* ── SAHA PARAMETRELERİ ── */
 .param-section{margin:18px 0}
@@ -2226,6 +2233,10 @@ input:focus,select:focus,textarea:focus{
       Saha Parametreleri
       <button class="modal-close" onclick="closeModal('modalSiteParams')"><i class="ph ph-x"></i></button>
     </div>
+    <div class="panel3d-wrap" style="margin-bottom:14px">
+      <div class="panel3d-canvas" id="modalPanel3D" style="height:240px"></div>
+      <div class="panel3d-hint"><i class="ph ph-hand-pointing"></i> Değerleri girdikçe panel canlı güncellenir · sürükleyerek çevirin</div>
+    </div>
     <div style="font-size:0.74rem;color:var(--muted);margin-bottom:8px;text-transform:uppercase;letter-spacing:0.05em;font-weight:600">Panel</div>
     <div class="form-row">
       <div class="form-group">
@@ -2693,7 +2704,13 @@ function today() {
 }
 
 function openModal(id)  { document.getElementById(id).classList.add('open') }
-function closeModal(id) { document.getElementById(id).classList.remove('open') }
+function closeModal(id) {
+  document.getElementById(id).classList.remove('open');
+  if (id === 'modalSiteParams' && S._panelViewerModal) {
+    try { S._panelViewerModal.dispose(); } catch (e) {}
+    S._panelViewerModal = null;
+  }
+}
 
 // ── NAVIGATION ────────────────────────────────────────────────────────
 function navigate(view, siteId) {
@@ -2800,6 +2817,11 @@ function renderDetailHero() {
 }
 
 async function switchTab(tab) {
+  // Parametreler sekmesinden çıkarken 3B panel render döngüsünü durdur
+  if (tab !== 'parameters' && S._panelViewer) {
+    try { S._panelViewer.dispose(); } catch (e) {}
+    S._panelViewer = null;
+  }
   S.tab = tab;
   setActiveTab(tab);
   await loadTabData(tab);
@@ -5967,6 +5989,171 @@ function extraMonthShift(delta) {
 }
 
 // ── TAB: SAHA PARAMETRELERİ ────────────────────────────────────────────
+// ── 3B GÜNEŞ PANELİ GÖRSELLEŞTİRİCİ (Three.js) ───────────────────────
+function _panelFrontTexture(o) {
+  const cw = 512, aspect = (o.lengthMm || 2384) / (o.widthMm || 1134);
+  const ch = Math.round(cw * aspect);
+  const cv = document.createElement('canvas'); cv.width = cw; cv.height = ch;
+  const x = cv.getContext('2d');
+  // çerçeve (gümüş alüminyum)
+  x.fillStyle = '#cfd3d9'; x.fillRect(0, 0, cw, ch);
+  const fb = cw * 0.04;            // ince çerçeve
+  const bb = ch * 0.055;           // alt marka bandı
+  // cam
+  const gx = fb, gy = fb, gw = cw - 2 * fb, gh = ch - fb - bb;
+  const grd = x.createLinearGradient(gx, gy, gx + gw, gy + gh);
+  grd.addColorStop(0, '#0d2342'); grd.addColorStop(1, '#0a1c36');
+  x.fillStyle = grd; x.fillRect(gx, gy, gw, gh);
+  // hücreler
+  const cols = 6, rows = 22, gap = cw * 0.006;
+  const midGap = gh * 0.012;
+  const ix = gx + gap, iy = gy + gap, iw = gw - 2 * gap, ih = gh - 2 * gap;
+  const cellW = (iw - (cols - 1) * gap) / cols;
+  const cellH = (ih - (rows - 1) * gap - midGap) / rows;
+  for (let r = 0; r < rows; r++) {
+    for (let c = 0; c < cols; c++) {
+      let cy = iy + r * (cellH + gap); if (r >= rows / 2) cy += midGap;
+      const cx = ix + c * (cellW + gap);
+      const cg = x.createLinearGradient(cx, cy, cx + cellW, cy + cellH);
+      cg.addColorStop(0, '#15355f'); cg.addColorStop(0.5, '#1c4374'); cg.addColorStop(1, '#15355f');
+      x.fillStyle = cg; x.fillRect(cx, cy, cellW, cellH);
+      // busbar ince çizgiler
+      x.strokeStyle = 'rgba(120,160,210,0.25)'; x.lineWidth = Math.max(1, cw * 0.0015);
+      x.beginPath(); x.moveTo(cx + cellW / 3, cy); x.lineTo(cx + cellW / 3, cy + cellH);
+      x.moveTo(cx + 2 * cellW / 3, cy); x.lineTo(cx + 2 * cellW / 3, cy + cellH); x.stroke();
+    }
+  }
+  // alt çerçeve bandında marka/model
+  if (o.model) {
+    x.fillStyle = '#1a1d22';
+    x.font = `bold ${Math.round(bb * 0.5)}px Arial`;
+    x.textAlign = 'center'; x.textBaseline = 'middle';
+    x.fillText(o.model, cw / 2, ch - bb / 2);
+  }
+  const t = new THREE.CanvasTexture(cv); t.anisotropy = 8; return t;
+}
+
+function _panelBackTexture(o) {
+  const cw = 512, aspect = (o.lengthMm || 2384) / (o.widthMm || 1134);
+  const ch = Math.round(cw * aspect);
+  const cv = document.createElement('canvas'); cv.width = cw; cv.height = ch;
+  const x = cv.getContext('2d');
+  // arkayı yatay aynala (─Z yüze düzgün okunsun)
+  x.translate(cw, 0); x.scale(-1, 1);
+  // arka yüzey (beyaz backsheet) + çerçeve
+  x.fillStyle = '#cfd3d9'; x.fillRect(0, 0, cw, ch);
+  const fb = cw * 0.04;
+  x.fillStyle = '#f3f4f6'; x.fillRect(fb, fb, cw - 2 * fb, ch - 2 * fb);
+  // etiket (beyaz sticker)
+  const lw = cw * 0.62, lh = ch * 0.2, lx = (cw - lw) / 2, ly = ch * 0.30;
+  x.fillStyle = '#ffffff'; x.strokeStyle = '#c7ccd3'; x.lineWidth = 2;
+  x.fillRect(lx, ly, lw, lh); x.strokeRect(lx, ly, lw, lh);
+  x.textAlign = 'center'; x.textBaseline = 'middle';
+  // marka (kırmızı)
+  x.fillStyle = '#e11d2a'; x.font = `bold ${Math.round(lh * 0.16)}px Arial`;
+  x.fillText((o.brand || 'AE SOLAR'), cw / 2, ly + lh * 0.16);
+  // model
+  x.fillStyle = '#333'; x.font = `${Math.round(lh * 0.11)}px Arial`;
+  x.fillText(o.model || '—', cw / 2, ly + lh * 0.34);
+  // Pmax güç (büyük)
+  x.fillStyle = '#111'; x.font = `bold ${Math.round(lh * 0.26)}px Arial`;
+  x.fillText(`${o.power ? Math.round(o.power) : 0} Wp`, cw / 2, ly + lh * 0.60);
+  // alt küçük spec
+  x.fillStyle = '#666'; x.font = `${Math.round(lh * 0.085)}px Arial`;
+  const dim = (o.lengthMm && o.widthMm) ? `${Math.round(o.lengthMm)} × ${Math.round(o.widthMm)} mm` : '';
+  x.fillText(dim, cw / 2, ly + lh * 0.82);
+  // barkod şeridi
+  x.fillStyle = '#111';
+  const bx = lx + lw * 0.2, by = ly + lh + ch * 0.02, bw = lw * 0.6, bh = ch * 0.025;
+  for (let i = 0; i < 60; i++) {
+    if (Math.random() > 0.45) x.fillRect(bx + (i / 60) * bw, by, bw / 90, bh);
+  }
+  // bağlantı kutusu yeri (üst orta)
+  x.fillStyle = '#1a1a1a';
+  x.fillRect(cw / 2 - cw * 0.09, ch * 0.13, cw * 0.18, ch * 0.05);
+  const t = new THREE.CanvasTexture(cv); t.anisotropy = 8; return t;
+}
+
+function buildPanelViewer(container, initOpts) {
+  if (!window.THREE) {
+    container.innerHTML = '<div style="padding:24px;color:var(--muted);text-align:center;font-size:0.85rem">3B motoru yüklenemedi (internet?).</div>';
+    return null;
+  }
+  container.innerHTML = '';
+  const W = container.clientWidth || 600, H = container.clientHeight || 320;
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(34, W / H, 0.1, 100);
+  camera.position.set(0, 0.4, 5.4);
+  const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+  renderer.setSize(W, H);
+  container.appendChild(renderer.domElement);
+  renderer.domElement.style.cursor = 'grab';
+  renderer.domElement.style.touchAction = 'none';
+
+  scene.add(new THREE.HemisphereLight(0xffffff, 0x33415a, 1.05));
+  const d1 = new THREE.DirectionalLight(0xffffff, 1.15); d1.position.set(3, 5, 4); scene.add(d1);
+  const d2 = new THREE.DirectionalLight(0xffffff, 0.45); d2.position.set(-4, 2, -3); scene.add(d2);
+
+  const yaw = new THREE.Group(); scene.add(yaw);
+  const tiltG = new THREE.Group(); yaw.add(tiltG);
+
+  let slab = null, jbox = null;
+  const state = Object.assign({ brand: '', model: '', power: 0, tilt: 20, lengthMm: 2384, widthMm: 1134 }, initOpts || {});
+
+  function build() {
+    if (slab) {
+      tiltG.remove(slab); slab.geometry.dispose();
+      slab.material.forEach(m => { if (m.map) m.map.dispose(); m.dispose(); });
+    }
+    if (jbox) { tiltG.remove(jbox); jbox.geometry.dispose(); jbox.material.dispose(); }
+    const lenMm = state.lengthMm || 2384, widMm = state.widthMm || 1134;
+    const longU = 2.4;
+    const h = longU, w = longU * (widMm / lenMm), t = 0.05;
+    const frame = new THREE.MeshStandardMaterial({ color: 0xc2c6cd, metalness: 0.75, roughness: 0.35 });
+    const front = new THREE.MeshStandardMaterial({ map: _panelFrontTexture(state), metalness: 0.15, roughness: 0.5 });
+    const back  = new THREE.MeshStandardMaterial({ map: _panelBackTexture(state),  metalness: 0.1,  roughness: 0.85 });
+    const geo = new THREE.BoxGeometry(w, h, t);
+    slab = new THREE.Mesh(geo, [frame, frame, frame, frame, front, back]);
+    tiltG.add(slab);
+    const jb = new THREE.BoxGeometry(w * 0.16, h * 0.05, 0.05);
+    jbox = new THREE.Mesh(jb, new THREE.MeshStandardMaterial({ color: 0x141414, roughness: 0.6 }));
+    jbox.position.set(0, h * 0.18, -(t / 2) - 0.025);
+    tiltG.add(jbox);
+  }
+  function applyTilt() { tiltG.rotation.x = -((state.tilt || 0) * Math.PI / 180); }
+  build(); applyTilt();
+
+  let dragging = false, px = 0, yawV = 0.5; yaw.rotation.y = yawV;
+  const onDown = e => { dragging = true; px = (e.touches ? e.touches[0].clientX : e.clientX); renderer.domElement.style.cursor = 'grabbing'; };
+  const onMove = e => { if (!dragging) return; const cx = (e.touches ? e.touches[0].clientX : e.clientX); yawV += (cx - px) * 0.01; px = cx; yaw.rotation.y = yawV; };
+  const onUp = () => { dragging = false; renderer.domElement.style.cursor = 'grab'; };
+  renderer.domElement.addEventListener('pointerdown', onDown);
+  window.addEventListener('pointermove', onMove);
+  window.addEventListener('pointerup', onUp);
+
+  let raf;
+  (function loop() { raf = requestAnimationFrame(loop); if (!dragging) yaw.rotation.y += 0.0018; renderer.render(scene, camera); })();
+
+  function onResize() {
+    const w = container.clientWidth, h = container.clientHeight;
+    if (w && h) { camera.aspect = w / h; camera.updateProjectionMatrix(); renderer.setSize(w, h); }
+  }
+  window.addEventListener('resize', onResize);
+
+  return {
+    update(o) { Object.assign(state, o); build(); applyTilt(); },
+    dispose() {
+      cancelAnimationFrame(raf);
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+      window.removeEventListener('resize', onResize);
+      try { renderer.dispose(); } catch (e) {}
+      container.innerHTML = '';
+    }
+  };
+}
+
 function renderParametersTab() {
   const D = S.parameters || {};
   const p = D.params || {};
@@ -6104,6 +6291,11 @@ function renderParametersTab() {
       <button class="btn-ghost btn-sm" style="margin-left:auto" onclick="openSiteParamsModal()"><i class="ph ph-pencil"></i> Düzenle</button>
     </div>
 
+    <div class="panel3d-wrap">
+      <div class="panel3d-canvas" id="paramPanel3D"></div>
+      <div class="panel3d-hint"><i class="ph ph-hand-pointing"></i> Sürükleyerek çevirin · arkada güç etiketi görünür</div>
+    </div>
+
     ${paramCards}
 
     <div class="puan-detail-section">
@@ -6114,6 +6306,19 @@ function renderParametersTab() {
       ${profilesHtml}
     </div>
   `;
+
+  // 3B panel görselleştirici
+  if (S._panelViewer) { try { S._panelViewer.dispose(); } catch (e) {} S._panelViewer = null; }
+  const pc = document.getElementById('paramPanel3D');
+  if (pc) {
+    S._panelViewer = buildPanelViewer(pc, {
+      model:    p.panel_model || '',
+      power:    p.panel_power_wp || 0,
+      tilt:     p.tilt_angle || 20,
+      lengthMm: p.panel_length_mm || 2384,
+      widthMm:  p.panel_width_mm || 1134,
+    });
+  }
 }
 
 function openSiteParamsModal() {
@@ -6140,6 +6345,31 @@ function openSiteParamsModal() {
   document.getElementById('spGalvRate').value       = ((p.galvanize_rate || 0.05) * 100).toFixed(2);
   document.getElementById('spNotes').value          = p.notes || '';
   openModal('modalSiteParams');
+
+  // Canlı 3B önizleme — değerler değiştikçe güncellenir
+  if (S._panelViewerModal) { try { S._panelViewerModal.dispose(); } catch (e) {} S._panelViewerModal = null; }
+  setTimeout(() => {
+    const mc = document.getElementById('modalPanel3D');
+    if (!mc) return;
+    const readOpts = () => ({
+      model:    document.getElementById('spPanelModel').value.trim(),
+      power:    parseFloat(document.getElementById('spPanelPower').value) || 0,
+      tilt:     parseFloat(document.getElementById('spTilt').value) || 0,
+      lengthMm: parseFloat(document.getElementById('spPanelLength').value) || 2384,
+      widthMm:  parseFloat(document.getElementById('spPanelWidth').value) || 1134,
+    });
+    S._panelViewerModal = buildPanelViewer(mc, readOpts());
+    const fields = ['spPanelModel', 'spPanelPower', 'spTilt', 'spPanelLength', 'spPanelWidth'];
+    let deb;
+    const onInp = () => {
+      clearTimeout(deb);
+      deb = setTimeout(() => { if (S._panelViewerModal) S._panelViewerModal.update(readOpts()); }, 250);
+    };
+    fields.forEach(id => {
+      const el = document.getElementById(id);
+      if (el) el.addEventListener('input', onInp);
+    });
+  }, 80);  // modal açılma animasyonu sonrası boyut otursun
 }
 
 async function submitSiteParams() {
