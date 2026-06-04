@@ -579,7 +579,7 @@ input:focus,select:focus,textarea:focus{
 /* ── İRSALİYE MODAL ── */
 .irsaliye-cat-header{font-size:0.72rem;font-weight:700;color:var(--text2);text-transform:uppercase;letter-spacing:0.07em;padding:8px 4px 5px;display:flex;align-items:center;gap:6px;border-bottom:1px solid var(--border2);margin-bottom:4px}
 .irsaliye-items{display:flex;flex-direction:column;gap:4px;max-height:360px;overflow-y:auto;padding:2px 0;margin-bottom:12px}
-.irsaliye-item{display:grid;grid-template-columns:1fr 90px auto;gap:8px;align-items:center;padding:7px 10px;border-radius:var(--radius-sm);transition:background 0.1s}
+.irsaliye-item{display:grid;grid-template-columns:1fr 96px auto;gap:10px;align-items:center;padding:8px 10px;border-radius:var(--radius-sm);transition:background 0.1s}
 .irs-input-wrap{display:flex;flex-direction:column;align-items:center;gap:2px;min-width:72px}
 .irs-input-label{font-size:0.62rem;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:0.05em}
 .irsaliye-ton-input{background:var(--surface2);border:1px solid var(--border);color:var(--text);padding:5px 4px;border-radius:6px;font-size:0.84rem;font-weight:600;text-align:center;outline:none;width:100%;min-width:0;transition:border 0.15s}
@@ -587,8 +587,11 @@ input:focus,select:focus,textarea:focus{
 .irsaliye-ton-input.has-val{border-color:rgba(16,185,129,0.6);background:rgba(16,185,129,0.08);color:#10b981}
 .irsaliye-item:hover{background:var(--surface2)}
 .irsaliye-item.done{opacity:0.35}
-.irsaliye-item-name{font-size:0.81rem;color:var(--text);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.irsaliye-remaining{font-size:0.72rem;color:var(--muted);text-align:right;white-space:nowrap}
+.irsaliye-item-name{display:flex;flex-direction:column;gap:3px;min-width:0}
+.irs-code{align-self:flex-start;font-family:'Space Grotesk',monospace;font-size:0.66rem;font-weight:700;color:var(--primary);background:var(--primary-dim);border:1px solid var(--primary-brd);padding:1px 7px;border-radius:5px;letter-spacing:0.02em;white-space:nowrap}
+.irs-name-text{font-size:0.8rem;color:var(--text);line-height:1.28;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.irsaliye-remaining{font-size:0.72rem;color:var(--muted);text-align:right;align-self:center;line-height:1.3}
+.irsaliye-remaining b{color:var(--text2);font-weight:700}
 .irsaliye-qty-input{background:var(--surface2);border:1px solid var(--border);color:var(--text);padding:5px 4px;border-radius:6px;font-size:0.84rem;font-weight:600;text-align:center;outline:none;width:100%;min-width:0;transition:border 0.15s}
 .irsaliye-qty-input:focus{border-color:var(--primary);background:var(--bg)}
 .irsaliye-qty-input.has-val{border-color:var(--primary-brd);background:var(--primary-dim);color:var(--primary)}
@@ -8324,13 +8327,29 @@ async function removeSubcontractor(subId) {
   toast('Taşeron silindi');
 }
 
+// ── BOM kategori sırası & ikonları (saha tipine göre) — paylaşımlı ──────
+function bomCatOrder() {
+  return (S.site && S.site.system_type === 'tracker')
+    ? ['Torque Tubes', 'Piers', 'Supplemental Rails', 'Tracker Parts', 'Elektrik']
+    : ['Çelik Yapı', 'Bağlantı Elemanları', 'Elektrik'];
+}
+const BOM_CAT_ICONS = {
+  'Çelik Yapı': '<i class="ph ph-wrench"></i>',
+  'Bağlantı Elemanları': '<i class="ph ph-nut"></i>',
+  'Elektrik': '<i class="ph ph-lightning"></i>',
+  'Torque Tubes': '<i class="ph ph-cylinder"></i>',
+  'Piers': '<i class="ph ph-arrow-line-down"></i>',
+  'Supplemental Rails': '<i class="ph ph-rows"></i>',
+  'Tracker Parts': '<i class="ph ph-arrows-clockwise"></i>',
+};
+
 // ── TAB: BOM & SEVKİYAT ───────────────────────────────────────────────
 function renderBomTab() {
   const bom   = S.bom;
   const ships = S.shipments;
 
-  // Kategoriye göre grupla — sıra: Çelik Yapı önce, Bağlantı Elemanları sonra, diğerleri en sonda
-  const CAT_ORDER = ['Çelik Yapı', 'Bağlantı Elemanları', 'Elektrik'];
+  // Kategoriye göre grupla — sıra saha tipine göre, bilinmeyenler en sonda
+  const CAT_ORDER = bomCatOrder();
   const catMap = {};
   bom.forEach(item => {
     const cat = item.category || 'Diğer';
@@ -8342,7 +8361,7 @@ function renderBomTab() {
     ...Object.keys(catMap).filter(c => !CAT_ORDER.includes(c))
   ];
 
-  const CAT_ICONS = { 'Çelik Yapı': '<i class="ph ph-wrench"></i>', 'Bağlantı Elemanları': '<i class="ph ph-nut"></i>', 'Elektrik': '<i class="ph ph-lightning"></i>' };
+  const CAT_ICONS = BOM_CAT_ICONS;
 
   const bomHTML = !bom.length
     ? `<div class="empty-state" style="padding:40px 20px">
@@ -8681,9 +8700,9 @@ function openIrsaliyeModal() {
   document.getElementById('irsNote').value    = '';
   document.getElementById('irsCounter').textContent = '0 kalem girildi';
 
-  // Kategoriye göre grupla
-  const CAT_ORDER = ['Çelik Yapı', 'Bağlantı Elemanları', 'Elektrik'];
-  const CAT_ICONS = { 'Çelik Yapı': '<i class="ph ph-wrench"></i>', 'Bağlantı Elemanları': '<i class="ph ph-nut"></i>', 'Elektrik': '<i class="ph ph-lightning"></i>' };
+  // Kategoriye göre grupla (saha tipine göre sıra)
+  const CAT_ORDER = bomCatOrder();
+  const CAT_ICONS = BOM_CAT_ICONS;
   const catMap = {};
   bom.forEach(item => {
     const cat = item.category || 'Diğer';
@@ -8710,10 +8729,10 @@ function openIrsaliyeModal() {
       html += `
         <div class="irsaliye-item ${done ? 'done' : ''}" id="irow_${item.id}">
           <div class="irsaliye-item-name" title="${item.material_name}">
-            ${item.part_code ? `<span style="font-size:0.65rem;color:var(--muted);margin-right:5px">${item.part_code}</span>` : ''}
-            ${item.material_name}
+            ${item.part_code ? `<span class="irs-code">${item.part_code}</span>` : ''}
+            <span class="irs-name-text">${item.material_name}</span>
           </div>
-          <div class="irsaliye-remaining" id="irem_${item.id}">Kalan: ${fmt(item.remaining)} adet</div>
+          <div class="irsaliye-remaining" id="irem_${item.id}">Kalan: <b>${fmt(item.remaining)}</b> adet</div>
           <div style="display:flex;gap:6px;align-items:center">
             <div class="irs-input-wrap" id="irsAdetWrap_${item.id}">
               <span class="irs-input-label">Adet</span>

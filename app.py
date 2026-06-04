@@ -951,6 +951,18 @@ def _tracker_clean_cat(t):
     return t.strip(' -:.')
 
 
+def _tracker_normalize_cat(title):
+    """Bölüm başlığını 4 kanonik gruba indir: Torque Tubes / Piers / Supplemental Rails / Tracker Parts."""
+    s = str(title or '').upper()
+    if 'TORQUE' in s or 'TUBE' in s:
+        return 'Torque Tubes'
+    if 'PIER' in s:
+        return 'Piers'
+    if 'RAIL' in s or 'SUPPLEMENT' in s:
+        return 'Supplemental Rails'
+    return 'Tracker Parts'
+
+
 def _tracker_map_cols(header_row):
     cm = {}
     for i, val in enumerate(header_row):
@@ -1005,7 +1017,7 @@ def parse_tracker_bom(file):
             cm = _tracker_map_cols(row)
             if cm is not None:                       # başlık satırı
                 col_map = cm
-                current_cat = _tracker_clean_cat(pending_title) if pending_title else ''
+                current_cat = _tracker_normalize_cat(pending_title)
                 continue
             if len(present) == 1:                    # tek hücre = olası bölüm başlığı
                 v = str(present[0][1]).strip()
@@ -1038,7 +1050,7 @@ def parse_tracker_bom(file):
             items.append({
                 'part_code':     code,
                 'material_name': name,
-                'category':      current_cat or 'Tracker',
+                'category':      current_cat or 'Tracker Parts',
                 'unit':          'adet',
                 'planned_qty':   qty
             })
