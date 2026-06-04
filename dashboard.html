@@ -6344,6 +6344,34 @@ function buildPanelViewer(container, initOpts) {
   };
 }
 
+// ── Toprak/çim zemin dokusu (canvas) ─────────────────────────────────
+function _groundTexture() {
+  const s = 256;
+  const cv = document.createElement('canvas'); cv.width = cv.height = s;
+  const x = cv.getContext('2d');
+  x.fillStyle = '#6f5a42'; x.fillRect(0, 0, s, s);
+  // toprak benekleri
+  for (let i = 0; i < 2800; i++) {
+    const px = Math.random() * s, py = Math.random() * s, r = Math.random() * 2.2 + 0.4, t = Math.random();
+    x.fillStyle = t < 0.5 ? 'rgba(60,46,32,0.45)' : (t < 0.8 ? 'rgba(126,104,74,0.4)' : 'rgba(38,28,18,0.5)');
+    x.beginPath(); x.arc(px, py, r, 0, 7); x.fill();
+  }
+  // yer yer ot kümeleri
+  for (let g = 0; g < 26; g++) {
+    const gx = Math.random() * s, gy = Math.random() * s, blades = 10 + Math.floor(Math.random() * 18);
+    for (let b = 0; b < blades; b++) {
+      const bx = gx + (Math.random() - 0.5) * 24, by = gy + (Math.random() - 0.5) * 24;
+      const len = 4 + Math.random() * 8, ang = -Math.PI / 2 + (Math.random() - 0.5) * 0.9, grn = Math.random();
+      x.strokeStyle = grn < 0.5 ? '#5f7d39' : (grn < 0.8 ? '#7aa04b' : '#4c6a2d');
+      x.lineWidth = 0.8 + Math.random() * 0.9;
+      x.beginPath(); x.moveTo(bx, by); x.lineTo(bx + Math.cos(ang) * len, by + Math.sin(ang) * len); x.stroke();
+    }
+  }
+  const t = new THREE.CanvasTexture(cv);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8;
+  return t;
+}
+
 // ── SEHPA / MONTAJ 3B GÖRSELLEŞTİRİCİ ─────────────────────────────────
 function buildTableViewer(container, initOpts) {
   if (!window.THREE) {
@@ -6366,8 +6394,9 @@ function buildTableViewer(container, initOpts) {
   const d2 = new THREE.DirectionalLight(0xffffff, 0.35); d2.position.set(-5, 3, -4); scene.add(d2);
 
   const yaw = new THREE.Group(); scene.add(yaw);
-  let root = null;
-  const meta = { midY: 0.6, topY: 1.2 };
+  const annot = new THREE.Group(); yaw.add(annot);   // ölçü/etiket katmanı (ölçeksiz, sahne birimi)
+  let root = null, earthMat = null, curFocus = null;
+  const meta = { midY: 0.6, topY: 1.2, sc: 1 };
 
   const state = Object.assign({
     design: 'fixed', tilt: 0, yatay: 0, dikey: 0, footCount: 0,
@@ -6376,6 +6405,76 @@ function buildTableViewer(container, initOpts) {
   }, initOpts || {});
 
   function box(w, h, d, mat) { return new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); }
+
+  // ── ÖLÇÜ / BELİRTEÇ SİSTEMİ ─────────────────────────────────────────
+  const ACC = '#7fd1ff', AMB = '#ffd24a', GRN = '#8fdc6a';
+  function roundRect(c, x, y, w, h, r) {
+    c.beginPath(); c.moveTo(x + r, y);
+    c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r);
+    c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath();
+  }
+  function makeLabel(text, accent) {
+    const lines = String(text).split('\n'), fs = 42, pad = 18, lh = fs * 1.25;
+    const cv = document.createElement('canvas'), m = cv.getContext('2d');
+    m.font = `bold ${fs}px Arial`;
+    let w = 0; lines.forEach(l => { w = Math.max(w, m.measureText(l).width); });
+    cv.width = Math.ceil(w + pad * 2); cv.height = Math.ceil(lh * lines.length + pad * 1.1);
+    const c = cv.getContext('2d');
+    c.fillStyle = 'rgba(14,21,34,0.88)'; roundRect(c, 0, 0, cv.width, cv.height, 15); c.fill();
+    c.lineWidth = 3; c.strokeStyle = accent || ACC; roundRect(c, 2, 2, cv.width - 4, cv.height - 4, 13); c.stroke();
+    c.font = `bold ${fs}px Arial`; c.textAlign = 'center'; c.textBaseline = 'middle';
+    lines.forEach((l, i) => { c.fillStyle = i === 0 ? '#ffffff' : (accent || ACC); c.fillText(l, cv.width / 2, pad * 0.55 + lh * (i + 0.5)); });
+    const tex = new THREE.CanvasTexture(cv); tex.anisotropy = 4;
+    const spr = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthTest: false, depthWrite: false, transparent: true }));
+    const hU = 0.4; spr.scale.set(hU * cv.width / cv.height, hU, 1); spr.renderOrder = 1000;
+    return spr;
+  }
+  function makeDim(a, b, tickDir, accent, label) {
+    const g = new THREE.Group();
+    const mat = new THREE.LineBasicMaterial({ color: accent, depthTest: false, transparent: true });
+    const ln = (p, q) => { const geo = new THREE.BufferGeometry().setFromPoints([p, q]); const l = new THREE.Line(geo, mat); l.renderOrder = 999; return l; };
+    g.add(ln(a, b));
+    const t = tickDir.clone().normalize().multiplyScalar(0.13);
+    g.add(ln(a.clone().sub(t), a.clone().add(t)));
+    g.add(ln(b.clone().sub(t), b.clone().add(t)));
+    if (label) { const s = makeLabel(label, accent); s.position.copy(a.clone().add(b).multiplyScalar(0.5)).add(t.clone().setLength(0.3)); g.add(s); }
+    return g;
+  }
+  function V(x, y, z) { return new THREE.Vector3(x * meta.sc, y * meta.sc, z * meta.sc); }
+  function clearAnnot() {
+    for (let i = annot.children.length - 1; i >= 0; i--) {
+      const c = annot.children[i];
+      c.traverse(n => { if (n.geometry) n.geometry.dispose(); if (n.material) (Array.isArray(n.material) ? n.material : [n.material]).forEach(mm => { if (mm.map) mm.map.dispose(); mm.dispose(); }); });
+      annot.remove(c);
+    }
+  }
+  function setEarthCut(on) {
+    if (!earthMat) return;
+    earthMat.forEach(mm => { mm.transparent = on; mm.opacity = on ? 0.32 : 1; mm.depthWrite = !on; mm.needsUpdate = true; });
+  }
+  function drawAnnot(mode) {
+    clearAnnot();
+    if (!meta.sc || !mode) return;
+    const m = meta;
+    if (mode === 'under') {
+      annot.add(makeDim(V(0, 0, m.zFront), V(0, m.clearance, m.zFront), new THREE.Vector3(0, 0, 1), ACC, 'Panel Altı\n' + m.clearanceMm + ' mm'));
+    } else if (mode === 'ground') {
+      const z = m.isTracker ? 0 : m.depth / 2;
+      annot.add(makeDim(V(0, 0, z), V(0, -m.underground, z), new THREE.Vector3(0, 0, 1), AMB, 'Toprak Altı\n' + m.undergroundMm + ' mm'));
+    } else if (mode === 'frontRear') {
+      annot.add(makeDim(V(0, 0.02, m.depth / 2), V(0, 0.02, -m.depth / 2), new THREE.Vector3(0, 1, 0), ACC, 'Ön-Arka\n' + m.depthMm + ' mm'));
+    } else if (mode === 'tilt') {
+      const yB = m.clearance + m.tableL * Math.sin(m.theta);
+      annot.add(makeDim(V(0, m.clearance, m.zFront), V(0, m.clearance, -m.zFront), new THREE.Vector3(0, 1, 0), '#9fb0c4', null));
+      annot.add(makeDim(V(0, m.clearance, m.zFront), V(0, yB, -m.zFront), new THREE.Vector3(1, 0, 0), AMB, m.tiltDeg + '°'));
+    } else if (mode === 'grid') {
+      const yTop = m.clearance + m.tableL * Math.sin(m.theta) + 0.22;
+      annot.add(makeDim(V(-m.tableW / 2, yTop, -m.zFront), V(m.tableW / 2, yTop, -m.zFront), new THREE.Vector3(0, 1, 0), GRN, m.yatay + ' yatay'));
+      const s = makeLabel(m.dikey + ' dikey', GRN); s.position.copy(V(m.tableW / 2 + 0.35, m.deckY, 0)); annot.add(s);
+    } else if (mode === 'legs') {
+      const s = makeLabel(m.footCount + ' ayak / sehpa', ACC); s.position.copy(V(0, m.clearance * 0.55, m.depth / 2 + 0.25)); annot.add(s);
+    }
+  }
 
   function disposeRoot() {
     if (!root) return;
@@ -6417,31 +6516,26 @@ function buildTableViewer(container, initOpts) {
     const panelMats = [fMat, fMat, pFront, fMat, fMat, fMat]; // +Y (idx2) = ön yüz
     const pt = 0.035;
 
-    // ── DECK: panel ızgarası + aşıklar (eğimli grup) ──
+    // ── DECK: panel ızgarası + aşıklar + kirişler (hepsi eğimli grupta, panelin ALTINDA) ──
     const deck = new THREE.Group();
     const pGeo = new THREE.BoxGeometry(pw, pt, pl);
     for (let r = 0; r < dikey; r++) {
       for (let c = 0; c < yatay; c++) {
-        const m = new THREE.Mesh(pGeo, panelMats);
-        m.position.set(-tableW / 2 + pw / 2 + c * (pw + gap), 0, -tableL / 2 + pl / 2 + r * (pl + gap));
-        deck.add(m);
+        const msh = new THREE.Mesh(pGeo, panelMats);
+        msh.position.set(-tableW / 2 + pw / 2 + c * (pw + gap), 0, -tableL / 2 + pl / 2 + r * (pl + gap));
+        deck.add(msh);
       }
     }
-    // aşıklar (X boyunca raylar, panellerin altında)
+    const postSz = Math.max(0.05, Math.min(0.1, tableW * 0.012));
+    const purlinY = -(pt / 2 + 0.045);                  // aşık (panelin hemen altı)
+    const rafterY = -(pt / 2 + 0.045 + 0.06);           // kiriş (aşığın altı)
     const purlinZs = dikey >= 2 ? [-tableL * 0.28, tableL * 0.28] : [0];
-    purlinZs.forEach(pz => {
-      const pr = box(tableW + 0.12, 0.05, 0.05, steel);
-      pr.position.set(0, -pt / 2 - 0.03, pz);
-      deck.add(pr);
-    });
+    purlinZs.forEach(pz => { const pr = box(tableW, 0.045, 0.045, steel); pr.position.set(0, purlinY, pz); deck.add(pr); });
+
     deck.rotation.x = theta;
     const deckY = clearance + (tableL / 2) * Math.sin(theta);
     deck.position.y = deckY;
     root.add(deck);
-
-    // deck alt yüzeyinin dünya-Y'si (z'ye göre): ön (+z) alçak
-    const tanT = Math.tan(theta);
-    const planeY = (zw) => deckY - zw * tanT;
 
     // ── ayak X konumları ──
     const margin = Math.min(pw * 0.5, tableW * 0.14);
@@ -6449,62 +6543,69 @@ function buildTableViewer(container, initOpts) {
     if (footCount <= 1) xs.push(0);
     else for (let k = 0; k < footCount; k++) xs.push(-tableW / 2 + margin + k * (tableW - 2 * margin) / (footCount - 1));
 
-    const postSz = Math.max(0.05, Math.min(0.1, tableW * 0.012));
+    const tanT = Math.tan(theta), cosT = Math.cos(theta), sinT = Math.sin(theta);
 
     if (isTracker) {
-      // ── TRACKER: merkezî tork borusu + tek sıra direk ──
-      const tube = new THREE.Mesh(new THREE.CylinderGeometry(postSz * 0.9, postSz * 0.9, tableW + 0.3, 18),
+      // ── TRACKER: panelin altında dönen tork borusu + tek sıra direk ──
+      const r = postSz * 0.95, tubeLY = -(pt / 2 + r + 0.005);
+      const tube = new THREE.Mesh(new THREE.CylinderGeometry(r, r, tableW + 0.3, 18),
         new THREE.MeshStandardMaterial({ color: 0x9aa0aa, metalness: 0.85, roughness: 0.3 }));
-      tube.rotation.z = Math.PI / 2; tube.position.set(0, deckY, 0);
-      root.add(tube);
+      tube.rotation.z = Math.PI / 2; tube.position.set(0, tubeLY, 0); deck.add(tube);
+      const tubeWY = deckY + tubeLY * cosT, tubeWZ = tubeLY * sinT;
       xs.forEach(xk => {
-        const topY = deckY - postSz;
-        const len = topY + underground;
+        const topY = tubeWY - r, len = topY + underground;
         const post = box(postSz, len, postSz, steel);
-        post.position.set(xk, topY - len / 2, 0);
-        root.add(post);
+        post.position.set(xk, topY - len / 2, tubeWZ); root.add(post);
       });
     } else {
-      // ── FIXED: ön/arka ayaklar + eğimli kiriş ──
-      const yFront = planeY(+depth / 2) - 0.02;
-      const yBack  = planeY(-depth / 2) - 0.02;
+      // ── FIXED: kirişler (deck içinde, panel altında) + ön/arka dik ayaklar ──
+      xs.forEach(xk => { const rf = box(postSz * 0.95, postSz * 0.95, tableL, steel); rf.position.set(xk, rafterY, 0); deck.add(rf); });
+      const legTopY = (zw) => deckY + rafterY / cosT - zw * tanT;   // kiriş alt hattı (dünya-Y)
       xs.forEach(xk => {
-        // ön ayak (kısa)
-        const fLen = yFront + underground;
-        const fLeg = box(postSz, fLen, postSz, steel);
-        fLeg.position.set(xk, yFront - fLen / 2, depth / 2);
-        root.add(fLeg);
-        // arka ayak (uzun)
-        const bLen = yBack + underground;
-        const bLeg = box(postSz, bLen, postSz, steel);
-        bLeg.position.set(xk, yBack - bLen / 2, -depth / 2);
-        root.add(bLeg);
-        // eğimli kiriş (ön-arka)
-        const rlen = Math.sqrt(depth * depth + (yBack - yFront) * (yBack - yFront)) + postSz;
-        const rafter = box(postSz * 0.9, postSz * 0.9, rlen, steel);
-        rafter.position.set(xk, (yFront + yBack) / 2, 0);
-        rafter.rotation.x = theta;
-        root.add(rafter);
+        const tF = legTopY(depth / 2), tB = legTopY(-depth / 2);
+        const fLen = tF + underground, bLen = tB + underground;
+        const fLeg = box(postSz, fLen, postSz, steel); fLeg.position.set(xk, tF - fLen / 2, depth / 2); root.add(fLeg);
+        const bLeg = box(postSz, bLen, postSz, steel); bLeg.position.set(xk, tB - bLen / 2, -depth / 2); root.add(bLeg);
       });
     }
 
-    // ── zemin (disk) + toprak kesiti (toprak altını göstermek için yarı saydam) ──
-    const gR = Math.max(tableW, depth, tableL) * 0.85 + 0.5;
-    const ground = new THREE.Mesh(new THREE.CircleGeometry(gR, 48),
-      new THREE.MeshStandardMaterial({ color: 0x6f6a5b, roughness: 1 }));
-    ground.rotation.x = -Math.PI / 2; ground.position.y = 0; root.add(ground);
-    const soil = new THREE.Mesh(new THREE.CylinderGeometry(gR * 0.72, gR * 0.72, underground, 40),
-      new THREE.MeshStandardMaterial({ color: 0x5d4632, roughness: 1, transparent: true, opacity: 0.32, depthWrite: false }));
-    soil.position.y = -underground / 2; root.add(soil);
-
-    // ── ölçek (tüm yapıyı görüş alanına sığdır) ──
-    const horiz = Math.max(tableW, depth, tableL * Math.cos(theta), 1.5);
+    // ── ölçek ──
+    const horiz = Math.max(tableW, depth, tableL * cosT, 1.5);
     const sc = 3.7 / horiz;
-    root.scale.setScalar(sc);
-    meta.topY = (clearance + tableL * Math.sin(theta)) * sc;
-    meta.midY = meta.topY * 0.5;
 
+    // ── zemin (toprak+çim dokulu gövde) + yumuşak gölge ──
+    const gR = Math.max(tableW, depth, tableL) * 0.7 + 0.5;
+    const earthDepth = underground + 0.45;
+    const gTex = _groundTexture(); gTex.repeat.set(Math.max(2, gR), Math.max(2, gR));
+    const topMat  = new THREE.MeshStandardMaterial({ map: gTex, color: 0xc7bda4, roughness: 1 });
+    const sideMat = new THREE.MeshStandardMaterial({ color: 0x5a4632, roughness: 1 });
+    earthMat = [sideMat, topMat, sideMat];   // CylinderGeometry malzeme sırası: [yan, üst, alt]
+    const earth = new THREE.Mesh(new THREE.CylinderGeometry(gR, gR * 0.95, earthDepth, 56), earthMat);
+    earth.position.y = -earthDepth / 2; root.add(earth);
+    // yumuşak gölge (masa izdüşümü)
+    const shCv = document.createElement('canvas'); shCv.width = shCv.height = 128;
+    const sx = shCv.getContext('2d');
+    const sg = sx.createRadialGradient(64, 64, 6, 64, 64, 62);
+    sg.addColorStop(0, 'rgba(0,0,0,0.42)'); sg.addColorStop(1, 'rgba(0,0,0,0)');
+    sx.fillStyle = sg; sx.fillRect(0, 0, 128, 128);
+    const shadow = new THREE.Mesh(new THREE.PlaneGeometry(tableW * 1.05, Math.max(depth, tableL * cosT) * 1.15),
+      new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(shCv), transparent: true, depthWrite: false }));
+    shadow.rotation.x = -Math.PI / 2; shadow.position.y = 0.015; root.add(shadow);
+
+    root.scale.setScalar(sc);
     if (frontTex) frontTex.anisotropy = 8;
+
+    // ── meta (kamera + ölçü belirteçleri) ──
+    meta.sc = sc;
+    meta.tableW = tableW; meta.tableL = tableL; meta.theta = theta;
+    meta.clearance = clearance; meta.underground = underground; meta.depth = depth;
+    meta.deckY = deckY; meta.zFront = (tableL / 2) * cosT; meta.isTracker = isTracker;
+    meta.tiltDeg = Math.round(tiltDeg); meta.yatay = yatay; meta.dikey = dikey; meta.footCount = footCount;
+    meta.clearanceMm = Math.round(clearance * 1000); meta.undergroundMm = Math.round(underground * 1000); meta.depthMm = Math.round(depth * 1000);
+    meta.topY = (clearance + tableL * sinT) * sc; meta.midY = meta.topY * 0.5;
+
+    setEarthCut(curFocus === 'ground');
+    if (curFocus) drawAnnot(curFocus);
   }
   build();
 
@@ -6515,20 +6616,18 @@ function buildTableViewer(container, initOpts) {
   let lookY = meta.midY, tLookY = meta.midY;
 
   function focus(mode) {
-    const mid = meta.midY;
-    if (mode === 'tilt' || mode === 'frontRear' || mode === 'under') {
-      autoRot = false; tYaw = Math.PI / 2; tDist = 5.6; tLookY = mid;
-    } else if (mode === 'ground') {
-      autoRot = false; tYaw = Math.PI / 2 - 0.25; tDist = 5.2; tLookY = mid * 0.3;
-    } else if (mode === 'legs') {
-      autoRot = false; tYaw = 0.25; tDist = 5.2; tLookY = mid * 0.55;
-    } else if (mode === 'grid') {
-      autoRot = false; tYaw = 0.0; tDist = 5.6; tLookY = mid;
-    } else if (mode === 'design') {
-      autoRot = false; tYaw = 0.75; tDist = 6.2; tLookY = mid;
-    } else {
-      autoRot = true; tDist = 6.0; tLookY = mid;
-    }
+    curFocus = (mode && mode !== 'reset') ? mode : null;
+    const sc = meta.sc, mid = meta.midY;
+    if (mode === 'tilt') { autoRot = false; tYaw = Math.PI / 2; tDist = 5.4; tLookY = mid; }
+    else if (mode === 'frontRear') { autoRot = false; tYaw = Math.PI / 2; tDist = 5.2; tLookY = meta.clearance * sc * 0.5; }
+    else if (mode === 'under') { autoRot = false; tYaw = Math.PI / 2; tDist = 5.0; tLookY = meta.clearance * sc * 0.7; }
+    else if (mode === 'ground') { autoRot = false; tYaw = Math.PI / 2 - 0.2; tDist = 5.0; tLookY = -meta.underground * sc * 0.45; }
+    else if (mode === 'legs') { autoRot = false; tYaw = 0.3; tDist = 5.0; tLookY = meta.clearance * sc * 0.5; }
+    else if (mode === 'grid') { autoRot = false; tYaw = 0.0; tDist = 5.6; tLookY = mid; }
+    else if (mode === 'design') { autoRot = false; tYaw = 0.75; tDist = 6.2; tLookY = mid; }
+    else { autoRot = true; tDist = 6.0; tLookY = mid; }
+    setEarthCut(curFocus === 'ground');
+    drawAnnot(curFocus);
   }
 
   const onDown = e => { dragging = true; autoRot = false; px = (e.touches ? e.touches[0].clientX : e.clientX); renderer.domElement.style.cursor = 'grabbing'; };
@@ -6565,7 +6664,7 @@ function buildTableViewer(container, initOpts) {
   window.addEventListener('resize', onResize);
 
   return {
-    update(o) { Object.assign(state, o); build(); tLookY = meta.midY; },
+    update(o) { Object.assign(state, o); build(); if (!curFocus) tLookY = meta.midY; },
     focus,
     dispose() {
       cancelAnimationFrame(raf);
@@ -6573,6 +6672,7 @@ function buildTableViewer(container, initOpts) {
       window.removeEventListener('pointermove', onMove);
       window.removeEventListener('pointerup', onUp);
       window.removeEventListener('resize', onResize);
+      try { clearAnnot(); } catch (e) {}
       try { renderer.dispose(); } catch (e) {}
       container.innerHTML = '';
     }
