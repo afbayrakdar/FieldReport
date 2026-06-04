@@ -6415,29 +6415,41 @@ function buildTableViewer(container, initOpts) {
   }
   function makeLabel(text, accent) {
     const lines = String(text).split('\n'), fs = 42, pad = 18, lh = fs * 1.25;
-    const cv = document.createElement('canvas'), m = cv.getContext('2d');
-    m.font = `bold ${fs}px Arial`;
-    let w = 0; lines.forEach(l => { w = Math.max(w, m.measureText(l).width); });
+    const cv = document.createElement('canvas'), mc = cv.getContext('2d');
+    mc.font = `bold ${fs}px Arial`;
+    let w = 0; lines.forEach(l => { w = Math.max(w, mc.measureText(l).width); });
     cv.width = Math.ceil(w + pad * 2); cv.height = Math.ceil(lh * lines.length + pad * 1.1);
     const c = cv.getContext('2d');
-    c.fillStyle = 'rgba(14,21,34,0.88)'; roundRect(c, 0, 0, cv.width, cv.height, 15); c.fill();
+    c.fillStyle = 'rgba(14,21,34,0.9)'; roundRect(c, 0, 0, cv.width, cv.height, 15); c.fill();
     c.lineWidth = 3; c.strokeStyle = accent || ACC; roundRect(c, 2, 2, cv.width - 4, cv.height - 4, 13); c.stroke();
     c.font = `bold ${fs}px Arial`; c.textAlign = 'center'; c.textBaseline = 'middle';
     lines.forEach((l, i) => { c.fillStyle = i === 0 ? '#ffffff' : (accent || ACC); c.fillText(l, cv.width / 2, pad * 0.55 + lh * (i + 0.5)); });
     const tex = new THREE.CanvasTexture(cv); tex.anisotropy = 4;
-    const spr = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthTest: false, depthWrite: false, transparent: true }));
-    const hU = 0.4; spr.scale.set(hU * cv.width / cv.height, hU, 1); spr.renderOrder = 1000;
+    // sizeAttenuation:false → zoom'da boyutu sabit kalır (kaymaz)
+    const spr = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthTest: false, depthWrite: false, transparent: true, sizeAttenuation: false }));
+    const hh = 0.052; spr.scale.set(hh * cv.width / cv.height, hh, 1); spr.renderOrder = 1002;
     return spr;
   }
-  function makeDim(a, b, tickDir, accent, label) {
+  function dot(p, accent) {
+    const d = new THREE.Mesh(new THREE.SphereGeometry(0.03, 14, 14),
+      new THREE.MeshBasicMaterial({ color: accent, depthTest: false, transparent: true }));
+    d.position.copy(p); d.renderOrder = 1001; return d;
+  }
+  function labelAt(pos, text, accent) { const s = makeLabel(text, accent); s.position.copy(pos); return s; }
+  function makeDim(a, b, tickDir, accent, label, labelOff) {
     const g = new THREE.Group();
     const mat = new THREE.LineBasicMaterial({ color: accent, depthTest: false, transparent: true });
-    const ln = (p, q) => { const geo = new THREE.BufferGeometry().setFromPoints([p, q]); const l = new THREE.Line(geo, mat); l.renderOrder = 999; return l; };
+    const ln = (p, q) => { const l = new THREE.Line(new THREE.BufferGeometry().setFromPoints([p, q]), mat); l.renderOrder = 999; return l; };
     g.add(ln(a, b));
-    const t = tickDir.clone().normalize().multiplyScalar(0.13);
+    const t = tickDir.clone().normalize().multiplyScalar(0.1);
     g.add(ln(a.clone().sub(t), a.clone().add(t)));
     g.add(ln(b.clone().sub(t), b.clone().add(t)));
-    if (label) { const s = makeLabel(label, accent); s.position.copy(a.clone().add(b).multiplyScalar(0.5)).add(t.clone().setLength(0.3)); g.add(s); }
+    g.add(dot(a, accent)); g.add(dot(b, accent));   // sabit başlangıç/bitiş noktaları
+    if (label) {
+      const s = makeLabel(label, accent);
+      s.position.copy(a.clone().add(b).multiplyScalar(0.5)).add(labelOff || new THREE.Vector3(0, 0.45, 0));
+      g.add(s);
+    }
     return g;
   }
   function V(x, y, z) { return new THREE.Vector3(x * meta.sc, y * meta.sc, z * meta.sc); }
@@ -6455,24 +6467,38 @@ function buildTableViewer(container, initOpts) {
   function drawAnnot(mode) {
     clearAnnot();
     if (!meta.sc || !mode) return;
-    const m = meta;
+    const m = meta, sc = m.sc, zF = m.zFront;
+    const nx = -m.tableW / 2 - 0.12;           // yan görünümde kameraya en yakın kenar
     if (mode === 'under') {
-      annot.add(makeDim(V(0, 0, m.zFront), V(0, m.clearance, m.zFront), new THREE.Vector3(0, 0, 1), ACC, 'Panel Altı\n' + m.clearanceMm + ' mm'));
+      // panelin yere en yakın noktası = ön-alt kenar (z=+zF, y=clearance) → zemine
+      annot.add(makeDim(V(nx, 0, zF), V(nx, m.clearance, zF), new THREE.Vector3(0, 0, 1), ACC,
+        'Panel Altı\n' + m.clearanceMm + ' mm', new THREE.Vector3(0, 0.34, 0)));
     } else if (mode === 'ground') {
       const z = m.isTracker ? 0 : m.depth / 2;
-      annot.add(makeDim(V(0, 0, z), V(0, -m.underground, z), new THREE.Vector3(0, 0, 1), AMB, 'Toprak Altı\n' + m.undergroundMm + ' mm'));
+      annot.add(makeDim(V(nx, 0, z), V(nx, -m.underground, z), new THREE.Vector3(0, 0, 1), AMB,
+        'Toprak Altı\n' + m.undergroundMm + ' mm', new THREE.Vector3(0, 0, -0.55)));
     } else if (mode === 'frontRear') {
-      annot.add(makeDim(V(0, 0.02, m.depth / 2), V(0, 0.02, -m.depth / 2), new THREE.Vector3(0, 1, 0), ACC, 'Ön-Arka\n' + m.depthMm + ' mm'));
+      annot.add(makeDim(V(nx, 0.02, m.depth / 2), V(nx, 0.02, -m.depth / 2), new THREE.Vector3(0, 1, 0), ACC,
+        'Ön-Arka Ayak\n' + m.depthMm + ' mm', new THREE.Vector3(0, 0.55, 0)));
     } else if (mode === 'tilt') {
       const yB = m.clearance + m.tableL * Math.sin(m.theta);
-      annot.add(makeDim(V(0, m.clearance, m.zFront), V(0, m.clearance, -m.zFront), new THREE.Vector3(0, 1, 0), '#9fb0c4', null));
-      annot.add(makeDim(V(0, m.clearance, m.zFront), V(0, yB, -m.zFront), new THREE.Vector3(1, 0, 0), AMB, m.tiltDeg + '°'));
-    } else if (mode === 'grid') {
-      const yTop = m.clearance + m.tableL * Math.sin(m.theta) + 0.22;
-      annot.add(makeDim(V(-m.tableW / 2, yTop, -m.zFront), V(m.tableW / 2, yTop, -m.zFront), new THREE.Vector3(0, 1, 0), GRN, m.yatay + ' yatay'));
-      const s = makeLabel(m.dikey + ' dikey', GRN); s.position.copy(V(m.tableW / 2 + 0.35, m.deckY, 0)); annot.add(s);
+      annot.add(makeDim(V(nx, m.clearance, zF), V(nx, m.clearance, -zF), new THREE.Vector3(0, 1, 0), '#9fb0c4', null));
+      annot.add(makeDim(V(nx, m.clearance, zF), V(nx, yB, -zF), new THREE.Vector3(1, 0, 0), AMB,
+        'Tilt ' + m.tiltDeg + '°', new THREE.Vector3(0, 0.34, -0.28)));
+    } else if (mode === 'gridx') {
+      const yTop = m.clearance + m.tableL * Math.sin(m.theta) + 0.28;
+      annot.add(makeDim(V(-m.tableW / 2, yTop, zF), V(m.tableW / 2, yTop, zF), new THREE.Vector3(0, 1, 0), GRN,
+        m.yatay + ' yatay panel', new THREE.Vector3(0, 0.4, 0)));
+    } else if (mode === 'gridy') {
+      const yB = m.clearance + m.tableL * Math.sin(m.theta);
+      annot.add(makeDim(V(nx, m.clearance, zF), V(nx, yB, -zF), new THREE.Vector3(1, 0, 0), GRN,
+        m.dikey + ' dikey panel', new THREE.Vector3(0, 0.42, 0)));
     } else if (mode === 'legs') {
-      const s = makeLabel(m.footCount + ' ayak / sehpa', ACC); s.position.copy(V(0, m.clearance * 0.55, m.depth / 2 + 0.25)); annot.add(s);
+      const zf = m.isTracker ? 0 : m.depth / 2;
+      (m.xs || [0]).forEach(xk => annot.add(dot(V(xk, 0.02, zf), ACC)));    // her ayağın dibinde nokta
+      const x0 = (m.xs && m.xs.length) ? m.xs[0] : 0;
+      annot.add(makeDim(V(x0, 0, zf), V(x0, m.clearance * 0.9, zf), new THREE.Vector3(1, 0, 0), ACC, null)); // yakın ayağa işaret
+      annot.add(labelAt(V(0, m.clearance * 0.78, zf), m.footCount + ' ayak / sehpa', ACC));   // etiket merkezde
     }
   }
 
@@ -6599,7 +6625,7 @@ function buildTableViewer(container, initOpts) {
     meta.sc = sc;
     meta.tableW = tableW; meta.tableL = tableL; meta.theta = theta;
     meta.clearance = clearance; meta.underground = underground; meta.depth = depth;
-    meta.deckY = deckY; meta.zFront = (tableL / 2) * cosT; meta.isTracker = isTracker;
+    meta.deckY = deckY; meta.zFront = (tableL / 2) * cosT; meta.isTracker = isTracker; meta.xs = xs.slice();
     meta.tiltDeg = Math.round(tiltDeg); meta.yatay = yatay; meta.dikey = dikey; meta.footCount = footCount;
     meta.clearanceMm = Math.round(clearance * 1000); meta.undergroundMm = Math.round(underground * 1000); meta.depthMm = Math.round(depth * 1000);
     meta.topY = (clearance + tableL * sinT) * sc; meta.midY = meta.topY * 0.5;
@@ -6612,20 +6638,23 @@ function buildTableViewer(container, initOpts) {
   // ── kamera/odak durumu (yumuşak geçiş) ──
   let dragging = false, px = 0, yawV = 0.6; yaw.rotation.y = yawV;
   let autoRot = true, tYaw = yawV;
-  let camDist = 6.0, tDist = 6.0;
+  let camDist = 6.4, tDist = 6.4;
   let lookY = meta.midY, tLookY = meta.midY;
+  let elevY = 0, tElevY = 0;
 
   function focus(mode) {
     curFocus = (mode && mode !== 'reset') ? mode : null;
     const sc = meta.sc, mid = meta.midY;
-    if (mode === 'tilt') { autoRot = false; tYaw = Math.PI / 2; tDist = 5.4; tLookY = mid; }
-    else if (mode === 'frontRear') { autoRot = false; tYaw = Math.PI / 2; tDist = 5.2; tLookY = meta.clearance * sc * 0.5; }
-    else if (mode === 'under') { autoRot = false; tYaw = Math.PI / 2; tDist = 5.0; tLookY = meta.clearance * sc * 0.7; }
-    else if (mode === 'ground') { autoRot = false; tYaw = Math.PI / 2 - 0.2; tDist = 5.0; tLookY = -meta.underground * sc * 0.45; }
-    else if (mode === 'legs') { autoRot = false; tYaw = 0.3; tDist = 5.0; tLookY = meta.clearance * sc * 0.5; }
-    else if (mode === 'grid') { autoRot = false; tYaw = 0.0; tDist = 5.6; tLookY = mid; }
-    else if (mode === 'design') { autoRot = false; tYaw = 0.75; tDist = 6.2; tLookY = mid; }
-    else { autoRot = true; tDist = 6.0; tLookY = mid; }
+    tElevY = 0;
+    if (mode === 'tilt') { autoRot = false; tYaw = Math.PI / 2; tDist = 6.0; tLookY = mid; }
+    else if (mode === 'frontRear') { autoRot = false; tYaw = Math.PI / 2; tDist = 5.8; tLookY = meta.clearance * sc * 0.6; }
+    else if (mode === 'under') { autoRot = false; tYaw = Math.PI / 2; tDist = 5.6; tLookY = meta.clearance * sc * 0.7; }
+    else if (mode === 'ground') { autoRot = false; tYaw = Math.PI / 2 - 0.15; tDist = 5.6; tLookY = -meta.underground * sc * 0.45; }
+    else if (mode === 'legs') { autoRot = false; tYaw = 0.5; tDist = 5.6; tLookY = meta.clearance * sc * 0.5; }
+    else if (mode === 'gridx') { autoRot = false; tYaw = 0.0; tDist = 8.6; tLookY = mid; tElevY = 2.4; }
+    else if (mode === 'gridy') { autoRot = false; tYaw = Math.PI / 2 - 0.5; tDist = 8.6; tLookY = mid; tElevY = 2.2; }
+    else if (mode === 'design') { autoRot = false; tYaw = 0.75; tDist = 6.8; tLookY = mid; }
+    else { autoRot = true; tDist = 6.6; tLookY = mid; }
     setEarthCut(curFocus === 'ground');
     drawAnnot(curFocus);
   }
@@ -6643,7 +6672,7 @@ function buildTableViewer(container, initOpts) {
   let raf;
   (function loop() {
     raf = requestAnimationFrame(loop);
-    if (autoRot && !dragging) { yawV += 0.0035; tYaw = yawV; }
+    if (autoRot && !dragging) { yawV += 0.0016; tYaw = yawV; }
     else if (!dragging) {
       let dd = ((tYaw - yawV + Math.PI) % (2 * Math.PI)) - Math.PI;
       if (dd < -Math.PI) dd += 2 * Math.PI;
@@ -6652,7 +6681,8 @@ function buildTableViewer(container, initOpts) {
     yaw.rotation.y = yawV;
     camDist += (tDist - camDist) * EZ;
     lookY += (tLookY - lookY) * EZ;
-    camera.position.set(0, lookY + meta.topY * 0.4 + 0.6, camDist);
+    elevY += (tElevY - elevY) * EZ;
+    camera.position.set(0, lookY + meta.topY * 0.4 + 0.6 + elevY, camDist);
     camera.lookAt(0, lookY, 0);
     renderer.render(scene, camera);
   })();
@@ -6822,8 +6852,8 @@ function renderParametersTab() {
             ${pInp('total_panel_count', 'Toplam Panel', { type: 'number' })}
           </div>
           <div class="form-row">
-            ${pInp('panels_horizontal', 'Yatay Panel', { type: 'number', focus: 'grid', live: true, ph: 'örn. 13' })}
-            ${pInp('panels_vertical', 'Dikey Panel', { type: 'number', focus: 'grid', live: true, ph: 'örn. 2' })}
+            ${pInp('panels_horizontal', 'Yatay Panel', { type: 'number', focus: 'gridx', live: true, ph: 'örn. 13' })}
+            ${pInp('panels_vertical', 'Dikey Panel', { type: 'number', focus: 'gridy', live: true, ph: 'örn. 2' })}
             ${pInp('foot_count_per_sehpa', 'Ayak/Sehpa', { type: 'number', focus: 'legs', live: true })}
           </div>
           <div class="form-row">
@@ -6914,7 +6944,7 @@ function renderParametersTab() {
     S._paramTC.removeEventListener('focusout', S._paramOnBlur);
   }
   const PANEL_FOCUS = ['model', 'power', 'tilt', 'front'];
-  const TABLE_FOCUS = ['design', 'grid', 'legs', 'under', 'ground', 'frontRear', 'tilt'];
+  const TABLE_FOCUS = ['design', 'gridx', 'gridy', 'legs', 'under', 'ground', 'frontRear', 'tilt'];
   S._paramOnInput = (e) => {
     const el = e.target.closest('[data-pkey]'); if (!el) return;
     if (el.dataset.live) {
