@@ -822,6 +822,22 @@ def migrate_db():
     if 'system_type' not in site_cols2:
         conn.execute("ALTER TABLE sites ADD COLUMN system_type TEXT DEFAULT 'fixed'")
 
+    # Tracker sahalarda 'Tracker Parts' kovasındaki kalemleri adına göre yeniden grupla
+    # (eski kodla yüklenmiş BOM'lar için). Idempotent: yalnız 'Tracker Parts' kovasına bakar,
+    # ada göre özel gruba (Torque Tubes/Piers/Supplemental Rails) düşenleri taşır.
+    try:
+        tracker_sids = [r[0] for r in conn.execute("SELECT id FROM sites WHERE system_type='tracker'").fetchall()]
+        for tsid in tracker_sids:
+            rows = conn.execute(
+                "SELECT id, material_name FROM bom_items WHERE site_id=? AND category='Tracker Parts'", (tsid,)
+            ).fetchall()
+            for bid, nm in rows:
+                newcat = _tracker_cat_from_name(nm)
+                if newcat != 'Tracker Parts':
+                    conn.execute("UPDATE bom_items SET category=? WHERE id=?", (newcat, bid))
+    except Exception:
+        pass
+
     # Sehpa görseli için yatay/dikey panel sayısı
     sp_cols = [r[1] for r in conn.execute("PRAGMA table_info(site_parameters)").fetchall()]
     if 'panels_horizontal' not in sp_cols:
