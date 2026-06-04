@@ -977,15 +977,27 @@ def _tracker_map_cols(header_row):
             cm['item'] = i
         elif 'ITEM NAME' in s or s.startswith('DESCRIPTION'):
             cm['name'] = i
-        elif 'TOTAL QUANTITY' in s:
+        elif 'TOTAL QUANTITY' in s or s == 'TOTAL':
             cm['total'] = i
         elif s.startswith('QUANTITY'):
             cm['qty'] = i
-        elif 'SPARES' in s:
+        elif s.startswith('SPARE'):
             cm['spares'] = i
     if 'name' in cm and ('total' in cm or 'qty' in cm):
         return cm
     return None
+
+
+def _tracker_cat_from_name(name):
+    """Ürün ADINDAN kategori çıkar (bölüm başlığı olmayan düz BOM'lar için)."""
+    s = str(name or '').strip().upper()
+    if s.startswith('TORQUE TUBE'):
+        return 'Torque Tubes'
+    if s.startswith('SUPPLEMENTAL RAIL') or s.startswith('SUPPLEMENTARY RAIL'):
+        return 'Supplemental Rails'
+    if 'PIER' in s:
+        return 'Piers'
+    return 'Tracker Parts'
 
 
 def parse_tracker_bom(file):
@@ -1047,10 +1059,13 @@ def parse_tracker_bom(file):
                     if pd.notna(cv) and str(cv).strip() not in ('', 'nan'):
                         code = str(int(cv)) if (key == 'item' and isinstance(cv, (int, float))) else str(cv).strip()
                         break
+            # Kategori: önce ürün adından (düz BOM'lar), eşleşmezse bölüm başlığından
+            name_cat = _tracker_cat_from_name(name)
+            cat = name_cat if name_cat != 'Tracker Parts' else (current_cat or 'Tracker Parts')
             items.append({
                 'part_code':     code,
                 'material_name': name,
-                'category':      current_cat or 'Tracker Parts',
+                'category':      cat,
                 'unit':          'adet',
                 'planned_qty':   qty
             })
