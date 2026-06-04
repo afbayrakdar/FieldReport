@@ -239,6 +239,7 @@ def init_db():
             location    TEXT    DEFAULT '',
             start_date  TEXT    DEFAULT '',
             company     TEXT    DEFAULT '',
+            system_type TEXT    DEFAULT 'fixed',
             created_at  TEXT    DEFAULT (datetime('now','localtime'))
         );
         CREATE TABLE IF NOT EXISTS work_items (
@@ -816,6 +817,11 @@ def migrate_db():
     if 'receipt_mime' not in depo_tx_cols:
         conn.execute("ALTER TABLE depo_transactions ADD COLUMN receipt_mime TEXT DEFAULT ''")
 
+    # Saha sistem tipi (fixed / tracker)
+    site_cols2 = [r[1] for r in conn.execute("PRAGMA table_info(sites)").fetchall()]
+    if 'system_type' not in site_cols2:
+        conn.execute("ALTER TABLE sites ADD COLUMN system_type TEXT DEFAULT 'fixed'")
+
     # Sehpa görseli için yatay/dikey panel sayısı
     sp_cols = [r[1] for r in conn.execute("PRAGMA table_info(site_parameters)").fetchall()]
     if 'panels_horizontal' not in sp_cols:
@@ -918,6 +924,124 @@ def parse_vergo_bom(file):
             'unit':          'adet',
             'planned_qty':   qty
         })
+
+    return items if items else None
+
+
+# Tracker (NEXTracker tarzı) BOM bölüm başlığı anahtar kelimeleri
+_TRACKER_SECTION_KW = ['BOM', 'PART', 'PIER', 'RAIL', 'INVENTORY', 'SCOPE', 'TRACKER',
+                       'MODULE', 'BUMPER', 'TORQUE', 'SLEW', 'DAMPER', 'MOTOR',
+                       'STRUCTURE', 'SUPPLEMENT', 'TUBE']
+
+
+def _tracker_is_section_title(t):
+    s = str(t).strip()
+    su = s.upper()
+    if not s or len(s) > 45 or '_' in s:
+        return False
+    import re as _re
+    if _re.search(r'\d{4,}', s):     # uzun sayı = proje no / kod, başlık değil
+        return False
+    return any(k in su for k in _TRACKER_SECTION_KW)
+
+
+def _tracker_clean_cat(t):
+    import re as _re
+    t = _re.sub(r'\s*BOM\s*$', '', str(t).strip(), flags=_re.I)
+    return t.strip(' -:.')
+
+
+def _tracker_map_cols(header_row):
+    cm = {}
+    for i, val in enumerate(header_row):
+        if not pd.notna(val):
+            continue
+        s = str(val).strip().upper()
+        if not s:
+            continue
+        if 'VERGO PRODUCT CODE' in s:
+            cm['vergo'] = i
+        elif s in ('ITEM', 'ITEM NO', 'ITEM NO.', 'ITEM NUMBER'):
+            cm['item'] = i
+        elif 'ITEM NAME' in s or s.startswith('DESCRIPTION'):
+            cm['name'] = i
+        elif 'TOTAL QUANTITY' in s:
+            cm['total'] = i
+        elif s.startswith('QUANTITY'):
+            cm['qty'] = i
+        elif 'SPARES' in s:
+            cm['spares'] = i
+    if 'name' in cm and ('total' in cm or 'qty' in cm):
+        return cm
+    return None
+
+
+def parse_tracker_bom(file):
+    """
+    Tracker (NEXTracker) BOM Excel'ini parse et. İngilizce başlıklar + çoklu bölüm.
+    Bölüm başlıkları ('Torque Tube BOM', 'Pier BOM', 'Inventory Parts' vb.) kategori olur.
+    Ürünler/kodlar HARD-CODE DEĞİL — dosyadan dinamik okunur (projeden projeye değişebilir).
+    Döndürür: [{'part_code','material_name','category','unit','planned_qty'}] ya da None
+    """
+    try:
+        file.seek(0)
+    except Exception:
+        pass
+    try:
+        xl = pd.read_excel(file, sheet_name=None, header=None)
+    except Exception:
+        return None
+
+    items = []
+    for sheet_name, df in xl.items():
+        col_map = None
+        pending_title = ''
+        current_cat = ''
+        for ri in range(len(df)):
+            row = df.iloc[ri]
+            present = [(i, v) for i, v in enumerate(row) if pd.notna(v) and str(v).strip() != '']
+            if not present:
+                continue
+            cm = _tracker_map_cols(row)
+            if cm is not None:                       # başlık satırı
+                col_map = cm
+                current_cat = _tracker_clean_cat(pending_title) if pending_title else ''
+                continue
+            if len(present) == 1:                    # tek hücre = olası bölüm başlığı
+                v = str(present[0][1]).strip()
+                if _tracker_is_section_title(v):
+                    pending_title = v
+                continue
+            if col_map is None:
+                continue
+            ni = col_map['name']
+            nv = row.iloc[ni] if ni < len(row) else None
+            if not pd.notna(nv) or str(nv).strip() in ('', 'nan'):
+                continue
+            name = str(nv).strip()
+            if name.upper() == 'TOTAL' or name.upper().startswith('TOTAL '):
+                continue
+            qcol = col_map.get('total', col_map.get('qty'))
+            try:
+                qty = float(row.iloc[qcol]) if qcol is not None and qcol < len(row) and pd.notna(row.iloc[qcol]) else 0
+            except Exception:
+                qty = 0
+            if qty <= 0:
+                continue
+            code = ''
+            for key in ('vergo', 'item'):
+                if key in col_map and col_map[key] < len(row):
+                    cv = row.iloc[col_map[key]]
+                    if pd.notna(cv) and str(cv).strip() not in ('', 'nan'):
+                        code = str(int(cv)) if (key == 'item' and isinstance(cv, (int, float))) else str(cv).strip()
+                        break
+            items.append({
+                'part_code':     code,
+                'material_name': name,
+                'category':      current_cat or 'Tracker',
+                'unit':          'adet',
+                'planned_qty':   qty
+            })
 
     return items if items else None
 
@@ -1544,9 +1668,10 @@ def add_site():
     d = request.json
     conn = get_db()
     c = conn.cursor()
+    system_type = 'tracker' if str(d.get('system_type', 'fixed')).lower().startswith('track') else 'fixed'
     c.execute(
-        'INSERT INTO sites (name, capacity_mw, location, start_date, company) VALUES (?,?,?,?,?)',
-        (d['name'], d.get('capacity_mw', 0), d.get('location', ''), d.get('start_date', ''), d.get('company', ''))
+        'INSERT INTO sites (name, capacity_mw, location, start_date, company, system_type) VALUES (?,?,?,?,?,?)',
+        (d['name'], d.get('capacity_mw', 0), d.get('location', ''), d.get('start_date', ''), d.get('company', ''), system_type)
     )
     site_id = c.lastrowid
     for (sec_id, name, itype, qty) in DEFAULT_WORK_ITEMS:
@@ -1582,9 +1707,10 @@ def get_site(sid):
 def update_site(sid):
     d = request.json
     conn = get_db()
+    system_type = 'tracker' if str(d.get('system_type', 'fixed')).lower().startswith('track') else 'fixed'
     conn.execute(
-        'UPDATE sites SET name=?, capacity_mw=?, location=?, start_date=?, company=? WHERE id=?',
-        (d['name'], d.get('capacity_mw', 0), d.get('location', ''), d.get('start_date', ''), d.get('company', ''), sid)
+        'UPDATE sites SET name=?, capacity_mw=?, location=?, start_date=?, company=?, system_type=? WHERE id=?',
+        (d['name'], d.get('capacity_mw', 0), d.get('location', ''), d.get('start_date', ''), d.get('company', ''), system_type, sid)
     )
     conn.commit()
     conn.close()
@@ -1836,11 +1962,15 @@ def upload_bom(sid):
     try:
         file = request.files['file']
 
-        # Önce Vergo BOM formatını dene
+        # 1) Vergo (fixed) BOM formatını dene
         items = parse_vergo_bom(file)
 
+        # 2) Olmazsa Tracker (NEXTracker) BOM formatını dene
         if items is None:
-            # Fallback: basit 3-sütun format (Parça Adı | Birim | Miktar)
+            items = parse_tracker_bom(file)
+
+        if items is None:
+            # 3) Fallback: basit 3-sütun format (Parça Adı | Birim | Miktar)
             file.seek(0)
             wb = openpyxl.load_workbook(file)
             ws = wb.active
