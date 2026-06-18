@@ -1,7 +1,9 @@
-from flask import Flask, jsonify, request, send_file
+from flask import Flask, jsonify, request, send_file, session, g
 from flask_cors import CORS
-import sqlite3, os, io, json
-from datetime import datetime
+import sqlite3, os, io, json, re, secrets
+from datetime import datetime, timedelta
+from functools import wraps
+from werkzeug.security import generate_password_hash, check_password_hash
 from fpdf import FPDF
 import urllib.request
 
@@ -241,6 +243,22 @@ def init_db():
             company     TEXT    DEFAULT '',
             system_type TEXT    DEFAULT 'fixed',
             created_at  TEXT    DEFAULT (datetime('now','localtime'))
+        );
+        CREATE TABLE IF NOT EXISTS users (
+            id            INTEGER PRIMARY KEY AUTOINCREMENT,
+            username      TEXT    UNIQUE NOT NULL,
+            password_hash TEXT    NOT NULL,
+            full_name     TEXT    DEFAULT '',
+            role          TEXT    DEFAULT 'custom',
+            is_admin      INTEGER DEFAULT 0,
+            permissions   TEXT    DEFAULT '{}',
+            site_ids      TEXT    DEFAULT 'all',
+            is_active     INTEGER DEFAULT 1,
+            created_at    TEXT    DEFAULT (datetime('now','localtime'))
+        );
+        CREATE TABLE IF NOT EXISTS app_settings (
+            key   TEXT PRIMARY KEY,
+            value TEXT
         );
         CREATE TABLE IF NOT EXISTS work_items (
             id           INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -1689,14 +1707,322 @@ def health():
     except Exception as e:
         return jsonify({'ok': False, 'error': str(e)}), 500
 
+# ─── AUTH & YETKİLENDİRME ──────────────────────────────────────────────
+
+PERMISSION_MODULES = [
+    'ozet', 'montaj', 'sevkiyat', 'finans', 'parametreler', 'rapor',
+    'puantaj', 'muhasebe', 'beton', 'makine', 'depo',
+    'tutanak', 'extra_works', 'issues', 'meetings',
+]
+MODULE_LABELS_TR = {
+    'ozet': 'Özet', 'montaj': 'Montaj', 'sevkiyat': 'Sevkiyat', 'finans': 'Finans',
+    'parametreler': 'Parametreler', 'rapor': 'Rapor', 'puantaj': 'Puantaj',
+    'muhasebe': 'Muhasebe', 'beton': 'Beton', 'makine': 'Makine', 'depo': 'Depo',
+    'tutanak': 'Tutanak', 'extra_works': 'Ekstra İşler', 'issues': 'Konu Takibi', 'meetings': 'Toplantı Notları',
+}
+LEVEL_RANK = {'none': 0, 'view': 1, 'edit': 2}
+
+ROLE_TEMPLATES = {
+    'admin':    {'label': 'Admin',          'is_admin': True,  'perms': {m: 'edit' for m in PERMISSION_MODULES}},
+    'engineer': {'label': 'Saha Mühendisi', 'is_admin': False, 'perms': {
+                    'ozet': 'view', 'montaj': 'edit', 'sevkiyat': 'edit', 'parametreler': 'edit', 'rapor': 'edit',
+                    'puantaj': 'edit', 'beton': 'edit', 'makine': 'edit', 'tutanak': 'edit', 'extra_works': 'edit',
+                    'issues': 'edit', 'meetings': 'edit', 'finans': 'view', 'muhasebe': 'view', 'depo': 'view'}},
+    'depocu':   {'label': 'Depocu',         'is_admin': False, 'perms': {'ozet': 'view', 'depo': 'edit'}},
+    'bekci':    {'label': 'Bekçi',          'is_admin': False, 'perms': {'ozet': 'view', 'beton': 'edit', 'makine': 'view'}},
+    'readonly': {'label': 'Salt-okunur',    'is_admin': False, 'perms': {m: 'view' for m in PERMISSION_MODULES}},
+    'custom':   {'label': 'Özel',           'is_admin': False, 'perms': {}},
+}
+
+# /api/sites/<sid>/<segment>... → yetki modülü
+SEGMENT_MODULE = {
+    'work-items': 'montaj', 'production': 'montaj',
+    'bom': 'sevkiyat', 'shipments': 'sevkiyat',
+    'reports': 'rapor', 'report': 'rapor',
+    'finance': 'finans', 'subcontractors': 'finans',
+    'puantaj': 'puantaj', 'beton': 'beton', 'muhasebe': 'muhasebe', 'makine': 'makine',
+    'parameters': 'parametreler', 'issues': 'issues', 'meetings': 'meetings',
+    'extra-works': 'extra_works', 'tutanak': 'tutanak', 'depo': 'depo',
+}
+
+
+def _user_public(u):
+    return {
+        'id': u['id'], 'username': u['username'], 'full_name': u['full_name'],
+        'role': u['role'], 'is_admin': bool(u['is_admin']), 'is_active': bool(u['is_active']),
+        'permissions': ({m: 'edit' for m in PERMISSION_MODULES} if u['is_admin'] else _json_or(u['permissions'], {})),
+        'site_ids': ('all' if (u['is_admin'] or u['site_ids'] == 'all') else _json_or(u['site_ids'], [])),
+    }
+
+
+def _json_or(s, default):
+    try:
+        return json.loads(s) if s else default
+    except Exception:
+        return default
+
+
+def current_user():
+    if 'cur_user' in g.__dict__:
+        return g.cur_user
+    uid = session.get('uid')
+    u = None
+    if uid:
+        conn = get_db()
+        u = conn.execute('SELECT * FROM users WHERE id=?', (uid,)).fetchone()
+        conn.close()
+    g.cur_user = u
+    return u
+
+
+def user_perms(row):
+    if row['is_admin']:
+        return {m: 'edit' for m in PERMISSION_MODULES}
+    return _json_or(row['permissions'], {})
+
+
+def user_can(row, module, need):
+    if row['is_admin']:
+        return True
+    have = (user_perms(row) or {}).get(module, 'none')
+    return LEVEL_RANK.get(have, 0) >= LEVEL_RANK.get(need, 0)
+
+
+def user_sites(row):
+    if row['is_admin'] or row['site_ids'] == 'all':
+        return 'all'
+    return _json_or(row['site_ids'], [])
+
+
+def user_site_allowed(row, sid):
+    s = user_sites(row)
+    return s == 'all' or sid in s
+
+
+PUBLIC_PATHS = {'/', '/health', '/api/auth/login'}
+
+
+@app.before_request
+def _enforce_auth():
+    if request.method == 'OPTIONS':
+        return
+    p = request.path
+    if p in PUBLIC_PATHS or p.startswith('/static') or p.startswith('/favicon'):
+        return
+    if not p.startswith('/api/'):
+        return
+    u = current_user()
+    if not u:
+        return jsonify({'error': 'auth_required'}), 401
+    if not u['is_active']:
+        return jsonify({'error': 'Hesabınız pasif'}), 403
+    if u['is_admin']:
+        return
+    if p.startswith('/api/auth/') or p == '/api/roles':
+        return
+    if p.startswith('/api/users'):
+        return jsonify({'error': 'forbidden'}), 403          # kullanıcı yönetimi = admin
+    if p == '/api/sites':
+        if request.method == 'GET':
+            return
+        return jsonify({'error': 'forbidden'}), 403          # saha oluştur = admin
+    m = re.match(r'^/api/sites/(\d+)(?:/(.*))?$', p)
+    if m:
+        sid = int(m.group(1)); sub = m.group(2) or ''
+        if not user_site_allowed(u, sid):
+            return jsonify({'error': 'Bu sahaya erişiminiz yok'}), 403
+        if sub == '':
+            if request.method == 'GET':
+                return
+            return jsonify({'error': 'forbidden'}), 403      # saha düzenle/sil = admin
+        seg = sub.split('/')[0]
+        if seg == 'modules':
+            if request.method == 'GET':
+                return
+            return jsonify({'error': 'forbidden'}), 403      # modül aç/kapat = admin
+        module = SEGMENT_MODULE.get(seg)
+        if module is None:
+            return
+        need = 'view' if request.method == 'GET' else 'edit'
+        if not user_can(u, module, need):
+            return jsonify({'error': 'Bu modül için yetkiniz yok'}), 403
+        return
+    return
+
+
+@app.route('/api/auth/login', methods=['POST'])
+def auth_login():
+    d = request.json or {}
+    username = (d.get('username') or '').strip().lower()
+    password = d.get('password') or ''
+    conn = get_db()
+    row = conn.execute('SELECT * FROM users WHERE username=?', (username,)).fetchone()
+    conn.close()
+    if not row or not check_password_hash(row['password_hash'], password):
+        return jsonify({'error': 'Kullanıcı adı veya şifre hatalı'}), 401
+    if not row['is_active']:
+        return jsonify({'error': 'Hesabınız pasif'}), 403
+    session.permanent = True
+    session['uid'] = row['id']
+    return jsonify({'user': _user_public(row)})
+
+
+@app.route('/api/auth/logout', methods=['POST'])
+def auth_logout():
+    session.clear()
+    return jsonify({'ok': True})
+
+
+@app.route('/api/auth/me')
+def auth_me():
+    u = current_user()
+    if not u:
+        return jsonify({'error': 'auth_required'}), 401
+    return jsonify({'user': _user_public(u)})
+
+
+@app.route('/api/auth/change-password', methods=['POST'])
+def auth_change_password():
+    u = current_user()
+    if not u:
+        return jsonify({'error': 'auth_required'}), 401
+    d = request.json or {}
+    if not check_password_hash(u['password_hash'], d.get('old_password') or ''):
+        return jsonify({'error': 'Mevcut şifre hatalı'}), 400
+    new = d.get('new_password') or ''
+    if len(new) < 4:
+        return jsonify({'error': 'Yeni şifre en az 4 karakter olmalı'}), 400
+    conn = get_db()
+    conn.execute('UPDATE users SET password_hash=? WHERE id=?', (generate_password_hash(new), u['id']))
+    conn.commit(); conn.close()
+    return jsonify({'ok': True})
+
+
+@app.route('/api/roles')
+def list_roles():
+    return jsonify({
+        'roles':   [{'id': k, 'label': v['label'], 'is_admin': v['is_admin'], 'perms': v['perms']}
+                    for k, v in ROLE_TEMPLATES.items()],
+        'modules': [{'id': m, 'label': MODULE_LABELS_TR[m]} for m in PERMISSION_MODULES],
+        'levels':  [{'id': 'none', 'label': 'Yok'}, {'id': 'view', 'label': 'Görüntüle'}, {'id': 'edit', 'label': 'Düzenle'}],
+    })
+
+
+@app.route('/api/users', methods=['GET'])
+def list_users():
+    conn = get_db()
+    rows = conn.execute('SELECT * FROM users ORDER BY is_admin DESC, username').fetchall()
+    conn.close()
+    return jsonify([_user_public(r) for r in rows])
+
+
+@app.route('/api/users', methods=['POST'])
+def create_user():
+    d = request.json or {}
+    username = (d.get('username') or '').strip().lower()
+    password = d.get('password') or ''
+    if not username or not password:
+        return jsonify({'error': 'Kullanıcı adı ve şifre zorunlu'}), 400
+    role = d.get('role') or 'custom'
+    tmpl = ROLE_TEMPLATES.get(role, ROLE_TEMPLATES['custom'])
+    is_admin = 1 if (d.get('is_admin') if d.get('is_admin') is not None else tmpl['is_admin']) else 0
+    perms = d.get('permissions') if isinstance(d.get('permissions'), dict) else dict(tmpl['perms'])
+    sids = d.get('site_ids', 'all')
+    site_val = 'all' if sids == 'all' else json.dumps([int(x) for x in sids])
+    conn = get_db()
+    try:
+        conn.execute('''INSERT INTO users (username,password_hash,full_name,role,is_admin,permissions,site_ids,is_active)
+                        VALUES (?,?,?,?,?,?,?,1)''',
+                     (username, generate_password_hash(password), (d.get('full_name') or '').strip(),
+                      role, is_admin, json.dumps(perms, ensure_ascii=False), site_val))
+        conn.commit()
+    except sqlite3.IntegrityError:
+        conn.close(); return jsonify({'error': 'Bu kullanıcı adı zaten kullanımda'}), 400
+    conn.close()
+    return jsonify({'ok': True})
+
+
+@app.route('/api/users/<int:uid>', methods=['PUT'])
+def update_user(uid):
+    d = request.json or {}
+    conn = get_db()
+    row = conn.execute('SELECT * FROM users WHERE id=?', (uid,)).fetchone()
+    if not row:
+        conn.close(); return jsonify({'error': 'Kullanıcı bulunamadı'}), 404
+    fields, vals = [], []
+    if 'full_name' in d: fields.append('full_name=?'); vals.append((d.get('full_name') or '').strip())
+    if 'role' in d: fields.append('role=?'); vals.append(d.get('role') or 'custom')
+    if 'is_admin' in d: fields.append('is_admin=?'); vals.append(1 if d.get('is_admin') else 0)
+    if 'is_active' in d: fields.append('is_active=?'); vals.append(1 if d.get('is_active') else 0)
+    if isinstance(d.get('permissions'), dict):
+        fields.append('permissions=?'); vals.append(json.dumps(d['permissions'], ensure_ascii=False))
+    if 'site_ids' in d:
+        sv = 'all' if d['site_ids'] == 'all' else json.dumps([int(x) for x in d['site_ids']])
+        fields.append('site_ids=?'); vals.append(sv)
+    if d.get('password'):
+        fields.append('password_hash=?'); vals.append(generate_password_hash(d['password']))
+    if fields:
+        vals.append(uid)
+        conn.execute(f'UPDATE users SET {", ".join(fields)} WHERE id=?', vals)
+        conn.commit()
+    conn.close()
+    return jsonify({'ok': True})
+
+
+@app.route('/api/users/<int:uid>', methods=['DELETE'])
+def delete_user(uid):
+    conn = get_db()
+    row = conn.execute('SELECT is_admin FROM users WHERE id=?', (uid,)).fetchone()
+    if row and row['is_admin']:
+        admins = conn.execute('SELECT COUNT(*) c FROM users WHERE is_admin=1').fetchone()['c']
+        if admins <= 1:
+            conn.close(); return jsonify({'error': 'Son admin hesabı silinemez'}), 400
+    conn.execute('DELETE FROM users WHERE id=?', (uid,))
+    conn.commit(); conn.close()
+    return jsonify({'ok': True})
+
+
+def seed_admin():
+    conn = get_db()
+    n = conn.execute('SELECT COUNT(*) c FROM users').fetchone()['c']
+    if n == 0:
+        conn.execute('''INSERT INTO users (username,password_hash,full_name,role,is_admin,permissions,site_ids,is_active)
+                        VALUES (?,?,?,?,1,?,?,1)''',
+                     ('admin', generate_password_hash('admin'), 'Yönetici', 'admin',
+                      json.dumps({m: 'edit' for m in PERMISSION_MODULES}, ensure_ascii=False), 'all'))
+        conn.commit()
+    conn.close()
+
+
+def setup_secret():
+    sk = os.environ.get('SECRET_KEY')
+    if not sk:
+        conn = get_db()
+        row = conn.execute("SELECT value FROM app_settings WHERE key='secret_key'").fetchone()
+        if row and row['value']:
+            sk = row['value']
+        else:
+            sk = secrets.token_hex(32)
+            conn.execute("INSERT OR REPLACE INTO app_settings (key,value) VALUES ('secret_key',?)", (sk,))
+            conn.commit()
+        conn.close()
+    app.secret_key = sk
+    app.config['PERMANENT_SESSION_LIFETIME'] = timedelta(days=30)
+    app.config['SESSION_COOKIE_HTTPONLY'] = True
+    app.config['SESSION_COOKIE_SAMESITE'] = 'Lax'
+
 # ─── SITES ─────────────────────────────────────────────────────────────
 
 @app.route('/api/sites', methods=['GET'])
 def get_sites():
     conn = get_db()
     sites = conn.execute('SELECT * FROM sites ORDER BY created_at DESC').fetchall()
+    u = current_user()
+    allowed = user_sites(u) if u else 'all'
     result = []
     for s in sites:
+        if allowed != 'all' and s['id'] not in allowed:
+            continue
         sd = dict(s)
         sd['work_progress']    = calc_work_progress(s['id'], conn)
         sd['bom_progress']     = calc_bom_progress(s['id'], conn)
@@ -4697,6 +5023,8 @@ def download_depo_receipt_photo(sid, tid):
 # DB her zaman başlatılsın (gunicorn dahil)
 init_db()
 migrate_db()
+seed_admin()
+setup_secret()
 
 if __name__ == '__main__':
     port = int(os.environ.get('PORT', 5000))

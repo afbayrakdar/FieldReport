@@ -40,6 +40,29 @@
 *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
 body{background:var(--bg);color:var(--text);font-family:'Inter',sans-serif;font-size:14px;min-height:100vh;position:relative}
 
+/* ── GİRİŞ EKRANI ── */
+.login-screen{position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;background:var(--bg);padding:20px}
+.login-card{width:100%;max-width:380px;background:var(--glass);border:1px solid var(--border);border-radius:var(--radius);padding:32px 28px;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);box-shadow:0 20px 60px rgba(0,0,0,0.45);position:relative;z-index:1}
+.login-logo{width:62px;height:62px;margin:0 auto 14px;border-radius:16px;overflow:hidden}
+.login-logo img{width:100%;height:100%;object-fit:cover}
+.login-title{text-align:center;font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:1.4rem;color:var(--text)}
+.login-sub{text-align:center;color:var(--muted);font-size:0.82rem;margin:4px 0 22px}
+.login-btn{width:100%;margin-top:12px;padding:11px;font-size:0.92rem;justify-content:center}
+.login-error{color:var(--danger);font-size:0.8rem;min-height:18px;margin:6px 2px 0}
+.user-chip{display:inline-flex;align-items:center;gap:7px;padding:6px 12px;border-radius:999px;border:1px solid var(--border);background:var(--glass);font-size:0.78rem;color:var(--text2);font-weight:600}
+.user-chip .ph{color:var(--primary)}
+.user-perm-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:8px;margin-top:8px}
+.perm-row{display:flex;align-items:center;justify-content:space-between;gap:8px;background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:7px 10px}
+.perm-row label{font-size:0.8rem;color:var(--text)}
+.perm-row select{font-size:0.76rem;padding:4px 6px;border-radius:6px;background:var(--bg);color:var(--text);border:1px solid var(--border)}
+.user-site-list{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}
+.user-site-chk{display:inline-flex;align-items:center;gap:6px;background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:6px 10px;font-size:0.8rem;cursor:pointer;user-select:none}
+.admin-user-row{display:flex;align-items:center;gap:10px;padding:10px 12px;border:1px solid var(--border);border-radius:8px;background:var(--surface);margin-bottom:6px}
+.admin-user-row .au-name{font-weight:600;font-size:0.86rem}
+.admin-user-row .au-meta{font-size:0.72rem;color:var(--muted);margin-top:2px}
+.au-role-badge{font-size:0.64rem;font-weight:700;padding:2px 8px;border-radius:999px;background:var(--primary-dim);color:#7fb0ff;border:1px solid var(--primary-brd);white-space:nowrap}
+.admin-user-row.au-inactive{opacity:0.5}
+
 /* ── AURORA LAYER 1 — mavi/cyan ── */
 body::before{
   content:'';position:fixed;inset:-20%;pointer-events:none;z-index:0;will-change:transform,opacity;
@@ -1196,6 +1219,30 @@ input:focus,select:focus,textarea:focus{
 </head>
 <body>
 
+<!-- ── GİRİŞ EKRANI ── -->
+<div id="loginScreen" class="login-screen" style="display:none">
+  <div class="login-card">
+    <div class="login-logo"><img src="/static/logo.png" alt="FieldReport"></div>
+    <div class="login-title">FieldReport</div>
+    <div class="login-sub">Devam etmek için giriş yapın</div>
+    <form id="loginForm" onsubmit="doLogin(event)">
+      <div class="form-group">
+        <label>Kullanıcı Adı</label>
+        <input type="text" id="loginUser" autocomplete="username" autofocus>
+      </div>
+      <div class="form-group">
+        <label>Şifre</label>
+        <input type="password" id="loginPass" autocomplete="current-password">
+      </div>
+      <div id="loginError" class="login-error"></div>
+      <button type="submit" class="btn-primary login-btn" id="loginBtn">Giriş Yap</button>
+    </form>
+  </div>
+</div>
+
+<!-- ── ANA UYGULAMA (girişten sonra) ── -->
+<div id="appRoot" style="display:none">
+
 <!-- ── HEADER ── -->
 <header class="header">
   <div class="logo">
@@ -1206,8 +1253,12 @@ input:focus,select:focus,textarea:focus{
     </div>
   </div>
   <button class="nav-btn active" id="navDash"    onclick="navigate('dashboard')">Dashboard</button>
-  <button class="nav-btn"        id="navAdmin"   onclick="navigate('admin')">Yönetim</button>
-  <button class="btn-primary header-new" onclick="openSiteModal()">+ Yeni Saha</button>
+  <button class="nav-btn admin-only" id="navAdmin"   onclick="navigate('admin')">Yönetim</button>
+  <button class="btn-primary header-new admin-only" onclick="openSiteModal()">+ Yeni Saha</button>
+  <div style="display:flex;align-items:center;gap:8px;margin-left:auto">
+    <span class="user-chip" id="userChip" onclick="openChangePassword()" title="Şifre değiştir" style="cursor:pointer"><i class="ph ph-user-circle"></i> <span id="userChipName">—</span></span>
+    <button class="btn-ghost btn-sm" onclick="logout()" title="Çıkış"><i class="ph ph-sign-out"></i></button>
+  </div>
 </header>
 
 <!-- ── MAIN ── -->
@@ -1283,6 +1334,16 @@ input:focus,select:focus,textarea:focus{
             <div class="loader">Yükleniyor…</div>
           </div>
         </div>
+      </div>
+    </div>
+
+    <div class="form-card" style="margin-top:18px">
+      <div class="form-title" style="display:flex;align-items:center;justify-content:space-between">
+        <span><i class="ph ph-users-three"></i> Kullanıcılar &amp; Yetkiler</span>
+        <button class="btn-primary btn-sm" onclick="openUserModal()"><i class="ph ph-user-plus"></i> Kullanıcı Ekle</button>
+      </div>
+      <div class="admin-site-list" id="adminUserList">
+        <div class="loader">Yükleniyor…</div>
       </div>
     </div>
   </div>
@@ -2718,14 +2779,66 @@ input:focus,select:focus,textarea:focus{
   </div>
 </div>
 
+<!-- ── MODAL: ŞİFRE DEĞİŞTİR ── -->
+<div class="modal-overlay" id="modalChangePass">
+  <div class="modal" style="max-width:380px">
+    <div class="modal-title"><i class="ph ph-key"></i> Şifre Değiştir
+      <button class="modal-close" onclick="closeModal('modalChangePass')"><i class="ph ph-x"></i></button></div>
+    <div class="form-group"><label>Mevcut Şifre</label><input type="password" id="cpOld" autocomplete="current-password"></div>
+    <div class="form-group"><label>Yeni Şifre</label><input type="password" id="cpNew" autocomplete="new-password"></div>
+    <div class="form-group"><label>Yeni Şifre (tekrar)</label><input type="password" id="cpNew2" autocomplete="new-password"></div>
+    <div id="cpError" class="login-error"></div>
+    <div class="modal-footer">
+      <button class="btn-ghost" onclick="closeModal('modalChangePass')">İptal</button>
+      <button class="btn-primary" onclick="submitChangePassword()">Kaydet</button>
+    </div>
+  </div>
+</div>
+
+<!-- ── MODAL: KULLANICI EKLE / DÜZENLE ── -->
+<div class="modal-overlay" id="modalUser">
+  <div class="modal modal-lg">
+    <div class="modal-title"><i class="ph ph-user-plus"></i> <span id="userModalTitle">Kullanıcı Ekle</span>
+      <button class="modal-close" onclick="closeModal('modalUser')"><i class="ph ph-x"></i></button></div>
+    <input type="hidden" id="userEditId">
+    <div class="form-row">
+      <div class="form-group"><label>Kullanıcı Adı *</label><input type="text" id="userUsername" autocomplete="off" placeholder="ör. depocu"></div>
+      <div class="form-group"><label>Ad Soyad</label><input type="text" id="userFullName" placeholder="ör. Ali Yılmaz"></div>
+    </div>
+    <div class="form-row">
+      <div class="form-group"><label>Şifre <span id="userPassHint" style="color:var(--muted);font-weight:400"></span></label><input type="password" id="userPassword" autocomplete="new-password"></div>
+      <div class="form-group"><label>Rol</label><select id="userRole" class="param-inp" onchange="onUserRoleChange()"></select></div>
+    </div>
+    <label class="report-radio" style="margin:2px 0 4px"><input type="checkbox" id="userIsAdmin" onchange="onUserAdminToggle()"> <span>Tam yetkili admin (tüm sahalar + kullanıcı yönetimi)</span></label>
+
+    <div class="divider"></div>
+    <div class="sub-section-title">Modül Yetkileri</div>
+    <div id="userPermGrid" class="user-perm-grid"></div>
+
+    <div class="divider"></div>
+    <div class="sub-section-title">Saha Erişimi</div>
+    <label class="report-radio" style="margin:2px 0 6px"><input type="checkbox" id="userAllSites" onchange="onUserAllSitesToggle()"> <span>Tüm sahalara erişsin</span></label>
+    <div id="userSiteList" class="user-site-list"></div>
+
+    <div class="modal-footer">
+      <label class="report-radio" style="margin-right:auto"><input type="checkbox" id="userActive" checked> <span>Aktif</span></label>
+      <button class="btn-ghost" onclick="closeModal('modalUser')">İptal</button>
+      <button class="btn-primary" onclick="submitUser()">Kaydet</button>
+    </div>
+  </div>
+</div>
+
 <!-- ── TOAST ── -->
 <div class="toast" id="toast"></div>
+
+</div><!-- /appRoot -->
 
 <script>
 const API = '';  // same origin
 
 // ── STATE ─────────────────────────────────────────────────────────────
 const S = {
+  user: null,
   view: 'dashboard',
   sites: [],
   site: null,
@@ -2759,10 +2872,14 @@ async function api(method, path, body) {
   if (body) opts.body = JSON.stringify(body);
   try {
     const r = await fetch(API + path, opts);
+    if (r.status === 401) { showLogin(); return { error: 'auth_required', status: 401 }; }
     if (!r.ok) {
       const txt = await r.text();
       console.error(`API ${method} ${path} → HTTP ${r.status}`, txt.slice(0, 300));
-      return { error: `HTTP ${r.status}` };
+      let msg = `HTTP ${r.status}`;
+      try { const jp = JSON.parse(txt); if (jp.error) msg = jp.error; } catch (e) {}
+      if (r.status === 403) toast(msg || 'Bu işlem için yetkiniz yok', 'error');
+      return { error: msg, status: r.status };
     }
     return await r.json();
   } catch (e) {
@@ -2782,6 +2899,95 @@ function toast(msg, type = 'success') {
   el.className = 'toast ' + type;
   el.style.display = 'block';
   setTimeout(() => el.style.display = 'none', 3000);
+}
+
+// ── KİMLİK DOĞRULAMA / YETKİ ──────────────────────────────────────────
+const PERM_RANK = { none: 0, view: 1, edit: 2 };
+function userCan(module, level = 'view') {
+  const u = S.user; if (!u) return false;
+  if (u.is_admin) return true;
+  const have = (u.permissions || {})[module] || 'none';
+  return (PERM_RANK[have] || 0) >= (PERM_RANK[level] || 0);
+}
+function isAdmin() { return !!(S.user && S.user.is_admin); }
+
+function showLogin() {
+  const ls = document.getElementById('loginScreen');
+  const ar = document.getElementById('appRoot');
+  if (ar) ar.style.display = 'none';
+  if (ls) { ls.style.display = 'flex'; setTimeout(() => { const el = document.getElementById('loginUser'); if (el) el.focus(); }, 50); }
+}
+function hideLogin() {
+  const ls = document.getElementById('loginScreen');
+  const ar = document.getElementById('appRoot');
+  if (ls) ls.style.display = 'none';
+  if (ar) ar.style.display = '';
+}
+async function doLogin(e) {
+  if (e) e.preventDefault();
+  const username = document.getElementById('loginUser').value.trim();
+  const password = document.getElementById('loginPass').value;
+  const errEl = document.getElementById('loginError');
+  const btn = document.getElementById('loginBtn');
+  errEl.textContent = '';
+  if (!username || !password) { errEl.textContent = 'Kullanıcı adı ve şifre gerekli.'; return; }
+  btn.disabled = true; btn.textContent = 'Giriş yapılıyor…';
+  let data = null, ok = false;
+  try {
+    const r = await fetch(API + '/api/auth/login', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username, password })
+    });
+    ok = r.ok; data = await r.json().catch(() => ({}));
+  } catch (err) { data = { error: 'Bağlantı hatası' }; }
+  btn.disabled = false; btn.textContent = 'Giriş Yap';
+  if (!ok) { errEl.textContent = (data && data.error) || 'Giriş başarısız.'; return; }
+  S.user = data.user;
+  document.getElementById('loginPass').value = '';
+  hideLogin();
+  applyUserToUI();
+  navigate('dashboard');
+}
+async function logout() {
+  try { await fetch(API + '/api/auth/logout', { method: 'POST' }); } catch (e) {}
+  S.user = null;
+  showLogin();
+}
+function applyUserToUI() {
+  const u = S.user; if (!u) return;
+  const nm = document.getElementById('userChipName');
+  if (nm) nm.textContent = u.full_name || u.username;
+  document.querySelectorAll('.admin-only').forEach(el => { el.style.display = u.is_admin ? '' : 'none'; });
+}
+async function initApp() {
+  let data = null, ok = false;
+  try { const r = await fetch(API + '/api/auth/me'); ok = r.ok; if (ok) data = await r.json(); }
+  catch (e) {}
+  if (!ok || !data) { showLogin(); return; }
+  S.user = data.user;
+  hideLogin();
+  applyUserToUI();
+  loadDashboard();
+}
+
+function openChangePassword() {
+  document.getElementById('cpOld').value = '';
+  document.getElementById('cpNew').value = '';
+  document.getElementById('cpNew2').value = '';
+  document.getElementById('cpError').textContent = '';
+  openModal('modalChangePass');
+}
+async function submitChangePassword() {
+  const oldp = document.getElementById('cpOld').value;
+  const n1 = document.getElementById('cpNew').value;
+  const n2 = document.getElementById('cpNew2').value;
+  const err = document.getElementById('cpError');
+  err.textContent = '';
+  if (n1.length < 4) { err.textContent = 'Yeni şifre en az 4 karakter olmalı.'; return; }
+  if (n1 !== n2) { err.textContent = 'Yeni şifreler eşleşmiyor.'; return; }
+  const res = await api('POST', '/api/auth/change-password', { old_password: oldp, new_password: n1 });
+  if (res && res.ok) { closeModal('modalChangePass'); toast('<i class="ph ph-check"></i> Şifre güncellendi'); }
+  else { err.textContent = (res && res.error) || 'Şifre güncellenemedi.'; }
 }
 
 function fmt(n, dec = 0) {
@@ -2810,6 +3016,7 @@ function closeModal(id) {
 
 // ── NAVIGATION ────────────────────────────────────────────────────────
 function navigate(view, siteId) {
+  if (view === 'admin' && !isAdmin()) { toast('Bu bölüme erişiminiz yok', 'error'); view = 'dashboard'; }
   S.view = view;
   document.getElementById('viewDashboard').style.display = view === 'dashboard' ? '' : 'none';
   document.getElementById('viewDetail').style.display    = view === 'detail'    ? '' : 'none';
@@ -2948,13 +3155,25 @@ function renderTabs() {
   if (S.modules?.issues)       OPTIONAL_TABS.push({ id: 'issues',       label: 'Konu Takibi'      });
   if (S.modules?.meetings)     OPTIONAL_TABS.push({ id: 'meetings',     label: 'Toplantı Notları' });
   const END_TABS = [{ id: 'reports', label: 'Rapor' }];
-  const allTabs = [...BASE_TABS, ...OPTIONAL_TABS, ...END_TABS];
+  let allTabs = [...BASE_TABS, ...OPTIONAL_TABS, ...END_TABS];
+  // Kullanıcı yetkisine göre sekmeleri filtrele
+  allTabs = allTabs.filter(t => userCan(TAB_PERM[t.id] || t.id, 'view'));
+  // Aktif sekme yetkide yoksa ilk erişilebilir sekmeye geç
+  if (allTabs.length && !allTabs.some(t => t.id === S.tab)) S.tab = allTabs[0].id;
   document.getElementById('detailTabs').innerHTML =
     allTabs.map(t =>
       `<button class="tab${S.tab === t.id ? ' active' : ''}" data-tab="${t.id}" onclick="switchTab('${t.id}')">${t.label}</button>`
     ).join('') +
-    `<button class="tab-mod-btn" onclick="openModulesModal()">Modüller</button>`;
+    (isAdmin() ? `<button class="tab-mod-btn" onclick="openModulesModal()">Modüller</button>` : '');
 }
+
+// Sekme id → yetki modülü eşlemesi
+const TAB_PERM = {
+  summary: 'ozet', parameters: 'parametreler', tasks: 'montaj', bom: 'sevkiyat',
+  finans: 'finans', reports: 'rapor', puantaj: 'puantaj', muhasebe: 'muhasebe',
+  beton: 'beton', makine: 'makine', depo: 'depo', tutanak: 'tutanak',
+  extra_works: 'extra_works', issues: 'issues', meetings: 'meetings',
+};
 
 async function loadTabData(tab) {
   const sid = S.site.id;
@@ -9296,6 +9515,128 @@ async function loadAdmin() {
   const bomSel = document.getElementById('bomSiteSelect');
   bomSel.innerHTML = sites.map(s => `<option value="${s.id}">${s.name}</option>`).join('');
   renderAdminList();
+  if (isAdmin()) {
+    if (!S.roleDefs) S.roleDefs = await api('GET', '/api/roles');
+    S.allUsers = await api('GET', '/api/users');
+    renderUsersList();
+  }
+}
+
+// ── KULLANICI YÖNETİMİ ───────────────────────────────────────────────
+function roleLabelOf(rid) { const r = (S.roleDefs?.roles || []).find(x => x.id === rid); return r ? r.label : rid; }
+function rolePermsOf(rid) { const r = (S.roleDefs?.roles || []).find(x => x.id === rid); return r ? Object.assign({}, r.perms) : {}; }
+
+function renderUsersList() {
+  const list = document.getElementById('adminUserList');
+  if (!list) return;
+  const users = S.allUsers || [];
+  if (!users.length) { list.innerHTML = '<div style="color:var(--muted);font-size:0.85rem">Kullanıcı yok.</div>'; return; }
+  list.innerHTML = users.map(u => {
+    const siteTxt = (u.is_admin || u.site_ids === 'all') ? 'Tüm sahalar' : `${(u.site_ids || []).length} saha`;
+    const modTxt  = u.is_admin ? 'tüm modüller' : Object.values(u.permissions || {}).filter(v => v && v !== 'none').length + ' modül';
+    return `<div class="admin-user-row ${u.is_active ? '' : 'au-inactive'}">
+      <i class="ph ${u.is_admin ? 'ph-shield-star' : 'ph-user'}" style="font-size:1.2rem;color:var(--primary)"></i>
+      <div style="flex:1;min-width:0">
+        <div class="au-name">${u.full_name || u.username} <span style="color:var(--muted);font-weight:400;font-size:0.74rem">@${u.username}</span> ${u.is_active ? '' : '<span style="color:var(--danger);font-size:0.7rem">(pasif)</span>'}</div>
+        <div class="au-meta">${siteTxt} · ${modTxt}</div>
+      </div>
+      <span class="au-role-badge">${roleLabelOf(u.role)}</span>
+      <button class="btn-ghost btn-xs" onclick="openUserModal(${u.id})">Düzenle</button>
+      <button class="btn-danger btn-xs" onclick="deleteUser(${u.id})">Sil</button>
+    </div>`;
+  }).join('');
+}
+
+function buildUserPermGrid(perms) {
+  const mods = S.roleDefs?.modules || [];
+  const levels = S.roleDefs?.levels || [{ id: 'none', label: 'Yok' }, { id: 'view', label: 'Görüntüle' }, { id: 'edit', label: 'Düzenle' }];
+  document.getElementById('userPermGrid').innerHTML = mods.map(m => {
+    const cur = (perms || {})[m.id] || 'none';
+    return `<div class="perm-row"><label>${m.label}</label>
+      <select data-perm="${m.id}">${levels.map(l => `<option value="${l.id}" ${cur === l.id ? 'selected' : ''}>${l.label}</option>`).join('')}</select></div>`;
+  }).join('');
+}
+function buildUserSiteList(selectedIds) {
+  const sel = new Set((selectedIds || []).map(Number));
+  document.getElementById('userSiteList').innerHTML = (S.sites || []).map(s =>
+    `<label class="user-site-chk"><input type="checkbox" class="user-site-cb" value="${s.id}" ${sel.has(s.id) ? 'checked' : ''}> ${s.name}</label>`
+  ).join('') || '<div style="color:var(--muted);font-size:0.8rem">Saha yok.</div>';
+}
+
+function openUserModal(id) {
+  const u = id ? (S.allUsers || []).find(x => x.id === id) : null;
+  document.getElementById('userModalTitle').textContent = u ? 'Kullanıcı Düzenle' : 'Kullanıcı Ekle';
+  document.getElementById('userEditId').value = id || '';
+  const un = document.getElementById('userUsername');
+  un.value = u ? u.username : ''; un.disabled = !!u;
+  document.getElementById('userFullName').value = u ? (u.full_name || '') : '';
+  document.getElementById('userPassword').value = '';
+  document.getElementById('userPassHint').textContent = u ? '(boş = değişmez)' : '*';
+  document.getElementById('userActive').checked = u ? !!u.is_active : true;
+  document.getElementById('userIsAdmin').checked = u ? !!u.is_admin : false;
+  const sel = document.getElementById('userRole');
+  sel.innerHTML = (S.roleDefs?.roles || []).map(r => `<option value="${r.id}">${r.label}</option>`).join('');
+  sel.value = u ? (u.role || 'custom') : 'engineer';
+  buildUserPermGrid(u ? (u.permissions || {}) : rolePermsOf(sel.value));
+  document.getElementById('userAllSites').checked = u ? (u.site_ids === 'all') : false;
+  buildUserSiteList(u && u.site_ids !== 'all' ? (u.site_ids || []) : []);
+  onUserAdminToggle();
+  openModal('modalUser');
+}
+function onUserRoleChange() {
+  const rid = document.getElementById('userRole').value;
+  if (rid === 'admin') document.getElementById('userIsAdmin').checked = true;
+  else if (rid !== 'custom') document.getElementById('userIsAdmin').checked = false;
+  if (rid !== 'custom') buildUserPermGrid(rolePermsOf(rid));
+  onUserAdminToggle();
+}
+function onUserAdminToggle() {
+  const admin = document.getElementById('userIsAdmin').checked;
+  const grid = document.getElementById('userPermGrid');
+  grid.style.opacity = admin ? 0.35 : 1; grid.style.pointerEvents = admin ? 'none' : '';
+  if (admin) { document.getElementById('userAllSites').checked = true; }
+  onUserAllSitesToggle();
+}
+function onUserAllSitesToggle() {
+  const all = document.getElementById('userAllSites').checked;
+  const sl = document.getElementById('userSiteList');
+  sl.style.opacity = all ? 0.35 : 1; sl.style.pointerEvents = all ? 'none' : '';
+}
+async function submitUser() {
+  const id = document.getElementById('userEditId').value;
+  const username = document.getElementById('userUsername').value.trim().toLowerCase();
+  const password = document.getElementById('userPassword').value;
+  if (!username) { toast('Kullanıcı adı zorunlu', 'error'); return; }
+  if (!id && !password) { toast('Yeni kullanıcı için şifre zorunlu', 'error'); return; }
+  const permissions = {};
+  document.querySelectorAll('#userPermGrid select[data-perm]').forEach(s => { if (s.value !== 'none') permissions[s.dataset.perm] = s.value; });
+  const allSites = document.getElementById('userAllSites').checked;
+  const body = {
+    full_name: document.getElementById('userFullName').value.trim(),
+    role: document.getElementById('userRole').value,
+    is_admin: document.getElementById('userIsAdmin').checked,
+    is_active: document.getElementById('userActive').checked,
+    permissions,
+    site_ids: allSites ? 'all' : Array.from(document.querySelectorAll('.user-site-cb:checked')).map(c => parseInt(c.value)),
+  };
+  if (password) body.password = password;
+  let res;
+  if (id) res = await api('PUT', `/api/users/${id}`, body);
+  else { body.username = username; res = await api('POST', '/api/users', body); }
+  if (res && (res.ok || res.id)) {
+    closeModal('modalUser');
+    S.allUsers = await api('GET', '/api/users');
+    renderUsersList();
+    toast(`<i class="ph ph-check"></i> ${id ? 'Kullanıcı güncellendi' : 'Kullanıcı eklendi'}`);
+  } else { toast((res && res.error) || 'Kayıt hatası', 'error'); }
+}
+async function deleteUser(id) {
+  if (S.user && id === S.user.id) { toast('Kendi hesabınızı silemezsiniz', 'error'); return; }
+  const u = (S.allUsers || []).find(x => x.id === id);
+  if (!confirm(`"${u ? u.username : 'Kullanıcı'}" silinecek. Emin misiniz?`)) return;
+  const res = await api('DELETE', `/api/users/${id}`);
+  if (res && res.ok) { S.allUsers = await api('GET', '/api/users'); renderUsersList(); toast('<i class="ph ph-check"></i> Kullanıcı silindi'); }
+  else { toast((res && res.error) || 'Silme hatası', 'error'); }
 }
 
 function renderAdminList() {
@@ -9411,7 +9752,7 @@ function downloadTemplate() {
 }
 
 // ── INIT ─────────────────────────────────────────────────────────────
-loadDashboard();
+initApp();
 </script>
 </body>
 </html>
