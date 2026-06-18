@@ -355,8 +355,12 @@ tr:hover td{background:rgba(59,130,246,0.04)}
 .report-list{display:flex;flex-direction:column;gap:10px}
 .report-card{background:linear-gradient(180deg, rgba(15,23,42,0.88), rgba(15,23,42,0.72));border:1px solid rgba(148,163,184,0.16);border-radius:var(--radius);padding:18px 20px;box-shadow:0 12px 28px rgba(2,6,23,0.18)}
 .report-card-top{display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:14px;gap:12px}
+.report-card-left{display:flex;align-items:flex-start;gap:10px;min-width:0}
+.report-collapse{background:none;border:1px solid var(--border);color:var(--text2);cursor:pointer;width:28px;height:28px;border-radius:7px;display:flex;align-items:center;justify-content:center;flex-shrink:0;transition:all 0.15s;font-size:0.9rem}
+.report-collapse:hover{border-color:var(--primary-brd);color:var(--primary);background:var(--primary-dim)}
 .report-date{font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:0.95rem;color:var(--text)}
-.report-actions{display:flex;gap:8px}
+.report-actions{display:flex;gap:8px;align-items:center}
+.report-del-btn:hover{color:var(--danger);border-color:var(--danger)}
 .report-meta{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
 .report-pill{display:inline-flex;align-items:center;gap:6px;padding:6px 10px;border-radius:999px;border:1px solid rgba(148,163,184,0.16);background:rgba(15,23,42,0.46);font-size:0.72rem;color:var(--text2)}
 .report-pill strong{color:var(--text)}
@@ -9093,6 +9097,10 @@ function getReportModuleLabel(id) {
     beton: 'Beton',
     makine: 'Makine',
     depo: 'Depo',
+    tutanak: 'Tutanak',
+    extra_works: 'Ekstra İşler',
+    issues: 'Konu Takibi',
+    meetings: 'Toplantı Notları',
   };
   return labels[id] || id;
 }
@@ -9120,29 +9128,39 @@ function renderReportsTab() {
     </div>
     <div class="report-list">
       ${!reports.length ? `<div class="report-empty">Henüz rapor girilmedi.</div>` :
-        reports.map(r => `
+        reports.map((r, idx) => {
+          const collapsed = idx !== 0;          // en güncel açık, diğerleri kapalı
+          const key = r.report_date;
+          return `
           <div class="report-card">
             <div class="report-card-top">
-              <div>
-                <div class="report-date">${fmtDate(r.report_date)}</div>
-                <div class="report-meta">
-                  <span class="report-pill"><strong>Hava</strong> ${weatherIcon(r.weather)}</span>
-                  <span class="report-pill"><strong>Durum</strong> ${r.worked ? 'Çalışma vardı' : 'Çalışma yok'}</span>
-                  ${r.worked
-                    ? `<span class="report-pill"><strong>Saat</strong> ${formatWorkHours(r.work_start, r.work_end)}</span>`
-                    : (r.no_work_reason ? `<span class="report-pill"><strong>Sebep</strong> ${r.no_work_reason}</span>` : '')}
+              <div class="report-card-left">
+                <button class="report-collapse" onclick="toggleReportBody('${key}')" title="Aç / Kapat">
+                  <i class="ph ph-caret-${collapsed ? 'right' : 'down'}" id="repChev_${key}"></i>
+                </button>
+                <div>
+                  <div class="report-date">${fmtDate(r.report_date)}</div>
+                  <div class="report-meta">
+                    <span class="report-pill"><strong>Hava</strong> ${weatherIcon(r.weather)}</span>
+                    <span class="report-pill"><strong>Durum</strong> ${r.worked ? 'Çalışma vardı' : 'Çalışma yok'}</span>
+                    ${r.worked
+                      ? `<span class="report-pill"><strong>Saat</strong> ${formatWorkHours(r.work_start, r.work_end)}</span>`
+                      : (r.no_work_reason ? `<span class="report-pill"><strong>Sebep</strong> ${r.no_work_reason}</span>` : '')}
+                  </div>
                 </div>
               </div>
               <div class="report-actions">
-                <button class="btn-ghost btn-xs" onclick="openReportModal('${r.report_date}')">Düzenle</button>
-                <a href="/api/sites/${S.site.id}/report/docx?date=${r.report_date}" target="_blank">
+                <button class="btn-ghost btn-xs" onclick="openReportModal('${key}')">Düzenle</button>
+                <a href="/api/sites/${S.site.id}/report/docx?date=${key}" target="_blank">
                   <button class="btn-primary btn-xs"><i class="ph ph-file-doc"></i> Word</button>
                 </a>
-                <a href="/api/sites/${S.site.id}/report/pdf?date=${r.report_date}" target="_blank">
+                <a href="/api/sites/${S.site.id}/report/pdf?date=${key}" target="_blank">
                   <button class="btn-ghost btn-xs"><i class="ph ph-file-pdf"></i> PDF</button>
                 </a>
+                <button class="btn-ghost btn-xs report-del-btn" onclick="deleteReport('${key}')" title="Raporu sil"><i class="ph ph-trash"></i></button>
               </div>
             </div>
+            <div class="report-body" id="reportBody_${key}" ${collapsed ? 'style="display:none"' : ''}>
             ${(r.selected_modules || []).length ? `
               <div class="report-modules">
                 ${(r.selected_modules || []).map(m => `<span class="report-module-chip">${getReportModuleLabel(m)}</span>`).join('')}
@@ -9174,8 +9192,9 @@ function renderReportsTab() {
                 </div>
               `).join('') : `<div class="report-empty">Bu raporda gösterilecek modül seçilmemiş.</div>`}
             </div>
+            </div>
           </div>
-        `).join('')}
+        `; }).join('')}
     </div>
   `;
 }
@@ -9245,6 +9264,29 @@ async function submitReport() {
   S.reportModuleOptions = Array.isArray(reportData?.available_modules) ? reportData.available_modules : [];
   renderReportsTab();
   toast('Rapor kaydedildi');
+}
+
+function toggleReportBody(key) {
+  const body = document.getElementById('reportBody_' + key);
+  const chev = document.getElementById('repChev_' + key);
+  if (!body) return;
+  const open = body.style.display !== 'none';
+  body.style.display = open ? 'none' : '';
+  if (chev) chev.className = 'ph ph-caret-' + (open ? 'right' : 'down');
+}
+
+async function deleteReport(key) {
+  if (!confirm(fmtDate(key) + ' tarihli rapor silinecek. Emin misiniz?')) return;
+  const res = await api('DELETE', `/api/sites/${S.site.id}/reports/${key}`);
+  if (res && res.ok) {
+    const reportData = await api('GET', `/api/sites/${S.site.id}/reports`);
+    S.reports = Array.isArray(reportData?.reports) ? reportData.reports : [];
+    S.reportModuleOptions = Array.isArray(reportData?.available_modules) ? reportData.available_modules : [];
+    renderReportsTab();
+    toast('<i class="ph ph-check"></i> Rapor silindi');
+  } else {
+    toast('Silme hatası', 'error');
+  }
 }
 
 // ── ADMIN ─────────────────────────────────────────────────────────────

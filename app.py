@@ -2289,6 +2289,18 @@ def add_report(sid):
     conn.close()
     return jsonify({'ok': True, 'id': report_id})
 
+@app.route('/api/sites/<int:sid>/reports/<date>', methods=['DELETE'])
+def delete_report(sid, date):
+    conn = get_db()
+    c = conn.cursor()
+    row = c.execute('SELECT id FROM daily_reports WHERE site_id=? AND report_date=?', (sid, date)).fetchone()
+    if row:
+        c.execute('DELETE FROM daily_materials WHERE report_id=?', (row['id'],))
+        c.execute('DELETE FROM daily_reports WHERE id=?', (row['id'],))
+        conn.commit()
+    conn.close()
+    return jsonify({'ok': True})
+
 # ─── PDF REPORT ────────────────────────────────────────────────────────
 
 @app.route('/api/sites/<int:sid>/report/pdf')
