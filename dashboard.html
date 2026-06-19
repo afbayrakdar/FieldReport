@@ -432,7 +432,7 @@ tr:hover td{background:rgba(59,130,246,0.04)}
 .form-title{font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:0.95rem;color:var(--text);margin-bottom:18px}
 .form-group{margin-bottom:14px}
 label{display:block;font-size:0.74rem;font-weight:600;color:var(--text2);margin-bottom:6px}
-input[type=text],input[type=number],input[type=date],input[type=time],select,textarea{
+input[type=text],input[type=number],input[type=date],input[type=time],input[type=password],input[type=email],select,textarea{
   width:100%;
   background:rgba(11,25,41,0.60);
   border:1px solid rgba(255,255,255,0.09);
@@ -443,6 +443,13 @@ input:focus,select:focus,textarea:focus{
   border-color:rgba(59,130,246,0.6);
   background:rgba(11,25,41,0.80);
   box-shadow:0 0 0 3px rgba(59,130,246,0.12);
+}
+/* Tarayıcı otomatik-doldurma koyu temayı ezmesin */
+input:-webkit-autofill,input:-webkit-autofill:hover,input:-webkit-autofill:focus{
+  -webkit-text-fill-color:var(--text);
+  caret-color:var(--text);
+  -webkit-box-shadow:0 0 0 1000px rgba(11,25,41,0.92) inset;
+  transition:background-color 9999s ease-in-out 0s;
 }
 .form-row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 .admin-site-list{display:flex;flex-direction:column;gap:10px}
@@ -1253,8 +1260,8 @@ input:focus,select:focus,textarea:focus{
     </div>
   </div>
   <button class="nav-btn active" id="navDash"    onclick="navigate('dashboard')">Dashboard</button>
-  <button class="nav-btn admin-only" id="navAdmin"   onclick="navigate('admin')">Yönetim</button>
-  <button class="btn-primary header-new admin-only" onclick="openSiteModal()">+ Yeni Saha</button>
+  <button class="nav-btn admin-only" id="navAdmin"   onclick="navigate('admin')" style="display:none">Yönetim</button>
+  <button class="btn-primary header-new admin-only" onclick="openSiteModal()" style="display:none">+ Yeni Saha</button>
   <div style="display:flex;align-items:center;gap:8px;margin-left:auto">
     <span class="user-chip" id="userChip" onclick="openChangePassword()" title="Şifre değiştir" style="cursor:pointer"><i class="ph ph-user-circle"></i> <span id="userChipName">—</span></span>
     <button class="btn-ghost btn-sm" onclick="logout()" title="Çıkış"><i class="ph ph-sign-out"></i></button>
@@ -2878,7 +2885,8 @@ async function api(method, path, body) {
       console.error(`API ${method} ${path} → HTTP ${r.status}`, txt.slice(0, 300));
       let msg = `HTTP ${r.status}`;
       try { const jp = JSON.parse(txt); if (jp.error) msg = jp.error; } catch (e) {}
-      if (r.status === 403) toast(msg || 'Bu işlem için yetkiniz yok', 'error');
+      // 403 sadece yazma işlemlerinde uyarı versin; arka plan GET'leri sessiz kalsın
+      if (r.status === 403 && method !== 'GET') toast(msg || 'Bu işlem için yetkiniz yok', 'error');
       return { error: msg, status: r.status };
     }
     return await r.json();
@@ -3090,6 +3098,9 @@ function renderDashboard() {
 
 // ── DETAIL ────────────────────────────────────────────────────────────
 async function loadDetail(siteId) {
+  // Yüklenirken eski sekmeleri temizle (yetkisiz sekmenin bir an görünmesini önler)
+  document.getElementById('detailTabs').innerHTML = '';
+  document.getElementById('tabContent').innerHTML = '<div class="loader">Yükleniyor…</div>';
   S.workItems = null; S.bom = []; S.shipments = []; S.reports = []; S.reportModuleOptions = []; S.puantaj = null;
   [S.site, S.bom, S.workItems, S.modules] = await Promise.all([
     api('GET', `/api/sites/${siteId}`),
@@ -3098,8 +3109,8 @@ async function loadDetail(siteId) {
     api('GET', `/api/sites/${siteId}/modules`),
   ]);
   renderDetailHero();
+  S.tab = 'summary';      // varsayılan; yetki yoksa renderTabs ilk erişilebilir sekmeye geçirir
   renderTabs();
-  S.tab = 'summary';
   await loadTabData(S.tab);
 }
 
@@ -3120,6 +3131,8 @@ function renderDetailHero() {
 }
 
 async function switchTab(tab) {
+  // Yetki bariyeri: yetkisiz sekme (eski/kaçak buton tıklansa bile) yüklenmez
+  if (!userCan(TAB_PERM[tab] || tab, 'view')) { toast('Bu modül için yetkiniz yok', 'error'); return; }
   // Parametreler sekmesinden çıkarken 3B panel render döngüsünü durdur
   if (tab !== 'parameters' && S._panelViewer) {
     try { S._panelViewer.dispose(); } catch (e) {}
