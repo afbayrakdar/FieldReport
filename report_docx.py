@@ -328,9 +328,9 @@ def _meta_table(doc, rows):
 
 
 # ── Veri toplama ────────────────────────────────────────────────────────
-def _gather(conn, sid, date):
+def _gather(conn, sid, date, report_row=None):
     site = conn.execute('SELECT * FROM sites WHERE id=?', (sid,)).fetchone()
-    report = conn.execute(
+    report = report_row if report_row is not None else conn.execute(
         'SELECT * FROM daily_reports WHERE site_id=? AND report_date=?', (sid, date)
     ).fetchone()
 
@@ -932,8 +932,8 @@ _MODULE_TITLES = {
 
 
 # ── Ana üretici ─────────────────────────────────────────────────────────
-def build_report_docx(conn, sid, date, module_summaries, get_weather_icon_path_fn=None):
-    data = _gather(conn, sid, date)
+def build_report_docx(conn, sid, date, module_summaries, get_weather_icon_path_fn=None, report_row=None, title=''):
+    data = _gather(conn, sid, date, report_row=report_row)
     site = data['site']
     report = data['report']
 
@@ -990,7 +990,9 @@ def build_report_docx(conn, sid, date, module_summaries, get_weather_icon_path_f
     _para(doc, site['name'], size=22, bold=True, color=C_DARKTX,
           space_before=12, space_after=2)
     _para(doc, f"Günlük Saha Raporu  ·  {date_label}", size=12,
-          color=C_BLUE, bold=True, space_after=10)
+          color=C_BLUE, bold=True, space_after=(2 if title else 10))
+    if title:
+        _para(doc, title, size=12, bold=True, color=C_DARKTX, space_after=10)
 
     # Meta tablo (hava durumu burada DEĞİL — aşağıda ayrı şık satırda)
     meta_rows = [

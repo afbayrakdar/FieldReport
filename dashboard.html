@@ -384,6 +384,7 @@ tr:hover td{background:rgba(59,130,246,0.04)}
 .report-date{font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:0.95rem;color:var(--text)}
 .report-actions{display:flex;gap:8px;align-items:center}
 .report-del-btn:hover{color:var(--danger);border-color:var(--danger)}
+.report-title-badge{display:inline-block;font-size:0.72rem;font-weight:700;color:var(--primary);background:var(--primary-dim);border:1px solid var(--primary-brd);padding:2px 9px;border-radius:999px;margin-left:8px;vertical-align:middle}
 .report-meta{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
 .report-pill{display:inline-flex;align-items:center;gap:6px;padding:6px 10px;border-radius:999px;border:1px solid rgba(148,163,184,0.16);background:rgba(15,23,42,0.46);font-size:0.72rem;color:var(--text2)}
 .report-pill strong{color:var(--text)}
@@ -1510,12 +1511,19 @@ input:-webkit-autofill,input:-webkit-autofill:hover,input:-webkit-autofill:focus
 <div class="modal-overlay" id="modalReport">
   <div class="modal modal-lg">
     <div class="modal-title">
-      Günlük Rapor Gir
+      <span id="reportModalTitle">Rapor Gir</span>
       <button class="modal-close" onclick="closeModal('modalReport')"><i class="ph ph-x"></i></button>
     </div>
-    <div class="form-group">
-      <label>Tarih</label>
-      <input type="date" id="reportDate">
+    <input type="hidden" id="reportEditId">
+    <div class="form-row">
+      <div class="form-group">
+        <label>Tarih</label>
+        <input type="date" id="reportDate">
+      </div>
+      <div class="form-group">
+        <label>Başlık / Alıcı <span style="color:var(--muted);font-weight:400">(opsiyonel)</span></label>
+        <input type="text" id="reportTitle" placeholder="ör. Alt Taşeron Raporu">
+      </div>
     </div>
     <div class="form-group">
       <label>Hava Durumu</label>
@@ -9362,7 +9370,8 @@ function renderReportsTab() {
       ${!reports.length ? `<div class="report-empty">Henüz rapor girilmedi.</div>` :
         reports.map((r, idx) => {
           const collapsed = idx !== 0;          // en güncel açık, diğerleri kapalı
-          const key = r.report_date;
+          const key = r.id;
+          const titleHtml = r.title ? `<span class="report-title-badge">${r.title}</span>` : '';
           return `
           <div class="report-card">
             <div class="report-card-top">
@@ -9371,7 +9380,7 @@ function renderReportsTab() {
                   <i class="ph ph-caret-${collapsed ? 'right' : 'down'}" id="repChev_${key}"></i>
                 </button>
                 <div>
-                  <div class="report-date">${fmtDate(r.report_date)}</div>
+                  <div class="report-date">${fmtDate(r.report_date)} ${titleHtml}</div>
                   <div class="report-meta">
                     <span class="report-pill"><strong>Hava</strong> ${weatherIcon(r.weather)}</span>
                     <span class="report-pill"><strong>Durum</strong> ${r.worked ? 'Çalışma vardı' : 'Çalışma yok'}</span>
@@ -9382,14 +9391,14 @@ function renderReportsTab() {
                 </div>
               </div>
               <div class="report-actions">
-                <button class="btn-ghost btn-xs" onclick="openReportModal('${key}')">Düzenle</button>
-                <a href="/api/sites/${S.site.id}/report/docx?date=${key}" target="_blank">
+                <button class="btn-ghost btn-xs" onclick="openReportModal(${key})">Düzenle</button>
+                <a href="/api/sites/${S.site.id}/report/docx?report_id=${key}" target="_blank">
                   <button class="btn-primary btn-xs"><i class="ph ph-file-doc"></i> Word</button>
                 </a>
-                <a href="/api/sites/${S.site.id}/report/pdf?date=${key}" target="_blank">
+                <a href="/api/sites/${S.site.id}/report/pdf?report_id=${key}" target="_blank">
                   <button class="btn-ghost btn-xs"><i class="ph ph-file-pdf"></i> PDF</button>
                 </a>
-                <button class="btn-ghost btn-xs report-del-btn" onclick="deleteReport('${key}')" title="Raporu sil"><i class="ph ph-trash"></i></button>
+                <button class="btn-ghost btn-xs report-del-btn" onclick="deleteReport(${key})" title="Raporu sil"><i class="ph ph-trash"></i></button>
               </div>
             </div>
             <div class="report-body" id="reportBody_${key}" ${collapsed ? 'style="display:none"' : ''}>
@@ -9431,10 +9440,12 @@ function renderReportsTab() {
   `;
 }
 
-function openReportModal(prefillDate) {
-  document.getElementById('reportDate').value = prefillDate || today();
-
-  const existing = prefillDate ? S.reports.find(r => r.report_date === prefillDate) : null;
+function openReportModal(reportId) {
+  const existing = reportId ? (S.reports || []).find(r => r.id === reportId) : null;
+  document.getElementById('reportModalTitle').textContent = existing ? 'Raporu Düzenle' : 'Yeni Rapor';
+  document.getElementById('reportEditId').value = existing ? existing.id : '';
+  document.getElementById('reportDate').value = existing ? existing.report_date : today();
+  document.getElementById('reportTitle').value = existing ? (existing.title || '') : '';
   initWeatherPicker(existing?.weather || '');
   document.getElementById('repWorkStart').value    = existing?.work_start || '';
   document.getElementById('repWorkEnd').value      = existing?.work_end || '';
@@ -9470,6 +9481,8 @@ async function submitReport() {
   const date = document.getElementById('reportDate').value;
   if (!date) { toast('Tarih zorunlu', 'error'); return; }
 
+  const editId = document.getElementById('reportEditId').value;
+  const title = document.getElementById('reportTitle').value.trim();
   const worked = document.querySelector('input[name="repWorked"]:checked')?.value !== 'no';
   const weather = document.getElementById('repWeather').value.trim();
   const work_start = document.getElementById('repWorkStart').value;
@@ -9480,15 +9493,14 @@ async function submitReport() {
   if (!selected_modules.length) { toast('En az bir modül seçin', 'error'); return; }
   if (!worked && !no_work_reason) { toast('Çalışma olmadıysa sebep girin', 'error'); return; }
 
-  await api('POST', `/api/sites/${S.site.id}/reports`, {
-    report_date: date,
-    weather,
-    worked,
-    no_work_reason,
+  const body = {
+    report_date: date, title, weather, worked, no_work_reason,
     work_start: worked ? work_start : '',
     work_end: worked ? work_end : '',
     selected_modules
-  });
+  };
+  if (editId) body.id = parseInt(editId);
+  await api('POST', `/api/sites/${S.site.id}/reports`, body);
 
   closeModal('modalReport');
   const reportData = await api('GET', `/api/sites/${S.site.id}/reports`);
@@ -9507,9 +9519,11 @@ function toggleReportBody(key) {
   if (chev) chev.className = 'ph ph-caret-' + (open ? 'right' : 'down');
 }
 
-async function deleteReport(key) {
-  if (!confirm(fmtDate(key) + ' tarihli rapor silinecek. Emin misiniz?')) return;
-  const res = await api('DELETE', `/api/sites/${S.site.id}/reports/${key}`);
+async function deleteReport(id) {
+  const r = (S.reports || []).find(x => x.id === id);
+  const lbl = r ? (fmtDate(r.report_date) + (r.title ? ' · ' + r.title : '')) : 'Bu';
+  if (!confirm(`${lbl} raporu silinecek. Emin misiniz?`)) return;
+  const res = await api('DELETE', `/api/sites/${S.site.id}/reports/${id}`);
   if (res && res.ok) {
     const reportData = await api('GET', `/api/sites/${S.site.id}/reports`);
     S.reports = Array.isArray(reportData?.reports) ? reportData.reports : [];

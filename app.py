@@ -298,6 +298,7 @@ def init_db():
             id          INTEGER PRIMARY KEY AUTOINCREMENT,
             site_id     INTEGER NOT NULL,
             report_date TEXT    NOT NULL,
+            title       TEXT    DEFAULT '',
             footings    INTEGER DEFAULT 0,
             ag_cable    REAL    DEFAULT 0,
             og_cable    REAL    DEFAULT 0,
@@ -778,6 +779,8 @@ def migrate_db():
     if 'departure_date' not in mak_a_cols:
         conn.execute("ALTER TABLE makine_assets ADD COLUMN departure_date TEXT DEFAULT ''")
     mak_d_cols = [r[1] for r in conn.execute("PRAGMA table_info(makine_asset_days)").fetchall()]
+    if 'overtime_hours' not in mak_d_cols:
+        conn.execute("ALTER TABLE makine_asset_days ADD COLUMN overtime_hours REAL DEFAULT 0")
     if 'downtime_hours' not in mak_d_cols:
         conn.execute("ALTER TABLE makine_asset_days ADD COLUMN downtime_hours REAL DEFAULT 0")
     if 'downtime_reason' not in mak_d_cols:
@@ -839,6 +842,11 @@ def migrate_db():
     site_cols2 = [r[1] for r in conn.execute("PRAGMA table_info(sites)").fetchall()]
     if 'system_type' not in site_cols2:
         conn.execute("ALTER TABLE sites ADD COLUMN system_type TEXT DEFAULT 'fixed'")
+
+    # Rapor başlığı/alıcı (günde birden çok rapor için)
+    rep_cols = [r[1] for r in conn.execute("PRAGMA table_info(daily_reports)").fetchall()]
+    if 'title' not in rep_cols:
+        conn.execute("ALTER TABLE daily_reports ADD COLUMN title TEXT DEFAULT ''")
 
     # Tracker sahalarda 'Tracker Parts' kovasındaki kalemleri adına göre yeniden grupla
     # (eski kodla yüklenmiş BOM'lar için). Idempotent: yalnız 'Tracker Parts' kovasına bakar,
@@ -2582,16 +2590,20 @@ def add_report(sid):
     no_work_reason = (d.get('no_work_reason') or '').strip()
     work_start = (d.get('work_start') or '').strip() if worked else ''
     work_end = (d.get('work_end') or '').strip() if worked else ''
+    title = (d.get('title') or '').strip()
     conn = get_db()
     c = conn.cursor()
-    existing = c.execute('SELECT id FROM daily_reports WHERE site_id=? AND report_date=?',
-                         (sid, d['report_date'])).fetchone()
+    # id gelirse o rapor düzenlenir; gelmezse aynı güne bile olsa YENİ rapor eklenir
+    edit_id = d.get('id')
+    existing = None
+    if edit_id:
+        existing = c.execute('SELECT id FROM daily_reports WHERE id=? AND site_id=?', (edit_id, sid)).fetchone()
     if existing:
         c.execute('''UPDATE daily_reports
-                     SET footings=?, ag_cable=?, og_cable=?, workers=?, foremen=?, notes=?,
+                     SET report_date=?, title=?, footings=?, ag_cable=?, og_cable=?, workers=?, foremen=?, notes=?,
                          weather=?, worked=?, no_work_reason=?, work_start=?, work_end=?, selected_modules=?
                      WHERE id=?''',
-                  (d.get('footings', 0), d.get('ag_cable', 0), d.get('og_cable', 0),
+                  (d['report_date'], title, d.get('footings', 0), d.get('ag_cable', 0), d.get('og_cable', 0),
                    d.get('workers', 0), d.get('foremen', 0), d.get('notes', ''),
                    (d.get('weather') or '').strip(), worked, no_work_reason,
                    work_start, work_end, json.dumps(selected_modules, ensure_ascii=False), existing['id']))
@@ -2599,10 +2611,10 @@ def add_report(sid):
         c.execute('DELETE FROM daily_materials WHERE report_id=?', (report_id,))
     else:
         c.execute('''INSERT INTO daily_reports
-                     (site_id, report_date, footings, ag_cable, og_cable, workers, foremen, notes,
+                     (site_id, report_date, title, footings, ag_cable, og_cable, workers, foremen, notes,
                       weather, worked, no_work_reason, work_start, work_end, selected_modules)
-                     VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)''',
-                  (sid, d['report_date'], d.get('footings', 0), d.get('ag_cable', 0),
+                     VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)''',
+                  (sid, d['report_date'], title, d.get('footings', 0), d.get('ag_cable', 0),
                    d.get('og_cable', 0), d.get('workers', 0), d.get('foremen', 0), d.get('notes', ''),
                    (d.get('weather') or '').strip(), worked, no_work_reason,
                    work_start, work_end, json.dumps(selected_modules, ensure_ascii=False)))
@@ -2615,11 +2627,11 @@ def add_report(sid):
     conn.close()
     return jsonify({'ok': True, 'id': report_id})
 
-@app.route('/api/sites/<int:sid>/reports/<date>', methods=['DELETE'])
-def delete_report(sid, date):
+@app.route('/api/sites/<int:sid>/reports/<int:rid>', methods=['DELETE'])
+def delete_report(sid, rid):
     conn = get_db()
     c = conn.cursor()
-    row = c.execute('SELECT id FROM daily_reports WHERE site_id=? AND report_date=?', (sid, date)).fetchone()
+    row = c.execute('SELECT id FROM daily_reports WHERE id=? AND site_id=?', (rid, sid)).fetchone()
     if row:
         c.execute('DELETE FROM daily_materials WHERE report_id=?', (row['id'],))
         c.execute('DELETE FROM daily_reports WHERE id=?', (row['id'],))
@@ -2631,14 +2643,22 @@ def delete_report(sid, date):
 
 @app.route('/api/sites/<int:sid>/report/pdf')
 def pdf_report(sid):
-    date = request.args.get('date', datetime.now().strftime('%Y-%m-%d'))
     conn = get_db()
     site = conn.execute('SELECT * FROM sites WHERE id=?', (sid,)).fetchone()
     if not site:
         conn.close()
         return jsonify({'error': 'Bulunamadi'}), 404
 
-    report = conn.execute('SELECT * FROM daily_reports WHERE site_id=? AND report_date=?', (sid, date)).fetchone()
+    report_id = request.args.get('report_id')
+    report = None
+    if report_id:
+        report = conn.execute('SELECT * FROM daily_reports WHERE id=? AND site_id=?', (report_id, sid)).fetchone()
+    if report:
+        date = report['report_date']
+    else:
+        date = request.args.get('date', datetime.now().strftime('%Y-%m-%d'))
+        report = conn.execute('SELECT * FROM daily_reports WHERE site_id=? AND report_date=? ORDER BY id LIMIT 1',
+                              (sid, date)).fetchone()
     selected_modules = parse_selected_modules(safe_report_value(report, 'selected_modules', '[]'))
     module_summaries = build_report_module_summaries(conn, sid, date, selected_modules)
     conn.close()
@@ -3072,27 +3092,35 @@ def pdf_report(sid):
 def docx_report(sid):
     """Word (.docx) günlük saha raporu — FieldPunch tarzı yeniden tasarım."""
     from report_docx import build_report_docx
-    date = request.args.get('date', datetime.now().strftime('%Y-%m-%d'))
     conn = get_db()
     site = conn.execute('SELECT * FROM sites WHERE id=?', (sid,)).fetchone()
     if not site:
         conn.close()
         return jsonify({'error': 'Bulunamadi'}), 404
-    report = conn.execute(
-        'SELECT * FROM daily_reports WHERE site_id=? AND report_date=?', (sid, date)
-    ).fetchone()
+    report_id = request.args.get('report_id')
+    report = None
+    if report_id:
+        report = conn.execute('SELECT * FROM daily_reports WHERE id=? AND site_id=?', (report_id, sid)).fetchone()
+    if report:
+        date = report['report_date']
+    else:
+        date = request.args.get('date', datetime.now().strftime('%Y-%m-%d'))
+        report = conn.execute('SELECT * FROM daily_reports WHERE site_id=? AND report_date=? ORDER BY id LIMIT 1',
+                              (sid, date)).fetchone()
     selected_modules = parse_selected_modules(safe_report_value(report, 'selected_modules', '[]'))
     module_summaries = build_report_module_summaries(conn, sid, date, selected_modules)
+    title = safe_report_value(report, 'title', '') or ''
     try:
-        docx_bytes = build_report_docx(conn, sid, date, module_summaries, get_weather_icon_path)
+        docx_bytes = build_report_docx(conn, sid, date, module_summaries, get_weather_icon_path, report_row=report, title=title)
     finally:
         conn.close()
     safe_name = tr(site['name']).replace(' ', '_')
+    tsuf = ('_' + tr(title).replace(' ', '_')) if title else ''
     return send_file(
         io.BytesIO(docx_bytes),
         mimetype='application/vnd.openxmlformats-officedocument.wordprocessingml.document',
         as_attachment=True,
-        download_name=f"rapor_{safe_name}_{date}.docx",
+        download_name=f"rapor_{safe_name}_{date}{tsuf}.docx",
     )
 
 # ─── FİNANS ────────────────────────────────────────────────────────────
