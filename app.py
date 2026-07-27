@@ -893,6 +893,18 @@ def migrate_db():
                              (tsid, sec_id, name, itype, qty))
         conn.execute("UPDATE sites SET montaj_seed_v2=1 WHERE id=?", (tsid,))
 
+    # Tekrar eden iş kalemlerini temizle (Ayak→Kolon dönüşümü + varsayılan ekleme
+    # sırasından oluşabilen çiftler). İlerlemesi (actual_qty) en yüksek kopya korunur.
+    dups = conn.execute('''SELECT site_id, section_id, item_name FROM work_items
+                           GROUP BY site_id, section_id, item_name HAVING COUNT(*) > 1''').fetchall()
+    for d in dups:
+        rows = conn.execute('''SELECT id FROM work_items
+                               WHERE site_id=? AND section_id=? AND item_name=?
+                               ORDER BY COALESCE(actual_qty,0) DESC, id ASC''',
+                            (d['site_id'], d['section_id'], d['item_name'])).fetchall()
+        for r in rows[1:]:
+            conn.execute("DELETE FROM work_items WHERE id=?", (r['id'],))  # production_log CASCADE
+
     # Tracker sahalarda 'Tracker Parts' kovasındaki kalemleri adına göre yeniden grupla
     # (eski kodla yüklenmiş BOM'lar için). Idempotent: yalnız 'Tracker Parts' kovasına bakar,
     # ada göre özel gruba (Torque Tubes/Piers/Supplemental Rails) düşenleri taşır.
