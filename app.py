@@ -181,6 +181,27 @@ DEFAULT_WORK_ITEMS = [
     ('scada',    'Topraklama',                       'checkbox', 0),
 ]
 
+# Tracker sistemler için farklı İnşaat iş kalemleri (elektrik/scada aynı kalır)
+_TRACKER_INSAAT = [
+    ('insaat', 'Rok Delgisi',                  'adet', 0),
+    ('insaat', 'Ayak Montajı',                 'adet', 0),
+    ('insaat', 'Tork Tüp Montajı',             'adet', 0),
+    ('insaat', 'Tam Sehpa Ayak Montajı',       'adet', 0),
+    ('insaat', 'Tam Sehpa Tork Tüp Montajı',   'adet', 0),
+    ('insaat', 'Module Rail Montajı',          'adet', 0),
+    ('insaat', 'Supplemental Rail Montajı',    'adet', 0),
+    ('insaat', 'Ayak Perçini',                 'adet', 0),
+    ('insaat', 'Tork Tüp Perçini',             'adet', 0),
+]
+
+
+def work_items_for(system_type):
+    """Saha tipine göre varsayılan iş kalemleri (tracker → farklı İnşaat listesi)."""
+    if str(system_type or '').lower().startswith('track'):
+        non_insaat = [w for w in DEFAULT_WORK_ITEMS if w[0] != 'insaat']
+        return _TRACKER_INSAAT + non_insaat
+    return DEFAULT_WORK_ITEMS
+
 # GES sahalarında kullanılan tipik elektrik malzemeleri — yeni sahalara
 # 'Elektrik' kategorisinde varsayılan BOM kalemi olarak eklenir.
 # Kullanıcı silebilir / yenisini ekleyebilir.
@@ -812,13 +833,14 @@ def migrate_db():
                 (sid, code, 'Elektrik', name, unit))
         conn.execute('UPDATE sites SET elektrik_seeded=1 WHERE id=?', (sid,))
 
-    # Yeni varsayılan iş kalemleri — mevcut sahalar için eksik olanları ekle
+    # Yeni varsayılan iş kalemleri — sadece SABİT (fixed) sahalar için eksik olanları ekle
+    # (tracker sahaların İnşaat listesi farklı, bu fixed kalemleri onlara eklenmez)
     new_default_items = [
         ('insaat', 'Tam Sehpa Ayak',  'adet', 0),
         ('insaat', 'Tam Sehpa Kiriş', 'adet', 0),
         ('insaat', 'Tam Sehpa Aşık',  'adet', 0),
     ]
-    for site_row in conn.execute('SELECT id FROM sites').fetchall():
+    for site_row in conn.execute("SELECT id FROM sites WHERE COALESCE(system_type,'fixed') != 'tracker'").fetchall():
         sid = site_row[0]
         existing = {r[0] for r in conn.execute(
             'SELECT item_name FROM work_items WHERE site_id=?', (sid,)
@@ -2051,7 +2073,7 @@ def add_site():
         (d['name'], d.get('capacity_mw', 0), d.get('location', ''), d.get('start_date', ''), d.get('company', ''), system_type)
     )
     site_id = c.lastrowid
-    for (sec_id, name, itype, qty) in DEFAULT_WORK_ITEMS:
+    for (sec_id, name, itype, qty) in work_items_for(system_type):
         c.execute('INSERT INTO work_items (site_id, section_id, item_name, item_type, planned_qty) VALUES (?,?,?,?,?)',
                   (site_id, sec_id, name, itype, qty))
     # Varsayılan elektrik BOM kalemleri ('Elektrik' kategorisi)
