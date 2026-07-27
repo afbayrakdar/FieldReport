@@ -801,7 +801,7 @@ def _render_depo(doc, conn, sid, date):
 
 def _render_extra_works(doc, conn, sid, date):
     type_lbl = {'profil_delme': 'Profil Delme', 'profil_kesme': 'Profil Kesme',
-                'galvaniz_sprey': 'Galvaniz Sprey/Boya', 'sokulen_ayak': 'Sökülen Ayak',
+                'galvaniz_sprey': 'Galvaniz Sprey/Boya', 'sokulen_ayak': 'Sökülen Kolon',
                 'delgi_geri_donus': 'Delgi Geri Dönüş', 'tekrar_cakim': 'Tekrar Çakım',
                 'tekrar_beton': 'Tekrar Beton'}
     rows = conn.execute(

@@ -2209,7 +2209,7 @@ input:-webkit-autofill,input:-webkit-autofill:hover,input:-webkit-autofill:focus
     <div class="module-row">
       <div class="module-row-info">
         <div class="module-row-label">Ekstra İşler</div>
-        <div class="module-row-desc">Profil delme/kesme, galvaniz sprey, sökülen ayak, tekrar çakım/beton, delgi geri dönüş — uygulama + yevmiye takibi</div>
+        <div class="module-row-desc">Profil delme/kesme, galvaniz sprey, sökülen kolon, tekrar çakım/beton, delgi geri dönüş — uygulama + yevmiye takibi</div>
       </div>
       <label class="tog-wrap" style="margin-left:20px">
         <input type="checkbox" id="modExtraWorksToggle" onchange="toggleModule('extra_works')">
@@ -2299,7 +2299,7 @@ input:-webkit-autofill,input:-webkit-autofill:hover,input:-webkit-autofill:focus
     <input type="hidden" id="isId" value="">
     <div class="form-group">
       <label>Başlık *</label>
-      <input type="text" id="isTitle" placeholder="Beton tedariği, ayak betonlama, panel kurulumu...">
+      <input type="text" id="isTitle" placeholder="Beton tedariği, kolon betonlama, panel kurulumu...">
     </div>
     <div class="form-row">
       <div class="form-group">
@@ -2479,11 +2479,11 @@ input:-webkit-autofill,input:-webkit-autofill:hover,input:-webkit-autofill:focus
     </div>
     <div class="form-row">
       <div class="form-group">
-        <label>Ön-Arka Ayak Mesafe (mm)</label>
+        <label>Ön-Arka Kolon Mesafe (mm)</label>
         <input type="number" id="spFrontRear" step="1" placeholder="2200">
       </div>
       <div class="form-group">
-        <label>Sehpadaki Ayak Sayısı</label>
+        <label>Sehpadaki Kolon Sayısı</label>
         <input type="number" id="spFootCount" step="1" placeholder="10">
       </div>
       <div class="form-group">
@@ -6742,7 +6742,7 @@ function buildTableViewer(container, initOpts) {
         'Toprak Altı\n' + m.undergroundMm + ' mm', new THREE.Vector3(0, 0, -0.55)));
     } else if (mode === 'frontRear') {
       annot.add(makeDim(V(nx, 0.02, m.depth / 2), V(nx, 0.02, -m.depth / 2), new THREE.Vector3(0, 1, 0), ACC,
-        'Ön-Arka Ayak\n' + m.depthMm + ' mm', new THREE.Vector3(0, 0.55, 0)));
+        'Ön-Arka Kolon\n' + m.depthMm + ' mm', new THREE.Vector3(0, 0.55, 0)));
     } else if (mode === 'tilt') {
       const yB = m.clearance + m.tableL * Math.sin(m.theta);
       annot.add(makeDim(V(nx, m.clearance, zF), V(nx, m.clearance, -zF), new THREE.Vector3(0, 1, 0), '#9fb0c4', null));
@@ -6761,7 +6761,7 @@ function buildTableViewer(container, initOpts) {
       (m.xs || [0]).forEach(xk => annot.add(dot(V(xk, 0.02, zf), ACC)));    // her ayağın dibinde nokta
       const x0 = (m.xs && m.xs.length) ? m.xs[0] : 0;
       annot.add(makeDim(V(x0, 0, zf), V(x0, m.clearance * 0.9, zf), new THREE.Vector3(1, 0, 0), ACC, null)); // yakın ayağa işaret
-      annot.add(labelAt(V(0, m.clearance * 0.78, zf), m.footCount + ' ayak / sehpa', ACC));   // etiket merkezde
+      annot.add(labelAt(V(0, m.clearance * 0.78, zf), m.footCount + ' kolon / sehpa', ACC));   // etiket merkezde
     }
   }
 
@@ -6826,7 +6826,7 @@ function buildTableViewer(container, initOpts) {
     deck.position.y = deckY;
     root.add(deck);
 
-    // ── ayak X konumları ──
+    // ── kolon X konumları ──
     const margin = Math.min(pw * 0.5, tableW * 0.14);
     const xs = [];
     if (footCount <= 1) xs.push(0);
@@ -6847,7 +6847,7 @@ function buildTableViewer(container, initOpts) {
         post.position.set(xk, topY - len / 2, tubeWZ); root.add(post);
       });
     } else {
-      // ── FIXED: kirişler (deck içinde, panel altında) + ön/arka dik ayaklar ──
+      // ── FIXED: kirişler (deck içinde, panel altında) + ön/arka dik kolonlar ──
       xs.forEach(xk => { const rf = box(postSz * 0.95, postSz * 0.95, tableL, steel); rf.position.set(xk, rafterY, 0); deck.add(rf); });
       const legTopY = (zw) => deckY + rafterY / cosT - zw * tanT;   // kiriş alt hattı (dünya-Y)
       xs.forEach(xk => {
@@ -7117,12 +7117,12 @@ function renderParametersTab() {
           <div class="form-row">
             ${pInp('panels_horizontal', 'Yatay Panel', { type: 'number', focus: 'gridx', live: true, ph: 'örn. 13' })}
             ${pInp('panels_vertical', 'Dikey Panel', { type: 'number', focus: 'gridy', live: true, ph: 'örn. 2' })}
-            ${pInp('foot_count_per_sehpa', 'Ayak/Sehpa', { type: 'number', focus: 'legs', live: true })}
+            ${pInp('foot_count_per_sehpa', 'Kolon/Sehpa', { type: 'number', focus: 'legs', live: true })}
           </div>
           <div class="form-row">
             ${pInp('panel_under_height_mm', 'Panel Altı', { type: 'number', unit: 'mm', focus: 'under', live: true })}
             ${pInp('ground_below_mm', 'Toprak Altı', { type: 'number', unit: 'mm', focus: 'ground', live: true })}
-            ${pInp('front_rear_distance_mm', 'Ön-Arka Ayak', { type: 'number', unit: 'mm', focus: 'frontRear', live: true })}
+            ${pInp('front_rear_distance_mm', 'Ön-Arka Kolon', { type: 'number', unit: 'mm', focus: 'frontRear', live: true })}
           </div>
           <div class="form-row">${pInp('notes', 'Not')}</div>
         </div>

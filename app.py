@@ -121,7 +121,7 @@ DEFAULT_MAKINE_CATEGORIES = [
 ]
 
 DEFAULT_DEPO_SITE_ITEMS = [
-    ('Kazık / Ayak',  'adet', 'site'),
+    ('Kazık / Kolon',  'adet', 'site'),
     ('Panel',         'adet', 'site'),
     ('İnvertör',      'adet', 'site'),
     ('Kablo',         'm',    'site'),
@@ -146,9 +146,9 @@ WORK_SECTIONS = [
 
 DEFAULT_WORK_ITEMS = [
     # İnşaat İşleri
-    ('insaat',   'Ön Ayak Montajı',      'adet', 0),
-    ('insaat',   'Arka Ayak Montajı',    'adet', 0),
-    ('insaat',   'Tam Sehpa Ayak',       'adet', 0),
+    ('insaat',   'Ön Kolon Montajı',     'adet', 0),
+    ('insaat',   'Arka Kolon Montajı',   'adet', 0),
+    ('insaat',   'Tam Sehpa Kolon',      'adet', 0),
     ('insaat',   'Tam Sehpa Kiriş',      'adet', 0),
     ('insaat',   'Tam Sehpa Aşık',       'adet', 0),
     ('insaat',   'Kiriş Montajı',        'adet', 0),
@@ -184,13 +184,13 @@ DEFAULT_WORK_ITEMS = [
 # Tracker sistemler için farklı İnşaat iş kalemleri (elektrik/scada aynı kalır)
 _TRACKER_INSAAT = [
     ('insaat', 'Rok Delgisi',                  'adet', 0),
-    ('insaat', 'Ayak Montajı',                 'adet', 0),
+    ('insaat', 'Kolon Montajı',                'adet', 0),
     ('insaat', 'Tork Tüp Montajı',             'adet', 0),
-    ('insaat', 'Tam Sehpa Ayak Montajı',       'adet', 0),
+    ('insaat', 'Tam Sehpa Kolon Montajı',      'adet', 0),
     ('insaat', 'Tam Sehpa Tork Tüp Montajı',   'adet', 0),
     ('insaat', 'Module Rail Montajı',          'adet', 0),
     ('insaat', 'Supplemental Rail Montajı',    'adet', 0),
-    ('insaat', 'Ayak Perçini',                 'adet', 0),
+    ('insaat', 'Kolon Perçini',                'adet', 0),
     ('insaat', 'Tork Tüp Perçini',             'adet', 0),
 ]
 
@@ -224,15 +224,15 @@ DEFAULT_BOM_ELEKTRIK = [
 ]
 
 # Montaj iş kalemi → BOM malzeme adı eşleştirme (sahaya gelen miktarı hesabı).
-# Bir montaj kalemi BOM'da birden fazla "tip"e karşılık gelebilir (ör. Ön Ayak
+# Bir montaj kalemi BOM'da birden fazla "tip"e karşılık gelebilir (ör. Ön Kolon
 # TİP-1/2/3). Anahtarlar norm_tr ile (küçük, ASCII, boşluksuz) eşleştirilir.
 # Bağlantı elemanları (civata/somun vb.) yapısal kalemlere yanlış eşleşmesin —
 # bunlar BOM'da on binlerce adet olur, montaj kalemiyle karıştırılırsa hesap bozulur.
 _FASTENER_EXC = ['civata', 'somun', 'rondela', 'pul', 'clamp', 'klemp', 'vida',
                  'bolt', 'nut', 'washer', 'din']
 MONTAJ_BOM_MAP = {
-    'onayakmontaji':    {'inc': ['onayak', 'frontpile'],          'exc': ['dcbox'] + _FASTENER_EXC},
-    'arkaayakmontaji':  {'inc': ['arkaayak', 'rearpile'],         'exc': ['dcbox'] + _FASTENER_EXC},
+    'onkolonmontaji':   {'inc': ['onkolon', 'onayak', 'frontpile'],   'exc': ['dcbox'] + _FASTENER_EXC},
+    'arkakolonmontaji': {'inc': ['arkakolon', 'arkaayak', 'rearpile'], 'exc': ['dcbox'] + _FASTENER_EXC},
     'kirismontaji':     {'inc': ['kiris', 'girder'],              'exc': ['arabaglanti', 'connector', 'baglanti', 'dcbox'] + _FASTENER_EXC},
     'asikmontaji':      {'inc': ['asik', 'acik', 'purlin'],       'exc': ['arabaglanti', 'baglanti', 'connector', 'dcbox'] + _FASTENER_EXC},
     'panelmontaji':     {'inc': ['panel', 'modul', 'modül'],      'exc': ['tutucu'] + _FASTENER_EXC},
@@ -836,7 +836,7 @@ def migrate_db():
     # Yeni varsayılan iş kalemleri — sadece SABİT (fixed) sahalar için eksik olanları ekle
     # (tracker sahaların İnşaat listesi farklı, bu fixed kalemleri onlara eklenmez)
     new_default_items = [
-        ('insaat', 'Tam Sehpa Ayak',  'adet', 0),
+        ('insaat', 'Tam Sehpa Kolon', 'adet', 0),
         ('insaat', 'Tam Sehpa Kiriş', 'adet', 0),
         ('insaat', 'Tam Sehpa Aşık',  'adet', 0),
     ]
@@ -869,6 +869,11 @@ def migrate_db():
     rep_cols = [r[1] for r in conn.execute("PRAGMA table_info(daily_reports)").fetchall()]
     if 'title' not in rep_cols:
         conn.execute("ALTER TABLE daily_reports ADD COLUMN title TEXT DEFAULT ''")
+
+    # Terim güncellemesi: 'Ayak' → 'Kolon' (mevcut kayıtlar). Idempotent.
+    # work_items'ta yalnız kolon (pier) kalemleri 'Ayak' içerir — 'Ayakkabı' vb. yok.
+    conn.execute("UPDATE work_items SET item_name = REPLACE(item_name, 'Ayak', 'Kolon') WHERE item_name LIKE '%Ayak%'")
+    conn.execute("UPDATE depo_items SET name = 'Kazık / Kolon' WHERE name = 'Kazık / Ayak'")
 
     # Tracker sahalarda 'Tracker Parts' kovasındaki kalemleri adına göre yeniden grupla
     # (eski kodla yüklenmiş BOM'lar için). Idempotent: yalnız 'Tracker Parts' kovasına bakar,
@@ -1646,7 +1651,7 @@ def summarize_report_module(conn, sid, module_name, date):
 
     if module_name == 'extra_works':
         ew_lbl = {'profil_delme': 'Profil Delme', 'profil_kesme': 'Profil Kesme',
-                  'galvaniz_sprey': 'Galvaniz Sprey/Boya', 'sokulen_ayak': 'Sökülen Ayak',
+                  'galvaniz_sprey': 'Galvaniz Sprey/Boya', 'sokulen_ayak': 'Sökülen Kolon',
                   'delgi_geri_donus': 'Delgi Geri Dönüş', 'tekrar_cakim': 'Tekrar Çakım',
                   'tekrar_beton': 'Tekrar Beton'}
         d = conn.execute("SELECT COALESCE(SUM(application_qty),0) a, COALESCE(SUM(manpower_days),0) m, COUNT(*) c FROM extra_works WHERE site_id=? AND date=?", (sid, date)).fetchone()
@@ -2475,7 +2480,7 @@ def bom_template(sid):
                        it['unit'] or 'adet', it['planned_qty'] or 0, it['planned_ton'] or 0])
     else:
         # örnek satırlar
-        ws.append(['Çelik Yapı', 'P1', 'Ön Ayak (Tip-1)', 'adet', 0, 0])
+        ws.append(['Çelik Yapı', 'P1', 'Ön Kolon (Tip-1)', 'adet', 0, 0])
         ws.append(['Elektrik', '', 'DC Solar Kablo 6mm²', 'metre', 0, 0])
     buf = io.BytesIO(); wb.save(buf); buf.seek(0)
     safe = tr(site['name']).replace(' ', '_') if site else 'saha'
@@ -4580,7 +4585,7 @@ EXTRA_WORK_TYPES = [
     ('profil_delme',     'Profil Delme'),
     ('profil_kesme',     'Profil Kesme'),
     ('galvaniz_sprey',   'Galvaniz Sprey/Boya'),
-    ('sokulen_ayak',     'Sökülen Ayak'),
+    ('sokulen_ayak',     'Sökülen Kolon'),
     ('delgi_geri_donus', 'Delgi Geri Dönüş'),
     ('tekrar_cakim',     'Tekrar Çakım'),
     ('tekrar_beton',     'Tekrar Beton'),
