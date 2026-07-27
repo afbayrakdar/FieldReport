@@ -875,6 +875,24 @@ def migrate_db():
     conn.execute("UPDATE work_items SET item_name = REPLACE(item_name, 'Ayak', 'Kolon') WHERE item_name LIKE '%Ayak%'")
     conn.execute("UPDATE depo_items SET name = 'Kazık / Kolon' WHERE name = 'Kazık / Ayak'")
 
+    # Mevcut tracker sahaların Montaj/İnşaat listesini tracker setine çevir (bir kez, flag'li)
+    site_cols3 = [r[1] for r in conn.execute("PRAGMA table_info(sites)").fetchall()]
+    if 'montaj_seed_v2' not in site_cols3:
+        conn.execute("ALTER TABLE sites ADD COLUMN montaj_seed_v2 INTEGER DEFAULT 0")
+    for row in conn.execute("SELECT id FROM sites WHERE system_type='tracker' AND COALESCE(montaj_seed_v2,0)=0").fetchall():
+        tsid = row[0]
+        # İnşaat kaleminde girilmiş ilerleme varsa DOKUNMA (veri kaybını önle)
+        has_prog = conn.execute(
+            "SELECT COUNT(*) FROM work_items WHERE site_id=? AND section_id='insaat' AND COALESCE(actual_qty,0)>0",
+            (tsid,)).fetchone()[0]
+        if has_prog == 0:
+            # work_items silinince production_log FK CASCADE ile otomatik temizlenir
+            conn.execute("DELETE FROM work_items WHERE site_id=? AND section_id='insaat'", (tsid,))
+            for (sec_id, name, itype, qty) in _TRACKER_INSAAT:
+                conn.execute("INSERT INTO work_items (site_id, section_id, item_name, item_type, planned_qty) VALUES (?,?,?,?,?)",
+                             (tsid, sec_id, name, itype, qty))
+        conn.execute("UPDATE sites SET montaj_seed_v2=1 WHERE id=?", (tsid,))
+
     # Tracker sahalarda 'Tracker Parts' kovasındaki kalemleri adına göre yeniden grupla
     # (eski kodla yüklenmiş BOM'lar için). Idempotent: yalnız 'Tracker Parts' kovasına bakar,
     # ada göre özel gruba (Torque Tubes/Piers/Supplemental Rails) düşenleri taşır.
