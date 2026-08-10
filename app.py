@@ -8,10 +8,11 @@ from fpdf import FPDF
 import urllib.request
 
 FONTS_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'fonts')
-# Hava durumu ikonları repoya gömülüdür (tools/make_weather_icons.py ile üretilir).
+# Hava durumu ikonları repoya gömülüdür: Meteocons (Bas Milius, MIT).
+# İndirici: tools/fetch_weather_icons.py — kaynak/lisans: static/iconlar/hava/
 # Daha önce MGM'den (mgm.gov.tr) çekiliyordu; servis erişilemez olduğunda ikonlar
 # kayboluyordu — artık dış bağımlılık yok.
-WEATHER_ICONS_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'static', 'weather')
+WEATHER_ICONS_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'static', 'iconlar', 'hava')
 
 WEATHER_KINDS = ('acik', 'parcali', 'bulutlu', 'yagmurlu', 'karli', 'ruzgarli', 'sisli', 'firtinali')
 

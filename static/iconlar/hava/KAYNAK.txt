@@ -1,0 +1,6 @@
+Hava durumu ikonlari: Meteocons
+Tasarim: Bas Milius — https://bas.dev
+Depo   : https://github.com/basmilius/weather-icons
+Lisans : MIT (bkz. LICENSE.txt)
+
+Yeniden indirmek icin: python tools/fetch_weather_icons.py
