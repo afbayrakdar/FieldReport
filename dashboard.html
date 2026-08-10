@@ -4314,7 +4314,16 @@ const PUAN_STATUS_OPTS = [
   { val: 'sick',            label: 'Raporlu',             color: '#a855f7' },
   { val: 'absent',          label: 'Gelmedi',             color: '#ef4444' },
   { val: 'holiday_worked',  label: 'Resmi Tatil Çalıştı', color: '#06b6d4' },
+  { val: 'weekend_off',     label: 'Haftasonu - Çalışmadı', color: '#64748b' },
+  { val: 'weekend_worked',  label: 'Haftasonu - Çalıştı',   color: '#14b8a6' },
 ];
+// Hafta sonu çalışıldığında otomatik eklenen fazla mesai (saat)
+const WEEKEND_WORKED_OT = 8;
+// Fiilen çalışılan gün sayısı (hafta sonu çalışması dahil, hafta sonu tatili hariç)
+function puanWorkedDays(cnt) {
+  cnt = cnt || {};
+  return (cnt.worked || 0) + (cnt.holiday_worked || 0) + (cnt.weekend_worked || 0);
+}
 
 function puanStatusLabel(v) {
   return (PUAN_STATUS_OPTS.find(o => o.val === v) || PUAN_STATUS_OPTS[0]).label;
@@ -4361,7 +4370,7 @@ async function renderPuanDetailTable() {
               <td style="color:var(--text2)">${p.category_name || p.role || '—'}</td>
               <td>
                 <select class="puan-status-sel" data-pid="${p.id}"
-                        onchange="this.style.borderColor=puanStatusColor(this.value)"
+                        onchange="onPuanStatusChange(this)"
                         style="border-color:${puanStatusColor(p.day_status)}">
                   ${PUAN_STATUS_OPTS.map(o => `
                     <option value="${o.val}" ${p.day_status === o.val ? 'selected' : ''}>${o.label}</option>`).join('')}
@@ -4384,6 +4393,19 @@ async function renderPuanDetailTable() {
       </div>
     </div>`;
   document.getElementById('puanDetailWrap').innerHTML = html;
+}
+
+// Durum değişince: kenarlık rengi + hafta sonu çalışmasında otomatik 8 saat FM
+function onPuanStatusChange(sel) {
+  sel.style.borderColor = puanStatusColor(sel.value);
+  const row = sel.closest('tr');
+  const ot  = row && row.querySelector('.puan-ot-input');
+  if (!ot) return;
+  if (sel.value === 'weekend_worked') {
+    if (!parseFloat(ot.value)) ot.value = WEEKEND_WORKED_OT;
+  } else if (sel.value === 'weekend_off') {
+    if (parseFloat(ot.value) === WEEKEND_WORKED_OT) ot.value = '';
+  }
 }
 
 async function savePuanPersonDays() {
@@ -4505,6 +4527,7 @@ async function loadAndRenderPuanMonthly() {
   const STATUS_CHAR = {
     worked: 'Ç', paid_leave: 'Üİ', annual_leave: 'Yİ', unpaid_leave: 'ÜZ',
     sick: 'R', absent: 'G', holiday_worked: 'T',
+    weekend_off: 'HT', weekend_worked: 'HÇ',
   };
 
   const dayCols = Array.from({length: days}, (_, i) => i + 1);
@@ -4538,7 +4561,7 @@ async function loadAndRenderPuanMonthly() {
                 return `<td class="puan-mn-day" title="${d.date}: ${puanStatusLabel(d.status)}${d.overtime?` (+${d.overtime}sa)`:''}"
                             style="color:${ch?co:'transparent'};font-weight:700">${ch || '·'}</td>`;
               }).join('')}
-              <td class="puan-mn-tot">${(p.counts?.worked || 0) + (p.counts?.holiday_worked || 0)}</td>
+              <td class="puan-mn-tot">${puanWorkedDays(p.counts)}</td>
               <td class="puan-mn-tot">${(p.counts?.absent || 0) + (p.counts?.unpaid_leave || 0)}</td>
               <td class="puan-mn-tot">${p.ot_total || 0}</td>
               <td class="puan-mn-earn">${symCur}${(p.earnings || 0).toLocaleString('tr-TR', {minimumFractionDigits: 2, maximumFractionDigits: 2})}</td>
@@ -4548,7 +4571,8 @@ async function loadAndRenderPuanMonthly() {
       </table>
       <div style="font-size:0.7rem;color:var(--muted);margin-top:8px">
         <strong>Ç</strong> Çalıştı · <strong>Üİ</strong> Ücretli İzin · <strong>Yİ</strong> Yıllık İzin · <strong>ÜZ</strong> Ücretsiz İzin ·
-        <strong>R</strong> Raporlu · <strong>G</strong> Gelmedi · <strong>T</strong> Resmi Tatil Çalıştı · <strong>FM</strong> Fazla Mesai (saat)
+        <strong>R</strong> Raporlu · <strong>G</strong> Gelmedi · <strong>T</strong> Resmi Tatil Çalıştı ·
+        <strong>HT</strong> Haftasonu Çalışmadı · <strong>HÇ</strong> Haftasonu Çalıştı · <strong>FM</strong> Fazla Mesai (saat)
       </div>
     </div>
     ${renderPuanCharts(persons, days)}`;
@@ -4565,7 +4589,7 @@ function renderPuanCharts(persons, daysInMonth) {
   }
   persons.forEach(p => {
     (p.days || []).forEach(dd => {
-      if (dd.status === 'worked' || dd.status === 'holiday_worked') {
+      if (dd.status === 'worked' || dd.status === 'holiday_worked' || dd.status === 'weekend_worked') {
         const day = parseInt(dd.date.slice(-2));
         dailyActive[day] = (dailyActive[day] || 0) + 1;
       }
@@ -4577,7 +4601,8 @@ function renderPuanCharts(persons, daysInMonth) {
                    Math.max(1, dailyVals.filter(v => v > 0).length);
 
   // 2) Statü dağılımı (donut)
-  const statusTotals = {worked: 0, paid_leave: 0, annual_leave: 0, unpaid_leave: 0, sick: 0, absent: 0, holiday_worked: 0};
+  const statusTotals = {worked: 0, paid_leave: 0, annual_leave: 0, unpaid_leave: 0, sick: 0, absent: 0,
+                        holiday_worked: 0, weekend_worked: 0, weekend_off: 0};
   persons.forEach(p => {
     Object.keys(statusTotals).forEach(k => {
       statusTotals[k] += (p.counts && p.counts[k]) || 0;
@@ -4586,17 +4611,19 @@ function renderPuanCharts(persons, daysInMonth) {
   const statusColors = {
     worked: '#10b981', paid_leave: '#3b82f6', annual_leave: '#0ea5e9',
     unpaid_leave: '#f59e0b', sick: '#a855f7', absent: '#ef4444', holiday_worked: '#06b6d4',
+    weekend_worked: '#14b8a6', weekend_off: '#64748b',
   };
   const statusLabels = {
     worked: 'Çalıştı', paid_leave: 'Ücretli İzin', annual_leave: 'Yıllık İzin',
     unpaid_leave: 'Ücretsiz İzin', sick: 'Raporlu', absent: 'Gelmedi', holiday_worked: 'Resmi Tatil Çalıştı',
+    weekend_worked: 'Haftasonu - Çalıştı', weekend_off: 'Haftasonu - Çalışmadı',
   };
 
   // 3) Firma bazında işçi-gün toplam
   const firmTotals = {};
   persons.forEach(p => {
     const firm = p.entity_name || 'Belirtilmemiş';
-    const wd = (p.counts?.worked || 0) + (p.counts?.holiday_worked || 0);
+    const wd = puanWorkedDays(p.counts);
     firmTotals[firm] = (firmTotals[firm] || 0) + wd;
   });
 
@@ -4717,7 +4744,7 @@ function showPuanPersonCard(pid) {
   const sym = p.currency === 'TRY' ? '₺' : (p.currency === 'EUR' ? '€' : '$');
   const fmtMoney = v => sym + (v || 0).toLocaleString('tr-TR', {minimumFractionDigits: 2, maximumFractionDigits: 2});
   const cnt = p.counts || {};
-  const workedDays = (cnt.worked || 0) + (cnt.holiday_worked || 0);
+  const workedDays = puanWorkedDays(cnt);
   const absentDays = (cnt.absent || 0) + (cnt.unpaid_leave || 0);
 
   document.getElementById('ppcName').textContent   = p.full_name;

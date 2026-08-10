@@ -3480,8 +3480,14 @@ def save_puantaj(sid):
     return jsonify({'ok': True})
 
 # ─── PUANTAJ PERSONELLER ───────────────────────────────────────────────
-# Çalışma sayılan statüler (üst tablo otomatik doldurma için)
-PUAN_WORKING_STATUSES = ('worked', 'holiday_worked')
+# Sahada fiilen bulunan sayılan statüler (günlük personel sayısı için)
+# Not: 'weekend_off' sahada değildir — ücretli sayılır ama başı sayılmaz.
+PUAN_WORKING_STATUSES = ('worked', 'holiday_worked', 'weekend_worked')
+# Ücretli (hak edişte gün olarak sayılan) statüler
+PUAN_PAID_STATUSES = ('worked', 'holiday_worked', 'weekend_worked', 'weekend_off',
+                      'paid_leave', 'sick', 'annual_leave')
+# Hafta sonu çalışması otomatik fazla mesai (saat)
+WEEKEND_WORKED_OT = 8.0
 
 @app.route('/api/sites/<int:sid>/puantaj/persons', methods=['GET'])
 def get_puantaj_persons(sid):
@@ -3590,6 +3596,9 @@ def save_puantaj_person_day(sid):
         status = u.get('status', '')
         ot     = float(u.get('overtime_hours', 0) or 0)
         notes  = u.get('notes', '')
+        # Hafta sonu çalışıldıysa varsayılan 8 saat fazla mesai
+        if status == 'weekend_worked' and ot <= 0:
+            ot = WEEKEND_WORKED_OT
         if status:
             conn.execute(
                 '''INSERT INTO puantaj_person_days (site_id, person_id, date, status, overtime_hours, notes)
@@ -3650,7 +3659,8 @@ def get_puantaj_monthly(sid):
         statuses = by_person.get(p['id'], {})
         # Sayım
         cnt = {'worked': 0, 'holiday_worked': 0, 'paid_leave': 0,
-               'unpaid_leave': 0, 'sick': 0, 'absent': 0, 'annual_leave': 0}
+               'unpaid_leave': 0, 'sick': 0, 'absent': 0, 'annual_leave': 0,
+               'weekend_worked': 0, 'weekend_off': 0}
         ot_total = 0.0
         days_arr = []
         for day in range(1, days_in_month + 1):
@@ -3662,8 +3672,9 @@ def get_puantaj_monthly(sid):
             days_arr.append({'date': dstr, **(entry or {'status': '', 'overtime': 0})})
         # Hak ediş: ücretli sayılan günler × günlük yevmiye
         # Ücretli: çalıştı + ücretli izin + raporlu + resmi tatil çalıştı + yıllık izin
+        #          + hafta sonu (çalışsın ya da çalışmasın 8 saat çalıştı sayılır)
         salary    = p['monthly_salary'] or 0
-        paid_days = cnt['worked'] + cnt['paid_leave'] + cnt['sick'] + cnt['holiday_worked'] + cnt.get('annual_leave', 0)
+        paid_days = sum(cnt.get(s, 0) for s in PUAN_PAID_STATUSES)
         earnings  = (salary / 30.0) * paid_days if salary > 0 else 0
         pd['days']        = days_arr
         pd['counts']      = cnt
