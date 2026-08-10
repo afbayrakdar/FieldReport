@@ -26,6 +26,7 @@ from docx.oxml.ns import qn
 from docx.oxml import OxmlElement
 
 LOGO_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'static', 'logo.png')
+VERGO_LOGO_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'static', 'vergo_logo.png')
 
 import matplotlib
 matplotlib.use('Agg')
@@ -979,8 +980,21 @@ def build_report_docx(conn, sid, date, module_summaries, get_weather_icon_path_f
         except Exception:
             pass
     _cell(bc[1], 'FieldReport', size=24, bold=True, color=C_NAVY)
-    _cell(bc[2], 'Vergo Enerji', size=11, bold=True, color=C_GRAY,
-          align=WD_ALIGN_PARAGRAPH.RIGHT)
+    # sağ üst: Vergo kurumsal logosu (yoksa metne düşer)
+    bc[2].text = ''
+    vp = bc[2].paragraphs[0]
+    vp.alignment = WD_ALIGN_PARAGRAPH.RIGHT
+    vp.paragraph_format.space_before = Pt(0)
+    vp.paragraph_format.space_after = Pt(0)
+    if os.path.exists(VERGO_LOGO_PATH):
+        try:
+            vp.add_run().add_picture(VERGO_LOGO_PATH, width=Mm(34))
+        except Exception:
+            _cell(bc[2], 'Vergo Enerji', size=11, bold=True, color=C_GRAY,
+                  align=WD_ALIGN_PARAGRAPH.RIGHT)
+    else:
+        _cell(bc[2], 'Vergo Enerji', size=11, bold=True, color=C_GRAY,
+              align=WD_ALIGN_PARAGRAPH.RIGHT)
 
     _para(doc, site['name'], size=22, bold=True, color=C_DARKTX,
           space_before=12, space_after=2)
