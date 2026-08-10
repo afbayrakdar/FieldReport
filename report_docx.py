@@ -928,8 +928,12 @@ _MODULE_TITLES = {
 
 
 # ── Ana üretici ─────────────────────────────────────────────────────────
-def build_report_docx(conn, sid, date, module_summaries, get_weather_icon_path_fn=None, report_row=None, title=''):
+def build_report_docx(conn, sid, date, module_summaries, get_weather_icon_path_fn=None, report_row=None,
+                      title='', bom_pct=None):
     data = _gather(conn, sid, date, report_row=report_row)
+    # Sevkiyat oranı app.py'deki ağırlıklı hesapla gelir (kategori ağırlıklı)
+    if bom_pct is not None:
+        data['bom_pct'] = bom_pct
     site = data['site']
     report = data['report']
 

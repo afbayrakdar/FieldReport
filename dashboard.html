@@ -1290,7 +1290,7 @@ input:-webkit-autofill,input:-webkit-autofill:hover,input:-webkit-autofill:focus
   <div style="display:flex;align-items:center;gap:8px;margin-left:auto">
     <span class="user-chip" id="userChip" onclick="openChangePassword()" title="Şifre değiştir" style="cursor:pointer"><i class="ph ph-user-circle"></i> <span id="userChipName">—</span></span>
     <button class="btn-ghost btn-sm" onclick="logout()" title="Çıkış"><i class="ph ph-sign-out"></i></button>
-    <div class="brand-logo" title="Vergo Enerji"><img src="/static/vergo_logo_mono.svg" alt="Vergo Enerji"></div>
+    <div class="brand-logo" title="Vergo Enerji"><img src="/static/vergo_logo_dark.svg" alt="Vergo Enerji"></div>
   </div>
 </header>
 
@@ -8655,6 +8655,14 @@ function bomCatOrder() {
     ? ['Torque Tubes', 'Piers', 'Supplemental Rails', 'Tracker Parts', 'Elektrik']
     : ['Çelik Yapı', 'Bağlantı Elemanları', 'Elektrik'];
 }
+// Genel sevkiyat oranındaki kategori ağırlıkları (backend: BOM_CATEGORY_WEIGHTS)
+const BOM_CAT_WEIGHTS_TRACKER = {
+  'Tracker Parts': 30, 'Piers': 30, 'Torque Tubes': 30, 'Supplemental Rails': 10,
+};
+function bomCatWeight(cat) {
+  if (!S.site || S.site.system_type !== 'tracker') return null;
+  return BOM_CAT_WEIGHTS_TRACKER[cat] || null;
+}
 const BOM_CAT_ICONS = {
   'Çelik Yapı': '<i class="ph ph-wrench"></i>',
   'Bağlantı Elemanları': '<i class="ph ph-nut"></i>',
@@ -8709,7 +8717,7 @@ function renderBomTab() {
             <div class="bom-cat-header">
               <span class="bom-cat-icon">${icon}</span>
               <span class="bom-cat-title">${catName}</span>
-              <span class="bom-cat-meta">${items.length} kalem</span>
+              <span class="bom-cat-meta">${items.length} kalem${bomCatWeight(catName) ? ` · genel orana etkisi %${bomCatWeight(catName)}` : ''}</span>
               <span class="bom-cat-pct">%${catPct}</span>
             </div>
             <div class="bom-cat-bar"><div class="bom-cat-bar-fill" style="width:${catPct}%"></div></div>

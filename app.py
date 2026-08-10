@@ -1185,20 +1185,61 @@ def calc_work_progress(site_id, conn):
             progs.append(min(100.0, it['actual_qty'] / it['planned_qty'] * 100) if it['planned_qty'] > 0 else 0.0)
     return round(sum(progs) / len(progs), 1)
 
+# Sevkiyat ilerlemesinde kategori ağırlıkları.
+# Saf adet toplamı yanıltıcıydı: tracker BOM'unda cıvata/pim gibi kalemler
+# toplam adedin ~%93'ünü oluşturduğu için Piers %61 gelse bile genel oran
+# %1 görünüyordu. Artık her kategori kendi içinde yüzdelenip ağırlıkla çarpılır.
+BOM_CATEGORY_WEIGHTS = {
+    'tracker': {
+        'Tracker Parts':      30.0,
+        'Piers':              30.0,
+        'Torque Tubes':       30.0,
+        'Supplemental Rails': 10.0,
+    },
+}
+
+
 def calc_bom_progress(site_id, conn):
-    items = conn.execute('SELECT id, planned_qty FROM bom_items WHERE site_id=?', (site_id,)).fetchall()
+    row = conn.execute('SELECT system_type FROM sites WHERE id=?', (site_id,)).fetchone()
+    stype = ((row['system_type'] if row else '') or 'fixed').lower()
+    weights = BOM_CATEGORY_WEIGHTS.get(stype)
+
+    items = conn.execute(
+        '''SELECT b.category, b.planned_qty,
+                  COALESCE((SELECT SUM(s.quantity) FROM shipments s WHERE s.bom_item_id = b.id), 0) AS shipped
+           FROM bom_items b WHERE b.site_id=?''', (site_id,)
+    ).fetchall()
     if not items:
         return 0.0
-    total_plan = sum(i['planned_qty'] for i in items)
-    if total_plan == 0:
-        return 0.0
-    total_ship = 0.0
+
+    if not weights:
+        # Ağırlık tanımlı değilse eski davranış (saf adet toplamı)
+        total_plan = sum((i['planned_qty'] or 0) for i in items)
+        if total_plan <= 0:
+            return 0.0
+        total_ship = sum((i['shipped'] or 0) for i in items)
+        return round(min(100.0, total_ship / total_plan * 100), 1)
+
+    # Kategori bazında topla
+    agg = {}
     for i in items:
-        s = conn.execute(
-            'SELECT COALESCE(SUM(quantity),0) as t FROM shipments WHERE bom_item_id=?', (i['id'],)
-        ).fetchone()['t']
-        total_ship += s
-    return round(min(100.0, total_ship / total_plan * 100), 1)
+        cat = i['category'] or ''
+        if cat not in weights:
+            continue
+        d = agg.setdefault(cat, [0.0, 0.0])
+        d[0] += (i['planned_qty'] or 0)
+        d[1] += (i['shipped'] or 0)
+
+    # Planı olmayan kategorinin ağırlığı diğerlerine dağıtılır (normalizasyon)
+    active = {c: w for c, w in weights.items() if agg.get(c, [0, 0])[0] > 0}
+    if not active:
+        return 0.0
+    total_w = sum(active.values())
+    score = 0.0
+    for cat, w in active.items():
+        plan, ship = agg[cat]
+        score += min(100.0, ship / plan * 100) * (w / total_w)
+    return round(min(100.0, score), 1)
 
 def calc_finance_progress(site_id, conn):
     cfg  = conn.execute('SELECT client_rate FROM site_finance WHERE site_id=?', (site_id,)).fetchone()
@@ -3186,7 +3227,9 @@ def docx_report(sid):
     module_summaries = build_report_module_summaries(conn, sid, date, selected_modules)
     title = safe_report_value(report, 'title', '') or ''
     try:
-        docx_bytes = build_report_docx(conn, sid, date, module_summaries, get_weather_icon_path, report_row=report, title=title)
+        docx_bytes = build_report_docx(conn, sid, date, module_summaries, get_weather_icon_path,
+                                       report_row=report, title=title,
+                                       bom_pct=calc_bom_progress(sid, conn))
     finally:
         conn.close()
     safe_name = tr(site['name']).replace(' ', '_')
