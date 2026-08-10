@@ -4378,7 +4378,7 @@ async function renderPuanDetailTable() {
               </td>
               <td>
                 <input type="number" class="puan-ot-input" data-pid="${p.id}"
-                       min="0" step="0.5" placeholder="0"
+                       min="0" step="0.5" placeholder="0" oninput="onPuanOtInput(this)"
                        value="${p.overtime_hours || ''}">
               </td>
               <td>
@@ -4396,17 +4396,23 @@ async function renderPuanDetailTable() {
 }
 
 // Durum değişince: kenarlık rengi + hafta sonu çalışmasında otomatik 8 saat FM
+// Otomatik eklenen değer işaretlenir; başka statüye geçilirse temizlenir.
+// Kullanıcının elle yazdığı fazla mesai ASLA silinmez.
 function onPuanStatusChange(sel) {
   sel.style.borderColor = puanStatusColor(sel.value);
   const row = sel.closest('tr');
   const ot  = row && row.querySelector('.puan-ot-input');
   if (!ot) return;
   if (sel.value === 'weekend_worked') {
-    if (!parseFloat(ot.value)) ot.value = WEEKEND_WORKED_OT;
-  } else if (sel.value === 'weekend_off') {
-    if (parseFloat(ot.value) === WEEKEND_WORKED_OT) ot.value = '';
+    if (!parseFloat(ot.value)) { ot.value = WEEKEND_WORKED_OT; ot.dataset.autoOt = '1'; }
+  } else if (ot.dataset.autoOt === '1') {
+    ot.value = '';
+    delete ot.dataset.autoOt;
   }
 }
+
+// Fazla mesaiye elle dokunulduysa "otomatik" işaretini kaldır
+function onPuanOtInput(inp) { delete inp.dataset.autoOt; }
 
 async function savePuanPersonDays() {
   const sid  = S.site.id;
