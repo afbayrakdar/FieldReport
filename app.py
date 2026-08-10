@@ -72,8 +72,8 @@ _db_dir = os.path.dirname(DB_PATH)
 if _db_dir:
     os.makedirs(_db_dir, exist_ok=True)
 
-AVAILABLE_MODULES = ['puantaj', 'muhasebe', 'beton', 'makine', 'depo', 'tutanak', 'extra_works', 'issues', 'meetings']
-REPORT_SUMMARY_OPTIONS = ['tasks', 'shipments', 'finance', 'puantaj', 'muhasebe', 'beton', 'makine', 'depo', 'tutanak', 'extra_works', 'issues', 'meetings']
+AVAILABLE_MODULES = ['puantaj', 'muhasebe', 'beton', 'makine', 'depo', 'tutanak', 'extra_works', 'issues', 'meetings', 'fotograf']
+REPORT_SUMMARY_OPTIONS = ['tasks', 'shipments', 'finance', 'puantaj', 'muhasebe', 'beton', 'makine', 'depo', 'tutanak', 'extra_works', 'issues', 'meetings', 'fotograf']
 
 REPORT_MODULE_LABELS = {
     'tasks': 'Montaj',
@@ -88,6 +88,7 @@ REPORT_MODULE_LABELS = {
     'extra_works': 'Ekstra İşler',
     'issues':      'Konu Takibi',
     'meetings':    'Toplantı Notları',
+    'fotograf':    'Saha Fotoğrafları',
 }
 
 DEFAULT_PUANTAJ_CATEGORIES = [
@@ -550,6 +551,20 @@ def migrate_db():
                 created_at     TEXT    DEFAULT (datetime('now','localtime')),
                 FOREIGN KEY (site_id) REFERENCES sites(id) ON DELETE CASCADE,
                 FOREIGN KEY (item_id) REFERENCES depo_items(id) ON DELETE CASCADE
+            )''')
+    if 'site_photos' not in tables:
+        conn.execute('''
+            CREATE TABLE site_photos (
+                id         INTEGER PRIMARY KEY AUTOINCREMENT,
+                site_id    INTEGER NOT NULL,
+                date       TEXT    NOT NULL,
+                caption    TEXT    DEFAULT '',
+                filename   TEXT    DEFAULT '',
+                photo      BLOB,
+                mime       TEXT    DEFAULT '',
+                sort_order INTEGER DEFAULT 0,
+                created_at TEXT    DEFAULT (datetime('now','localtime')),
+                FOREIGN KEY (site_id) REFERENCES sites(id) ON DELETE CASCADE
             )''')
     if 'makine_categories' not in tables:
         conn.execute('''
@@ -1735,6 +1750,19 @@ def summarize_report_module(conn, sid, module_name, date):
             tlines,
         )
 
+    if module_name == 'fotograf':
+        d = conn.execute("SELECT COUNT(*) c FROM site_photos WHERE site_id=? AND date=?", (sid, date)).fetchone()['c']
+        t = conn.execute("SELECT COUNT(*) c FROM site_photos WHERE site_id=?", (sid,)).fetchone()['c']
+        drows = conn.execute(
+            "SELECT caption FROM site_photos WHERE site_id=? AND date=? ORDER BY sort_order, id", (sid, date)).fetchall()
+        caps = [(r['caption'] or 'Açıklama girilmemiş') for r in drows[:3]]
+        return build_module_summary(
+            module_name, label,
+            f"{d} fotoğraf", 'Bugün eklenen' if d else 'Bugün fotoğraf yok',
+            f"{t} fotoğraf", 'Başından beri toplam' if t else 'Toplam fotoğraf yok',
+            caps, [],
+        )
+
     return build_module_summary(
         module_name, label,
         '0', 'Bugun veri yok',
@@ -1777,13 +1805,14 @@ def health():
 PERMISSION_MODULES = [
     'ozet', 'montaj', 'sevkiyat', 'finans', 'parametreler', 'rapor',
     'puantaj', 'muhasebe', 'beton', 'makine', 'depo',
-    'tutanak', 'extra_works', 'issues', 'meetings',
+    'tutanak', 'extra_works', 'issues', 'meetings', 'fotograf',
 ]
 MODULE_LABELS_TR = {
     'ozet': 'Özet', 'montaj': 'Montaj', 'sevkiyat': 'Sevkiyat', 'finans': 'Finans',
     'parametreler': 'Parametreler', 'rapor': 'Rapor', 'puantaj': 'Puantaj',
     'muhasebe': 'Muhasebe', 'beton': 'Beton', 'makine': 'Makine', 'depo': 'Depo',
-    'tutanak': 'Tutanak', 'extra_works': 'Ekstra İşler', 'issues': 'Konu Takibi', 'meetings': 'Toplantı Notları',
+    'tutanak': 'Tutanak', 'extra_works': 'Ekstra İşler', 'issues': 'Konu Takibi',
+    'meetings': 'Toplantı Notları', 'fotograf': 'Saha Fotoğrafları',
 }
 LEVEL_RANK = {'none': 0, 'view': 1, 'edit': 2}
 
@@ -1792,7 +1821,8 @@ ROLE_TEMPLATES = {
     'engineer': {'label': 'Saha Mühendisi', 'is_admin': False, 'perms': {
                     'ozet': 'view', 'montaj': 'edit', 'sevkiyat': 'edit', 'parametreler': 'edit', 'rapor': 'edit',
                     'puantaj': 'edit', 'beton': 'edit', 'makine': 'edit', 'tutanak': 'edit', 'extra_works': 'edit',
-                    'issues': 'edit', 'meetings': 'edit', 'finans': 'view', 'muhasebe': 'view', 'depo': 'view'}},
+                    'issues': 'edit', 'meetings': 'edit', 'fotograf': 'edit',
+                    'finans': 'view', 'muhasebe': 'view', 'depo': 'view'}},
     'depocu':   {'label': 'Depocu',         'is_admin': False, 'perms': {'ozet': 'view', 'depo': 'edit'}},
     'bekci':    {'label': 'Bekçi',          'is_admin': False, 'perms': {'ozet': 'view', 'beton': 'edit', 'makine': 'view'}},
     'readonly': {'label': 'Salt-okunur',    'is_admin': False, 'perms': {m: 'view' for m in PERMISSION_MODULES}},
@@ -1808,6 +1838,7 @@ SEGMENT_MODULE = {
     'puantaj': 'puantaj', 'beton': 'beton', 'muhasebe': 'muhasebe', 'makine': 'makine',
     'parameters': 'parametreler', 'issues': 'issues', 'meetings': 'meetings',
     'extra-works': 'extra_works', 'tutanak': 'tutanak', 'depo': 'depo',
+    'photos': 'fotograf',
 }
 
 
@@ -3142,8 +3173,10 @@ def pdf_report(sid):
 
     pdf_bytes = bytes(pdf.output())
     safe_name = tr(site['name']).replace(' ', '_')
+    ptitle = safe_report_value(report, 'title', '') or ''
+    ptsuf = ('_' + tr(ptitle).replace(' ', '_')) if ptitle else ''
     return send_file(io.BytesIO(pdf_bytes), mimetype='application/pdf',
-                     as_attachment=True, download_name=f"rapor_{safe_name}_{date}.pdf")
+                     as_attachment=True, download_name=f"{safe_name}_{date}{ptsuf}.pdf")
 
 @app.route('/api/sites/<int:sid>/report/docx')
 def docx_report(sid):
@@ -3177,7 +3210,7 @@ def docx_report(sid):
         io.BytesIO(docx_bytes),
         mimetype='application/vnd.openxmlformats-officedocument.wordprocessingml.document',
         as_attachment=True,
-        download_name=f"rapor_{safe_name}_{date}{tsuf}.docx",
+        download_name=f"{safe_name}_{date}{tsuf}.docx",
     )
 
 # ─── FİNANS ────────────────────────────────────────────────────────────
@@ -5102,6 +5135,103 @@ def download_depo_receipt_photo(sid, tid):
         as_attachment=True,
         download_name=f'fis_{tid}.{(row["receipt_mime"] or "").split("/")[-1] or "jpg"}'
     )
+
+# ─── SAHA FOTOĞRAFLARI ─────────────────────────────────────────────────
+
+MAX_PHOTO_BYTES = 8 * 1024 * 1024   # tek fotoğraf üst sınırı
+
+
+@app.route('/api/sites/<int:sid>/photos', methods=['GET'])
+def get_site_photos(sid):
+    date = request.args.get('date')
+    conn = get_db()
+    if date:
+        rows = conn.execute(
+            '''SELECT id, site_id, date, caption, filename, mime, sort_order, created_at,
+                      LENGTH(photo) AS size
+               FROM site_photos WHERE site_id=? AND date=? ORDER BY sort_order, id''',
+            (sid, date)).fetchall()
+    else:
+        rows = conn.execute(
+            '''SELECT id, site_id, date, caption, filename, mime, sort_order, created_at,
+                      LENGTH(photo) AS size
+               FROM site_photos WHERE site_id=? ORDER BY date DESC, sort_order, id''',
+            (sid,)).fetchall()
+    conn.close()
+    return jsonify([dict(r) for r in rows])
+
+
+@app.route('/api/sites/<int:sid>/photos', methods=['POST'])
+def add_site_photos(sid):
+    date = (request.form.get('date') or datetime.now().strftime('%Y-%m-%d')).strip()
+    caption = (request.form.get('caption') or '').strip()
+    files = request.files.getlist('photos') or ([request.files['photo']] if 'photo' in request.files else [])
+    if not files:
+        return jsonify({'error': 'Fotoğraf seçilmedi'}), 400
+    conn = get_db()
+    base = conn.execute('SELECT COALESCE(MAX(sort_order),0) s FROM site_photos WHERE site_id=? AND date=?',
+                        (sid, date)).fetchone()['s']
+    added = 0
+    for f in files:
+        if not f or not f.filename:
+            continue
+        data = f.read()
+        if not data:
+            continue
+        if len(data) > MAX_PHOTO_BYTES:
+            conn.close()
+            return jsonify({'error': f'"{f.filename}" çok büyük (en fazla 8 MB)'}), 400
+        mime = f.mimetype or 'image/jpeg'
+        if not mime.startswith('image/'):
+            continue
+        added += 1
+        conn.execute(
+            '''INSERT INTO site_photos (site_id, date, caption, filename, photo, mime, sort_order)
+               VALUES (?,?,?,?,?,?,?)''',
+            (sid, date, caption, f.filename, data, mime, base + added))
+    conn.commit()
+    conn.close()
+    if not added:
+        return jsonify({'error': 'Geçerli görsel bulunamadı'}), 400
+    return jsonify({'ok': True, 'count': added})
+
+
+@app.route('/api/sites/<int:sid>/photos/<int:pid>', methods=['PUT'])
+def update_site_photo(sid, pid):
+    d = request.json or {}
+    conn = get_db()
+    fields, vals = [], []
+    if 'caption' in d:
+        fields.append('caption=?'); vals.append((d.get('caption') or '').strip())
+    if 'sort_order' in d:
+        fields.append('sort_order=?'); vals.append(int(d.get('sort_order') or 0))
+    if 'date' in d and d.get('date'):
+        fields.append('date=?'); vals.append(d['date'])
+    if fields:
+        vals.extend([pid, sid])
+        conn.execute(f'UPDATE site_photos SET {", ".join(fields)} WHERE id=? AND site_id=?', vals)
+        conn.commit()
+    conn.close()
+    return jsonify({'ok': True})
+
+
+@app.route('/api/sites/<int:sid>/photos/<int:pid>', methods=['DELETE'])
+def delete_site_photo(sid, pid):
+    conn = get_db()
+    conn.execute('DELETE FROM site_photos WHERE id=? AND site_id=?', (pid, sid))
+    conn.commit()
+    conn.close()
+    return jsonify({'ok': True})
+
+
+@app.route('/api/sites/<int:sid>/photos/<int:pid>/image', methods=['GET'])
+def get_site_photo_image(sid, pid):
+    conn = get_db()
+    row = conn.execute('SELECT photo, mime FROM site_photos WHERE id=? AND site_id=?', (pid, sid)).fetchone()
+    conn.close()
+    if not row or not row['photo']:
+        return jsonify({'error': 'Fotoğraf bulunamadı'}), 404
+    return send_file(io.BytesIO(row['photo']), mimetype=row['mime'] or 'image/jpeg')
 
 # ─── RUN ───────────────────────────────────────────────────────────────
 

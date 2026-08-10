@@ -385,6 +385,25 @@ tr:hover td{background:rgba(59,130,246,0.04)}
 .report-actions{display:flex;gap:8px;align-items:center}
 .report-del-btn:hover{color:var(--danger);border-color:var(--danger)}
 .report-title-badge{display:inline-block;font-size:0.72rem;font-weight:700;color:var(--primary);background:var(--primary-dim);border:1px solid var(--primary-brd);padding:2px 9px;border-radius:999px;margin-left:8px;vertical-align:middle}
+
+/* ── SAHA FOTOĞRAFLARI ── */
+.photo-drop{border:2px dashed var(--border);border-radius:var(--radius);padding:26px 18px;text-align:center;cursor:pointer;transition:all 0.18s;margin:14px 0 18px;background:rgba(11,25,41,0.35)}
+.photo-drop:hover{border-color:var(--primary-brd);background:var(--primary-dim)}
+.photo-drop.drag{border-color:var(--primary);background:var(--primary-dim);box-shadow:0 0 0 4px var(--glow)}
+.photo-drop-icon{font-size:2.1rem;color:var(--primary);opacity:0.85;line-height:1}
+.photo-drop-text{font-size:0.9rem;font-weight:600;color:var(--text);margin-top:8px}
+.photo-drop-hint{font-size:0.74rem;color:var(--muted);margin-top:4px}
+.photo-status{font-size:0.76rem;color:var(--primary);margin-top:8px;min-height:16px}
+.photo-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:14px}
+.photo-card{background:var(--glass);border:1px solid var(--border);border-radius:var(--radius);padding:10px;display:flex;flex-direction:column;gap:8px}
+.photo-thumb{position:relative;border-radius:var(--radius-sm);overflow:hidden;cursor:zoom-in;background:var(--bg);aspect-ratio:4/3}
+.photo-thumb img{width:100%;height:100%;object-fit:cover;display:block;transition:transform 0.25s}
+.photo-thumb:hover img{transform:scale(1.04)}
+.photo-num{position:absolute;left:8px;top:8px;font-size:0.66rem;font-weight:700;color:#fff;background:rgba(11,25,41,0.82);border:1px solid rgba(255,255,255,0.14);padding:2px 8px;border-radius:999px}
+.photo-caption{width:100%;resize:vertical;min-height:52px;font-size:0.8rem;line-height:1.35;background:rgba(11,25,41,0.60);border:1px solid rgba(255,255,255,0.09);color:var(--text);padding:7px 9px;border-radius:var(--radius-sm);font-family:inherit;outline:none}
+.photo-caption:focus{border-color:rgba(59,130,246,0.6);background:rgba(11,25,41,0.80)}
+.photo-del{background:none;border:1px solid var(--border);color:var(--muted);font-size:0.72rem;padding:5px 0;border-radius:6px;cursor:pointer;transition:all 0.15s;font-family:inherit}
+.photo-del:hover{color:var(--danger);border-color:var(--danger)}
 .report-meta{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
 .report-pill{display:inline-flex;align-items:center;gap:6px;padding:6px 10px;border-radius:999px;border:1px solid rgba(148,163,184,0.16);background:rgba(15,23,42,0.46);font-size:0.72rem;color:var(--text2)}
 .report-pill strong{color:var(--text)}
@@ -2236,6 +2255,16 @@ input:-webkit-autofill,input:-webkit-autofill:hover,input:-webkit-autofill:focus
         <span class="tog-slider"></span>
       </label>
     </div>
+    <div class="module-row">
+      <div class="module-row-info">
+        <div class="module-row-label">Saha Fotoğrafları</div>
+        <div class="module-row-desc">Günlük saha fotoğrafları — sürükle-bırak veya dosyadan yükle, açıklama yaz; rapor çıktısının sonunda yer alır</div>
+      </div>
+      <label class="tog-wrap" style="margin-left:20px">
+        <input type="checkbox" id="modFotografToggle" onchange="toggleModule('fotograf')">
+        <span class="tog-slider"></span>
+      </label>
+    </div>
     <div class="modal-footer">
       <button class="btn-ghost" onclick="closeModal('modalModules')">Kapat</button>
     </div>
@@ -3175,6 +3204,7 @@ function renderTabs() {
   if (S.modules?.extra_works)  OPTIONAL_TABS.push({ id: 'extra_works',  label: 'Ekstra İşler'     });
   if (S.modules?.issues)       OPTIONAL_TABS.push({ id: 'issues',       label: 'Konu Takibi'      });
   if (S.modules?.meetings)     OPTIONAL_TABS.push({ id: 'meetings',     label: 'Toplantı Notları' });
+  if (S.modules?.fotograf)     OPTIONAL_TABS.push({ id: 'fotograf',     label: 'Saha Fotoğrafları' });
   const END_TABS = [{ id: 'reports', label: 'Rapor' }];
   let allTabs = [...BASE_TABS, ...OPTIONAL_TABS, ...END_TABS];
   // Kullanıcı yetkisine göre sekmeleri filtrele
@@ -3193,7 +3223,7 @@ const TAB_PERM = {
   summary: 'ozet', parameters: 'parametreler', tasks: 'montaj', bom: 'sevkiyat',
   finans: 'finans', reports: 'rapor', puantaj: 'puantaj', muhasebe: 'muhasebe',
   beton: 'beton', makine: 'makine', depo: 'depo', tutanak: 'tutanak',
-  extra_works: 'extra_works', issues: 'issues', meetings: 'meetings',
+  extra_works: 'extra_works', issues: 'issues', meetings: 'meetings', fotograf: 'fotograf',
 };
 
 async function loadTabData(tab) {
@@ -3262,6 +3292,11 @@ async function loadTabData(tab) {
   } else if (tab === 'meetings') {
     S.meetings = await api('GET', `/api/sites/${sid}/meetings`);
     renderMeetingsTab();
+  } else if (tab === 'fotograf') {
+    const date = S.fotografDate || new Date().toISOString().slice(0, 10);
+    S.fotografDate = date;
+    S.fotograflar = await api('GET', `/api/sites/${sid}/photos?date=${date}`);
+    renderFotografTab();
   } else if (tab === 'reports') {
     const reportData = await api('GET', `/api/sites/${sid}/reports`);
     S.reports = Array.isArray(reportData?.reports) ? reportData.reports : [];
@@ -4728,6 +4763,7 @@ function openModulesModal() {
   document.getElementById('modExtraWorksToggle').checked  = !!S.modules?.extra_works;
   document.getElementById('modIssuesToggle').checked      = !!S.modules?.issues;
   document.getElementById('modMeetingsToggle').checked    = !!S.modules?.meetings;
+  document.getElementById('modFotografToggle').checked    = !!S.modules?.fotograf;
   openModal('modalModules');
 }
 
@@ -9341,6 +9377,7 @@ function getReportModuleLabel(id) {
     extra_works: 'Ekstra İşler',
     issues: 'Konu Takibi',
     meetings: 'Toplantı Notları',
+    fotograf: 'Saha Fotoğrafları',
   };
   return labels[id] || id;
 }
@@ -9354,6 +9391,112 @@ function toggleReportWorkState() {
   const worked = document.querySelector('input[name="repWorked"]:checked')?.value !== 'no';
   document.getElementById('reportWorkHoursWrap').style.display = worked ? '' : 'none';
   document.getElementById('reportNoWorkReasonWrap').style.display = worked ? 'none' : '';
+}
+
+// ── TAB: SAHA FOTOĞRAFLARI ────────────────────────────────────────────
+function escHtml(s) {
+  return String(s == null ? '' : s)
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+
+function renderFotografTab() {
+  const photos  = S.fotograflar || [];
+  const date    = S.fotografDate || today();
+  const canEdit = userCan('fotograf', 'edit');
+  document.getElementById('tabContent').innerHTML = `
+    <div class="puan-header">
+      <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+        <div style="font-size:1.05rem;font-weight:700;color:var(--text)">Saha Fotoğrafları</div>
+        <input type="date" value="${date}" onchange="changeFotografDate(this.value)" style="width:auto">
+      </div>
+      <span style="color:var(--muted);font-size:0.8rem">${photos.length} fotoğraf · rapor çıktısının sonunda yer alır</span>
+    </div>
+    ${canEdit ? `
+    <div class="photo-drop" id="photoDrop" onclick="document.getElementById('photoInput').click()">
+      <input type="file" id="photoInput" accept="image/*" multiple style="display:none" onchange="uploadPhotos(this.files);this.value=''">
+      <div class="photo-drop-icon"><i class="ph ph-image"></i></div>
+      <div class="photo-drop-text">Fotoğrafları buraya sürükleyip bırakın</div>
+      <div class="photo-drop-hint">veya tıklayıp dosyalardan seçin · JPG/PNG · en fazla 8 MB · çoklu seçim</div>
+      <div class="photo-status" id="photoUploadStatus"></div>
+    </div>` : ''}
+    <div class="photo-grid">
+      ${!photos.length
+        ? `<div class="report-empty" style="grid-column:1/-1">Bu tarih için henüz fotoğraf eklenmedi.</div>`
+        : photos.map((p, i) => `
+        <div class="photo-card">
+          <div class="photo-thumb" onclick="window.open('/api/sites/${S.site.id}/photos/${p.id}/image','_blank')" title="Büyütmek için tıkla">
+            <img src="/api/sites/${S.site.id}/photos/${p.id}/image" alt="Saha fotoğrafı ${i + 1}" loading="lazy">
+            <span class="photo-num">Şekil ${i + 1}</span>
+          </div>
+          <textarea class="photo-caption" rows="2" ${canEdit ? '' : 'disabled'}
+            placeholder="Açıklama yazın — rapora 'Şekil ${i + 1}: ...' olarak girer"
+            onblur="savePhotoCaption(${p.id}, this.value)">${escHtml(p.caption)}</textarea>
+          ${canEdit ? `<button class="photo-del" onclick="deletePhoto(${p.id})"><i class="ph ph-trash"></i> Sil</button>` : ''}
+        </div>`).join('')}
+    </div>`;
+  if (canEdit) initPhotoDrop();
+}
+
+function initPhotoDrop() {
+  const dz = document.getElementById('photoDrop');
+  if (!dz) return;
+  ['dragenter', 'dragover'].forEach(ev => dz.addEventListener(ev, e => {
+    e.preventDefault(); e.stopPropagation(); dz.classList.add('drag');
+  }));
+  ['dragleave', 'dragend'].forEach(ev => dz.addEventListener(ev, e => {
+    e.preventDefault(); e.stopPropagation();
+    if (!dz.contains(e.relatedTarget)) dz.classList.remove('drag');
+  }));
+  dz.addEventListener('drop', e => {
+    e.preventDefault(); e.stopPropagation(); dz.classList.remove('drag');
+    const f = e.dataTransfer && e.dataTransfer.files;
+    if (f && f.length) uploadPhotos(f);
+  });
+}
+
+async function uploadPhotos(files) {
+  if (!files || !files.length) return;
+  const fd = new FormData();
+  fd.append('date', S.fotografDate || today());
+  let n = 0;
+  Array.from(files).forEach(f => { if (f.type && f.type.startsWith('image/')) { fd.append('photos', f); n++; } });
+  if (!n) { toast('Lütfen görsel dosyası seçin', 'error'); return; }
+  const st = document.getElementById('photoUploadStatus');
+  if (st) st.textContent = `${n} fotoğraf yükleniyor…`;
+  let res;
+  try { res = await apiUpload(`/api/sites/${S.site.id}/photos`, fd); }
+  catch (e) { res = { error: 'Yükleme hatası' }; }
+  if (res && res.ok) {
+    S.fotograflar = await api('GET', `/api/sites/${S.site.id}/photos?date=${S.fotografDate}`);
+    renderFotografTab();
+    toast(`<i class="ph ph-check"></i> ${res.count} fotoğraf eklendi`);
+  } else {
+    if (st) st.textContent = '';
+    toast((res && res.error) || 'Yükleme hatası', 'error');
+  }
+}
+
+async function savePhotoCaption(pid, val) {
+  const p = (S.fotograflar || []).find(x => x.id === pid);
+  if (p && (p.caption || '') === val) return;
+  const res = await api('PUT', `/api/sites/${S.site.id}/photos/${pid}`, { caption: val });
+  if (res && res.ok) { if (p) p.caption = val; toast('<i class="ph ph-check"></i> Açıklama kaydedildi'); }
+}
+
+async function deletePhoto(pid) {
+  if (!confirm('Bu fotoğraf silinecek. Emin misiniz?')) return;
+  const res = await api('DELETE', `/api/sites/${S.site.id}/photos/${pid}`);
+  if (res && res.ok) {
+    S.fotograflar = await api('GET', `/api/sites/${S.site.id}/photos?date=${S.fotografDate}`);
+    renderFotografTab();
+    toast('<i class="ph ph-check"></i> Fotoğraf silindi');
+  }
+}
+
+async function changeFotografDate(d) {
+  S.fotografDate = d;
+  S.fotograflar = await api('GET', `/api/sites/${S.site.id}/photos?date=${d}`);
+  renderFotografTab();
 }
 
 function renderReportsTab() {

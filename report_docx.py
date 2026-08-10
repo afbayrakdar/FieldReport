@@ -510,8 +510,23 @@ MAK_ST = {'worked': 'Çalıştı', 'idle': 'Çalışmadı', 'maintenance': 'Bak�
 PRESENT = ('worked', 'holiday_worked')
 
 
-def _intro(doc, text):
-    _para(doc, text, size=9.5, color=C_GRAY, italic=True, space_before=2, space_after=6)
+def _fit_photo_mm(blob, max_w=150.0, max_h=170.0):
+    """Fotoğrafı en-boy oranını koruyarak sayfaya sığan mm ölçüsüne indir."""
+    try:
+        from PIL import Image
+        with Image.open(io.BytesIO(blob)) as im:
+            pw, ph = im.size
+        if pw <= 0 or ph <= 0:
+            return max_w, max_w * 0.66
+        ratio = ph / pw
+        w = max_w
+        h = w * ratio
+        if h > max_h:
+            h = max_h
+            w = h / ratio
+        return w, h
+    except Exception:
+        return max_w, max_w * 0.66
 
 
 def _none(doc, text):
@@ -559,8 +574,6 @@ def _render_tasks(doc, conn, sid, date):
         (date, sid)
     ).fetchall()
     todays = [r for r in rows if (r['today'] or 0) > 0]
-    _intro(doc, 'Bu tarihte sahada yapılan imalat işleri. "Bugün" o gün yapılan miktar, '
-                '"Toplam" işin başından beri yapılan, "İlerleme" planlanana göre tamamlanma oranıdır.')
     if not todays:
         _none(doc, 'Bu tarihte imalat girişi yapılmamış.')
         return
@@ -585,8 +598,6 @@ def _render_shipments(doc, conn, sid, date):
            WHERE s.site_id=? AND s.date=? ORDER BY s.shipment_no, s.id''',
         (sid, date)
     ).fetchall()
-    _intro(doc, 'Bu tarihte sahaya gelen sevkiyatlar, her TIR (sevkiyat) ayrı ayrı, '
-                'içindeki tüm malzeme kalemleriyle birlikte.')
     if not ships:
         _none(doc, 'Bu tarihte sevkiyat kaydı yok.')
         return
@@ -630,8 +641,6 @@ def _render_finance(doc, conn, sid, date):
         ).fetchall()
     except Exception:
         pays = []
-    _intro(doc, 'Bu tarihteki finans hareketleri. "Tahsilat" işverenden alınan, '
-                '"Ödeme" taşeronlara/giderlere yapılan ödemedir.')
     if not pays:
         _none(doc, 'Bu tarihte finans hareketi yok.')
         return
@@ -664,8 +673,6 @@ def _render_puantaj(doc, conn, sid, date):
            ORDER BY p.entity_type, p.entity_id, p.full_name''',
         (sid, date)
     ).fetchall()
-    _intro(doc, 'Bu tarihte sahadaki personel — isim isim, firması, görevi ve durumu. '
-                'Üstteki "Bugün Çalışan" sayısı bu listedeki çalışan/ resmi tatil çalışan kişilerden gelir.')
     present = [p for p in people if p['status'] in PRESENT]
     if not present and not people:
         _none(doc, 'Bu tarihte personel girişi yok.')
@@ -693,8 +700,6 @@ def _render_makine(doc, conn, sid, date):
            ORDER BY c.name, a.name''',
         (sid, date)
     ).fetchall()
-    _intro(doc, 'Bu tarihteki makineler — her makine tek tek (aynı türden birden fazla varsa ayrı satır). '
-                'Plaka ve operatör ile hangi makine olduğu nettir.')
     if not mach:
         _none(doc, 'Bu tarihte makine kaydı yok.')
         return
@@ -725,8 +730,6 @@ def _render_beton(doc, conn, sid, date):
         'SELECT COALESCE(SUM(m3),0) m3 FROM beton_entries WHERE site_id=? AND date<=?',
         (sid, date)
     ).fetchone()['m3']
-    _intro(doc, 'Bu tarihte gelen beton teslimatları — her mikser ayrı satır. '
-                'Slump kıvam testi, Numune ise kalite örneği alınıp alınmadığını gösterir.')
     if not rows:
         _none(doc, f'Bu tarihte beton dökümü yok. (Proje toplamı: {_fmt(total_cum, 1)} m³)')
         return
@@ -756,7 +759,6 @@ def _render_muhasebe(doc, conn, sid, date):
            LEFT JOIN muhasebe_categories c ON c.id=m.category_id
            WHERE m.site_id=? AND m.date=? ORDER BY m.id''', (sid, date)
     ).fetchall()
-    _intro(doc, 'Bu tarihte sahada yapılan harcamalar (mutfak, yakıt, sarf vb.).')
     if not rows:
         _none(doc, 'Bu tarihte harcama kaydı yok.')
         return
@@ -776,8 +778,6 @@ def _render_depo(doc, conn, sid, date):
            FROM depo_transactions dt JOIN depo_items di ON di.id=dt.item_id
            WHERE dt.site_id=? AND dt.date=? ORDER BY di.name, dt.id''', (sid, date)
     ).fetchall()
-    _intro(doc, 'Bu tarihteki depo hareketleri. "Giriş" depoya alınan, "Çıkış" sahada kullanılan miktar. '
-                '"Kalan Stok" o malzemenin güncel toplam stoğudur.')
     if not rows:
         _none(doc, 'Bu tarihte depo hareketi yok.')
         return
@@ -808,8 +808,6 @@ def _render_extra_works(doc, conn, sid, date):
         'SELECT work_type, application_qty, manpower_days, notes FROM extra_works WHERE site_id=? AND date=? ORDER BY id',
         (sid, date)
     ).fetchall()
-    _intro(doc, 'Plana ek olarak bu tarihte yapılan işler. "Uygulama" yapılan miktar, '
-                '"Yevmiye" harcanan kişi-gün iş gücüdür.')
     if not rows:
         _none(doc, 'Bu tarihte ekstra iş kaydı yok.')
         return
@@ -826,7 +824,6 @@ def _render_tutanak(doc, conn, sid, date):
         'SELECT yazi_no, company, subject, decision FROM tutanak_entries WHERE site_id=? AND date=? ORDER BY id',
         (sid, date)
     ).fetchall()
-    _intro(doc, 'Bu tarihte düzenlenen resmi tutanaklar.')
     if not rows:
         _none(doc, 'Bu tarihte tutanak yok.')
         return
@@ -850,8 +847,6 @@ def _render_issues(doc, conn, sid, date):
                     CASE priority WHEN 'urgent' THEN 1 WHEN 'high' THEN 2 ELSE 3 END, id DESC''',
         (sid,)
     ).fetchall()
-    _intro(doc, 'Sahada takip edilen konular. Açık ve devam eden konular önceliğe göre '
-                'sıralıdır; o gün açılan/kapanan konular ayrıca belirtilir.')
     open_rows = [r for r in rows if r['status'] != 'closed']
     if not rows:
         _none(doc, 'Henüz konu kaydı yok.')
@@ -882,7 +877,6 @@ def _render_meetings(doc, conn, sid, date):
     todays = conn.execute(
         'SELECT * FROM meetings WHERE site_id=? AND date=? ORDER BY id', (sid, date)
     ).fetchall()
-    _intro(doc, 'Bu tarihte yapılan toplantılar, katılımcıları ve görüşülen konu notları.')
     if not todays:
         last = conn.execute(
             'SELECT * FROM meetings WHERE site_id=? AND date<=? ORDER BY date DESC, id DESC LIMIT 1',
@@ -1094,9 +1088,6 @@ def build_report_docx(conn, sid, date, module_summaries, get_weather_icon_path_f
     if ordered:
         _page_break(doc)
         _section_title(doc, 'Günün Detayları')
-        _para(doc, f"Aşağıda {date_label} tarihinde sahada olan biten her şey modül modül, "
-                   "isim ve kalem bazında açıklanmıştır.", size=9.5, color=C_GRAY,
-              italic=True, space_after=6)
         for i, m in enumerate(ordered):
             mh = _para(doc, _MODULE_TITLES.get(m, m.title()), size=13, bold=True,
                        color=C_NAVY, space_before=(2 if i == 0 else 14), space_after=2)
@@ -1112,6 +1103,33 @@ def build_report_docx(conn, sid, date, module_summaries, get_weather_icon_path_f
                 _MODULE_RENDERERS[m](doc, conn, sid, date)
             except Exception as e:
                 _none(doc, f"(Bu bölüm oluşturulurken hata: {e})")
+
+    # ════════ SAHA FOTOĞRAFLARI ════════
+    if 'fotograf' in module_names:
+        try:
+            photos = conn.execute(
+                '''SELECT caption, photo, mime FROM site_photos
+                   WHERE site_id=? AND date=? ORDER BY sort_order, id''', (sid, date)).fetchall()
+        except Exception:
+            photos = []
+        photos = [p for p in photos if p['photo']]
+        if photos:
+            _page_break(doc)
+            _section_title(doc, 'Saha Fotoğrafları')
+            for idx, ph in enumerate(photos, start=1):
+                try:
+                    w_mm, h_mm = _fit_photo_mm(ph['photo'])
+                    pic = doc.add_paragraph()
+                    pic.alignment = WD_ALIGN_PARAGRAPH.CENTER
+                    pic.paragraph_format.space_before = Pt(2)
+                    pic.paragraph_format.space_after = Pt(2)
+                    pic.add_run().add_picture(io.BytesIO(ph['photo']), width=Mm(w_mm), height=Mm(h_mm))
+                    _keep_with_next(pic)
+                except Exception:
+                    continue
+                cap = (ph['caption'] or '').strip()
+                _para(doc, f"Şekil {idx}" + (f": {cap}" if cap else ''), size=9, color=C_GRAY,
+                      italic=True, align=WD_ALIGN_PARAGRAPH.CENTER, space_after=12)
 
     # ════════ İMZALAR ════════
     _para(doc, '', space_before=18, space_after=0)
