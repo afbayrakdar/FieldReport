@@ -51,7 +51,6 @@ MONTHS_TR = ['Ocak','Şubat','Mart','Nisan','Mayıs','Haziran',
 SECTION_META = {
     'insaat':   ('İnşaat İşleri',   '3B82F6'),
     'elektrik': ('Elektrik İşleri', '8B5CF6'),
-    'scada':    ('SCADA ve Test',   '10B981'),
 }
 
 WEATHER_LABELS = {
@@ -576,20 +575,47 @@ def _render_tasks(doc, conn, sid, date):
         (date, sid)
     ).fetchall()
     todays = [r for r in rows if (r['today'] or 0) > 0]
-    if not todays:
+    if todays:
+        body = []
+        for r in todays:
+            planned = r['planned_qty'] or 0
+            actual = r['actual_qty'] or 0
+            pct = round(min(100, actual / planned * 100)) if planned > 0 else 0
+            body.append([r['item_name'], _fmt(r['today'], 0), _fmt(actual, 0),
+                         _fmt(planned, 0) if planned else '—', f"%{pct}" if planned else '—'])
+        _data_table(doc, ['İş Kalemi', 'Bugün', 'Toplam', 'Planlanan', 'İlerleme'],
+                    body, [78, 24, 26, 28, 22],
+                    aligns=[None, WD_ALIGN_PARAGRAPH.CENTER, WD_ALIGN_PARAGRAPH.CENTER,
+                            WD_ALIGN_PARAGRAPH.CENTER, WD_ALIGN_PARAGRAPH.CENTER])
+    else:
         _none(doc, 'Bu tarihte imalat girişi yapılmamış.')
+
+    # ── Genel ilerleme (o gün giriş olmasa da her zaman gösterilir) ──
+    overall = [r for r in rows if (r['planned_qty'] or 0) > 0 or (r['actual_qty'] or 0) > 0]
+    if not overall:
         return
-    body = []
-    for r in todays:
+    hp = _para(doc, 'Genel İlerleme — Bugüne Kadar', size=10, bold=True, color=C_NAVY,
+               space_before=8, space_after=3)
+    _keep_with_next(hp)
+    body, tot_plan, tot_act = [], 0.0, 0.0
+    for r in overall:
         planned = r['planned_qty'] or 0
         actual = r['actual_qty'] or 0
+        remaining = max(0.0, planned - actual) if planned else 0
         pct = round(min(100, actual / planned * 100)) if planned > 0 else 0
-        body.append([r['item_name'], _fmt(r['today'], 0), _fmt(actual, 0),
-                     _fmt(planned, 0) if planned else '—', f"%{pct}" if planned else '—'])
-    _data_table(doc, ['İş Kalemi', 'Bugün', 'Toplam', 'Planlanan', 'İlerleme'],
-                body, [78, 24, 26, 28, 22],
-                aligns=[None, WD_ALIGN_PARAGRAPH.CENTER, WD_ALIGN_PARAGRAPH.CENTER,
-                        WD_ALIGN_PARAGRAPH.CENTER, WD_ALIGN_PARAGRAPH.CENTER])
+        tot_plan += planned
+        tot_act += min(actual, planned) if planned else 0
+        body.append([r['item_name'], _fmt(actual, 0),
+                     _fmt(planned, 0) if planned else '—',
+                     _fmt(remaining, 0) if planned else '—',
+                     f"%{pct}" if planned else '—'])
+    total_pct = round(min(100, tot_act / tot_plan * 100)) if tot_plan > 0 else 0
+    _data_table(doc, ['İş Kalemi', 'Yapılan', 'Planlanan', 'Kalan', 'İlerleme'],
+                body, [76, 26, 28, 26, 22],
+                aligns=[None, WD_ALIGN_PARAGRAPH.RIGHT, WD_ALIGN_PARAGRAPH.RIGHT,
+                        WD_ALIGN_PARAGRAPH.RIGHT, WD_ALIGN_PARAGRAPH.CENTER],
+                total_row=['GENEL', _fmt(tot_act, 0), _fmt(tot_plan, 0),
+                           _fmt(max(0.0, tot_plan - tot_act), 0), f"%{total_pct}"])
 
 
 def _render_shipments(doc, conn, sid, date):
@@ -602,6 +628,7 @@ def _render_shipments(doc, conn, sid, date):
     ).fetchall()
     if not ships:
         _none(doc, 'Bu tarihte sevkiyat kaydı yok.')
+        _render_shipments_cumulative(doc, conn, sid, date)
         return
     groups = {}
     for s in ships:
@@ -629,6 +656,53 @@ def _render_shipments(doc, conn, sid, date):
                          f"{_fmt(ton, 3)} ton" if ton else '—'])
         _data_table(doc, ['Malzeme', 'Miktar', 'Ağırlık'], body, [110, 36, 30],
                     aligns=[None, WD_ALIGN_PARAGRAPH.RIGHT, WD_ALIGN_PARAGRAPH.RIGHT])
+    _render_shipments_cumulative(doc, conn, sid, date)
+
+
+def _render_shipments_cumulative(doc, conn, sid, date):
+    """O güne kadar sahaya gelen tüm malzemeler — kategori kategori.
+    O gün sevkiyat olmasa bile rapora girer."""
+    rows = conn.execute(
+        '''SELECT b.category, b.part_code, b.material_name, b.unit, b.planned_qty,
+                  COALESCE((SELECT SUM(s.quantity) FROM shipments s
+                            WHERE s.bom_item_id = b.id AND s.date <= ?), 0) AS gelen
+           FROM bom_items b WHERE b.site_id=?
+           ORDER BY b.category, b.id''', (date, sid)
+    ).fetchall()
+    rows = [r for r in rows if (r['planned_qty'] or 0) > 0 or (r['gelen'] or 0) > 0]
+    if not rows:
+        return
+
+    hp = _para(doc, 'Bugüne Kadar Sahaya Gelen Malzemeler', size=10, bold=True,
+               color=C_NAVY, space_before=8, space_after=3)
+    _keep_with_next(hp)
+
+    cats = {}
+    for r in rows:
+        cats.setdefault(r['category'] or 'Diğer', []).append(r)
+
+    for cat, items in cats.items():
+        cp = _para(doc, cat, size=9.5, bold=True, color=C_BLUE, space_before=5, space_after=2)
+        _keep_with_next(cp)
+        body, tp, tg = [], 0.0, 0.0
+        for r in items:
+            plan = r['planned_qty'] or 0
+            gelen = r['gelen'] or 0
+            kalan = max(0.0, plan - gelen) if plan else 0
+            pct = round(min(100, gelen / plan * 100)) if plan > 0 else 0
+            tp += plan
+            tg += min(gelen, plan) if plan else 0
+            code = (r['part_code'] + ' · ') if r['part_code'] else ''
+            body.append([code + (r['material_name'] or '—'),
+                         _fmt(gelen, 0), _fmt(plan, 0) if plan else '—',
+                         _fmt(kalan, 0) if plan else '—', f"%{pct}" if plan else '—'])
+        cat_pct = round(min(100, tg / tp * 100)) if tp > 0 else 0
+        _data_table(doc, ['Malzeme', 'Gelen', 'Planlanan', 'Kalan', 'Oran'],
+                    body, [72, 26, 28, 26, 22],
+                    aligns=[None, WD_ALIGN_PARAGRAPH.RIGHT, WD_ALIGN_PARAGRAPH.RIGHT,
+                            WD_ALIGN_PARAGRAPH.RIGHT, WD_ALIGN_PARAGRAPH.CENTER],
+                    total_row=['TOPLAM', _fmt(tg, 0), _fmt(tp, 0),
+                               _fmt(max(0.0, tp - tg), 0), f"%{cat_pct}"])
 
 
 def _render_finance(doc, conn, sid, date):

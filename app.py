@@ -127,7 +127,6 @@ DEFAULT_DEPO_GENERAL_ITEMS = [
 WORK_SECTIONS = [
     {'id': 'insaat',   'label': 'İnşaat İşleri',  'color': '#3B82F6'},
     {'id': 'elektrik', 'label': 'Elektrik İşleri', 'color': '#8B5CF6'},
-    {'id': 'scada',    'label': 'SCADA ve Test',   'color': '#10B981'},
 ]
 
 DEFAULT_WORK_ITEMS = [
@@ -156,15 +155,6 @@ DEFAULT_WORK_ITEMS = [
     ('elektrik', 'Stringleme',                       'checkbox', 0),
     ('elektrik', 'ENH Hattı Yapımı',                 'metre', 0),
     ('elektrik', 'Kazı',                             'metre', 0),
-    # SCADA ve Test
-    ('scada',    'Üretim',                           'checkbox', 0),
-    ('scada',    'Arıza Kaydı',                      'checkbox', 0),
-    ('scada',    'Kamera',                           'checkbox', 0),
-    ('scada',    'Isı, Nem ve Rüzgar Sensörü',       'checkbox', 0),
-    ('scada',    'DC Kablo',                         'checkbox', 0),
-    ('scada',    'AG Kablo',                         'checkbox', 0),
-    ('scada',    'OG Kablo',                         'checkbox', 0),
-    ('scada',    'Topraklama',                       'checkbox', 0),
 ]
 
 # Tracker sistemler için farklı İnşaat iş kalemleri (elektrik/scada aynı kalır)
@@ -869,6 +859,10 @@ def migrate_db():
     rep_cols = [r[1] for r in conn.execute("PRAGMA table_info(daily_reports)").fetchall()]
     if 'title' not in rep_cols:
         conn.execute("ALTER TABLE daily_reports ADD COLUMN title TEXT DEFAULT ''")
+
+    # 'SCADA ve Test' bölümü kaldırıldı — kalemleri de temizle (idempotent).
+    # production_log FK CASCADE ile birlikte silinir.
+    conn.execute("DELETE FROM work_items WHERE section_id='scada'")
 
     # Terim güncellemesi: 'Ayak' → 'Kolon' (mevcut kayıtlar). Idempotent.
     # work_items'ta yalnız kolon (pier) kalemleri 'Ayak' içerir — 'Ayakkabı' vb. yok.

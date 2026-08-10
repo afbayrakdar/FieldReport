@@ -2913,7 +2913,6 @@ let _lastItemDetailId = null;
 const WORK_SECTIONS = [
   { id: 'insaat',   label: 'İnşaat İşleri',  color: '#3B82F6', icon: '<i class="ph ph-buildings"></i>' },
   { id: 'elektrik', label: 'Elektrik İşleri', color: '#8B5CF6', icon: '<i class="ph ph-lightning"></i>' },
-  { id: 'scada',    label: 'SCADA ve Test',   color: '#10B981', icon: '<i class="ph ph-monitor"></i>' },
 ];
 
 // ── UTILS ─────────────────────────────────────────────────────────────
@@ -3368,9 +3367,7 @@ function renderSummaryTab() {
     </div>`;
 
   // ── Sevkiyat kartı
-  const totalPlan = bom.reduce((a, i) => a + (i.planned_qty || 0), 0);
-  const totalShip = bom.reduce((a, i) => a + (i.shipped || 0), 0);
-  const bomPct    = totalPlan > 0 ? Math.min(100, Math.round(totalShip / totalPlan * 100)) : 0;
+  const bomPct    = calcBomProgressWeighted(bom);
   const catMap    = {};
   bom.forEach(item => {
     const cat = item.category || 'Diğer';
@@ -7481,13 +7478,11 @@ async function confirmDeleteProfile(pid) {
 const SECTION_COLORS = {
   'insaat':   '#3b82f6',
   'elektrik': '#8b5cf6',
-  'scada':    '#10b981',
   'diğer':    '#6b7280',
 };
 const SECTION_LABELS = {
   'insaat':   'İnşaat',
   'elektrik': 'Elektrik',
-  'scada':    'SCADA',
 };
 function sectionColor(s) { return SECTION_COLORS[s] || '#6b7280'; }
 function sectionLabel(s) { return SECTION_LABELS[s] || s; }
@@ -7511,7 +7506,7 @@ function renderProductionTab() {
     sections[it.section_id] = sections[it.section_id] || [];
     sections[it.section_id].push(it);
   });
-  const orderSec = ['insaat', 'elektrik', 'scada'];
+  const orderSec = ['insaat', 'elektrik'];
   const orderedSecs = [
     ...orderSec.filter(s => sections[s]),
     ...Object.keys(sections).filter(s => !orderSec.includes(s))
@@ -8662,6 +8657,32 @@ const BOM_CAT_WEIGHTS_TRACKER = {
 function bomCatWeight(cat) {
   if (!S.site || S.site.system_type !== 'tracker') return null;
   return BOM_CAT_WEIGHTS_TRACKER[cat] || null;
+}
+// Genel sevkiyat oranı — backend'deki calc_bom_progress ile aynı mantık.
+// Saf adet toplamı yerine kategori bazlı ağırlıklı ortalama.
+function calcBomProgressWeighted(bom) {
+  if (!bom || !bom.length) return 0;
+  const weights = (S.site && S.site.system_type === 'tracker') ? BOM_CAT_WEIGHTS_TRACKER : null;
+  if (!weights) {
+    const p = bom.reduce((a, i) => a + (i.planned_qty || 0), 0);
+    if (p <= 0) return 0;
+    const s = bom.reduce((a, i) => a + (i.shipped || 0), 0);
+    return Math.min(100, s / p * 100);
+  }
+  const agg = {};
+  bom.forEach(i => {
+    const c = i.category || '';
+    if (!(c in weights)) return;
+    if (!agg[c]) agg[c] = { p: 0, s: 0 };
+    agg[c].p += i.planned_qty || 0;
+    agg[c].s += i.shipped || 0;
+  });
+  const active = Object.keys(weights).filter(c => agg[c] && agg[c].p > 0);
+  if (!active.length) return 0;
+  const tw = active.reduce((a, c) => a + weights[c], 0);
+  let score = 0;
+  active.forEach(c => { score += Math.min(100, agg[c].s / agg[c].p * 100) * (weights[c] / tw); });
+  return Math.min(100, score);
 }
 const BOM_CAT_ICONS = {
   'Çelik Yapı': '<i class="ph ph-wrench"></i>',
