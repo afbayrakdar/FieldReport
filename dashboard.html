@@ -4404,7 +4404,10 @@ function onPuanStatusChange(sel) {
   const ot  = row && row.querySelector('.puan-ot-input');
   if (!ot) return;
   if (sel.value === 'weekend_worked') {
-    if (!parseFloat(ot.value)) { ot.value = WEEKEND_WORKED_OT; ot.dataset.autoOt = '1'; }
+    // Hafta sonu çalışması = 8 saat FM; önceki değer neyse üzerine yazılır
+    // (kullanıcı isterse sonrasında elle değiştirebilir)
+    ot.value = WEEKEND_WORKED_OT;
+    ot.dataset.autoOt = '1';
   } else if (ot.dataset.autoOt === '1') {
     ot.value = '';
     delete ot.dataset.autoOt;
