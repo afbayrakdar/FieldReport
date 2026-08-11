@@ -445,6 +445,17 @@ def _gather(conn, sid, date, report_row=None):
            GROUP BY cls HAVING t > 0 ORDER BY t DESC''', (sid, date)
     ).fetchall()
     beton_classes = [(r['cls'], r['t']) for r in beton_rows]
+    # Hangi sınıf nerede kullanıldı (sınıf → [(kullanım yeri, m³)])
+    usage_rows = conn.execute(
+        '''SELECT COALESCE(NULLIF(TRIM(concrete_class),''),'Belirtilmemiş') AS cls,
+                  COALESCE(NULLIF(TRIM(kullanim),''),'Belirtilmemiş') AS yer,
+                  COALESCE(SUM(m3),0) AS t
+           FROM beton_entries WHERE site_id=? AND date <= ?
+           GROUP BY cls, yer HAVING t > 0 ORDER BY cls, t DESC''', (sid, date)
+    ).fetchall()
+    beton_usage = {}
+    for r in usage_rows:
+        beton_usage.setdefault(r['cls'], []).append((r['yer'], r['t']))
 
     # Sevkiyat kategori bazında (planlanan vs gelen)
     cat_rows = conn.execute(
@@ -478,7 +489,7 @@ def _gather(conn, sid, date, report_row=None):
         'beton': beton, 'beton_total': beton_total,
         'workers_today': workers_today, 'workers_by_firm': workers_by_firm,
         'machines_today': machines_today,
-        'beton_classes': beton_classes, 'days_in_month': dim,
+        'beton_classes': beton_classes, 'beton_usage': beton_usage, 'days_in_month': dim,
         'bom_cats': bom_cats, 'month': month,
     }
 
@@ -1171,7 +1182,38 @@ def build_report_docx(conn, sid, date, module_summaries, get_weather_icon_path_f
             hp = _para(doc, 'Beton Sınıfı Dağılımı — Bugüne Kadar', size=10.5, bold=True,
                        color=C_NAVY, space_before=10, space_after=4)
             _keep_with_next(hp)
-            doc.add_picture(ch3, width=Mm(105))
+            # Solda donut, sağda "hangi sınıf nerede kullanıldı"
+            usage = data.get('beton_usage') or {}
+            wrap = doc.add_table(rows=1, cols=2)
+            _no_borders(wrap)
+            lc, rc = wrap.rows[0].cells
+            lc.width = Mm(96); rc.width = Mm(80)
+            rc.vertical_alignment = WD_CELL_VERTICAL_ALIGNMENT.CENTER
+            lc.text = ''
+            lp = lc.paragraphs[0]
+            lp.paragraph_format.space_after = Pt(0)
+            lp.add_run().add_picture(ch3, width=Mm(92))
+
+            rc.text = ''
+            first = True
+            _cell(rc, 'KULLANIM YERLERİ', size=8, bold=True, color=C_GRAY)
+            first = False
+            for i, (cls, _v) in enumerate(beton_classes):
+                col = ITEM_COLORS[i % len(ITEM_COLORS)].lstrip('#')
+                hp2 = rc.add_paragraph()
+                hp2.paragraph_format.space_before = Pt(4)
+                hp2.paragraph_format.space_after = Pt(1)
+                run = hp2.add_run(cls)
+                run.font.size = Pt(9); run.font.bold = True
+                run.font.name = 'Calibri'
+                run.font.color.rgb = RGBColor.from_string(col)
+                for yer, m3 in usage.get(cls, []):
+                    up = rc.add_paragraph()
+                    up.paragraph_format.space_before = Pt(0)
+                    up.paragraph_format.space_after = Pt(0)
+                    ur = up.add_run(f"   • {yer} — {_fmt(m3, 1)} m³")
+                    ur.font.size = Pt(8.5); ur.font.name = 'Calibri'
+                    ur.font.color.rgb = RGBColor.from_string(C_DARKTX)
 
     # ════════ SAYFA 3+: GÜNÜN DETAYLARI (isim isim, somut) ════════
     module_names = [s.get('module') for s in (module_summaries or []) if s.get('module')]
