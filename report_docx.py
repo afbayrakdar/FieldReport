@@ -1141,8 +1141,8 @@ def build_report_docx(conn, sid, date, module_summaries, get_weather_icon_path_f
     _kpi_row(doc, [
         (f"%{_fmt(data['work_pct'], 0)}",      'Kurulum & Montaj', C_BLUE),
         (f"%{_fmt(data['bom_pct'], 0)}",       'Sevkiyat',         '0EA5E9'),
-        (str(data['workers_today']),            'Bugün Çalışan',    C_GREEN),
-        (str(data['machines_today']),           'Bugün Makine',     C_PURPLE),
+        (str(data['workers_today']),            'Bugün Toplam Çalışan',        C_GREEN),
+        (str(data['machines_today']),           'Bugün Toplam Çalışan Makine', C_PURPLE),
     ])
 
     # ════════ SAYFA 2: GENEL BAKIŞ (görsel) ════════
