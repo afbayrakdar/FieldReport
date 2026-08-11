@@ -269,38 +269,6 @@ ITEM_COLORS = ['#3B82F6', '#10B981', '#F59E0B', '#8B5CF6', '#EF4444',
                '#0EA5E9', '#EC4899', '#14B8A6', '#A3A3A3']
 
 
-def _chart_daily_stacked(series, days_in_month):
-    """İş kalemi bazında günlük üretim — yığılmış bar + açıklama.
-    series: [(etiket, {gün: miktar}), ...]  (en çok üretim yapılan üstte)"""
-    series = [(lbl, m) for lbl, m in series if any(m.values())]
-    if not series:
-        return None
-    days = list(range(1, days_in_month + 1))
-    fig, ax = plt.subplots(figsize=(6.6, 2.6), dpi=150)
-    bottom = [0.0] * len(days)
-    for i, (lbl, m) in enumerate(series):
-        vals = [m.get(d, 0) for d in days]
-        ax.bar(days, vals, bottom=bottom, width=0.7,
-               color=ITEM_COLORS[i % len(ITEM_COLORS)], label=lbl, zorder=3)
-        bottom = [b + v for b, v in zip(bottom, vals)]
-    ax.set_xlim(0.3, days_in_month + 0.7)
-    ax.set_xticks([1] + list(range(5, days_in_month + 1, 5)))
-    ax.tick_params(labelsize=7, length=0)
-    for sp in ('top', 'right'):
-        ax.spines[sp].set_visible(False)
-    ax.spines['left'].set_color('#D1D5DB')
-    ax.spines['bottom'].set_color('#D1D5DB')
-    ax.grid(axis='y', color='#EEF1F5', linewidth=0.8, zorder=0)
-    ncol = 2 if len(series) <= 4 else 3
-    ax.legend(loc='upper center', bbox_to_anchor=(0.5, -0.16), ncol=ncol,
-              fontsize=7, frameon=False, handlelength=1.1, columnspacing=1.2)
-    fig.tight_layout(pad=0.3)
-    buf = io.BytesIO()
-    fig.savefig(buf, format='png', bbox_inches='tight', transparent=True)
-    plt.close(fig)
-    buf.seek(0)
-    return buf
-
 
 # ── Bileşenler ──────────────────────────────────────────────────────────
 def _kpi_row(doc, boxes):
@@ -468,37 +436,15 @@ def _gather(conn, sid, date, report_row=None):
     ).fetchone()
     machines_today = mrow['c'] if mrow else 0
 
-    # Aylık üretim — İŞ KALEMİ bazında (tek toplam anlamsızdı: farklı
-    # kalemler ve birimler tek barda toplanıyordu)
     month = date[:7]
-    prod_rows = conn.execute(
-        '''SELECT pl.date, w.item_name, w.item_type, COALESCE(SUM(pl.quantity),0) q
-           FROM production_log pl JOIN work_items w ON w.id = pl.work_item_id
-           WHERE pl.site_id=? AND pl.date LIKE ?
-           GROUP BY pl.date, w.id
-           HAVING q > 0''', (sid, month + '%')
+    # Beton sınıfı dağılımı (rapor tarihine kadar dökülen toplam m³)
+    beton_rows = conn.execute(
+        '''SELECT COALESCE(NULLIF(TRIM(concrete_class),''),'Belirtilmemiş') AS cls,
+                  COALESCE(SUM(m3),0) AS t
+           FROM beton_entries WHERE site_id=? AND date <= ?
+           GROUP BY cls HAVING t > 0 ORDER BY t DESC''', (sid, date)
     ).fetchall()
-    prod_by_item = {}      # etiket -> {gün: miktar}
-    prod_daily = {}        # geriye dönük uyumluluk (toplam)
-    for r in prod_rows:
-        try:
-            day = int(r['date'][-2:])
-        except Exception:
-            continue
-        unit = (r['item_type'] or '').strip()
-        label = f"{r['item_name']} ({unit})" if unit and unit != 'checkbox' else r['item_name']
-        prod_by_item.setdefault(label, {})[day] = prod_by_item.setdefault(label, {}).get(day, 0) + r['q']
-        prod_daily[day] = prod_daily.get(day, 0) + r['q']
-    # En çok üretim yapılan kalemler önce; 8'den fazlaysa kalanı 'Diğer'de topla
-    ordered = sorted(prod_by_item.items(), key=lambda kv: -sum(kv[1].values()))
-    if len(ordered) > 8:
-        head, tail = ordered[:8], ordered[8:]
-        other = {}
-        for _lbl, m in tail:
-            for d, v in m.items():
-                other[d] = other.get(d, 0) + v
-        ordered = head + [('Diğer', other)]
-    prod_series = ordered
+    beton_classes = [(r['cls'], r['t']) for r in beton_rows]
 
     # Sevkiyat kategori bazında (planlanan vs gelen)
     cat_rows = conn.execute(
@@ -532,7 +478,7 @@ def _gather(conn, sid, date, report_row=None):
         'beton': beton, 'beton_total': beton_total,
         'workers_today': workers_today, 'workers_by_firm': workers_by_firm,
         'machines_today': machines_today,
-        'prod_daily': prod_daily, 'prod_series': prod_series, 'days_in_month': dim,
+        'beton_classes': beton_classes, 'days_in_month': dim,
         'bom_cats': bom_cats, 'month': month,
     }
 
@@ -1212,20 +1158,20 @@ def build_report_docx(conn, sid, date, module_summaries, get_weather_icon_path_f
             _keep_with_next(hp)
             doc.add_picture(ch2, width=Mm(155))
 
-    # 3) Aylık üretim trendi
-    prod_series = data.get('prod_series') or []
-    if prod_series:
-        ch3 = _chart_daily_stacked(prod_series, data['days_in_month'])
+    # 3) Beton sınıfı dağılımı (bugüne kadar dökülen m³)
+    beton_classes = data.get('beton_classes') or []
+    if beton_classes:
+        toplam = sum(v for _c, v in beton_classes)
+        labels = [f"{c} — {_fmt(v, 1)} m³ (%{round(v / toplam * 100) if toplam else 0})"
+                  for c, v in beton_classes]
+        colors = [ITEM_COLORS[i % len(ITEM_COLORS)].lstrip('#') for i in range(len(beton_classes))]
+        ch3 = _chart_donut([v for _c, v in beton_classes], labels, colors,
+                           center_text=f"{_fmt(toplam, 1)}\nm³")
         if ch3:
-            try:
-                mm = int(data['month'][5:7]); yy = data['month'][:4]
-                trend_lbl = f"Aylık İmalat — İş Kalemi Bazında ({MONTHS_TR[mm-1]} {yy})"
-            except Exception:
-                trend_lbl = 'Aylık İmalat — İş Kalemi Bazında'
-            hp = _para(doc, trend_lbl, size=10.5, bold=True, color=C_NAVY,
-                       space_before=10, space_after=4)
+            hp = _para(doc, 'Beton Sınıfı Dağılımı — Bugüne Kadar', size=10.5, bold=True,
+                       color=C_NAVY, space_before=10, space_after=4)
             _keep_with_next(hp)
-            doc.add_picture(ch3, width=Mm(165))
+            doc.add_picture(ch3, width=Mm(105))
 
     # ════════ SAYFA 3+: GÜNÜN DETAYLARI (isim isim, somut) ════════
     module_names = [s.get('module') for s in (module_summaries or []) if s.get('module')]
