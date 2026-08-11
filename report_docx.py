@@ -576,19 +576,23 @@ def _firm_name(conn, sid, entity_type, entity_id):
 
 
 def _render_tasks(doc, conn, sid, date):
+    # Rapor tarihine göre "o güne kadar" ve "o gün" ayrı ayrı hesaplanır;
+    # rapor tarihinden SONRAKİ kayıtlar bu rapora sızmaz.
     rows = conn.execute(
         '''SELECT w.id, w.item_name, w.item_type, w.planned_qty, w.actual_qty,
                   COALESCE((SELECT SUM(quantity) FROM production_log
-                            WHERE work_item_id=w.id AND date=?),0) today
+                            WHERE work_item_id=w.id AND date=?),0) today,
+                  COALESCE((SELECT SUM(quantity) FROM production_log
+                            WHERE work_item_id=w.id AND date<?),0) onceki
            FROM work_items w WHERE w.site_id=? ORDER BY w.section_id, w.id''',
-        (date, sid)
+        (date, date, sid)
     ).fetchall()
     todays = [r for r in rows if (r['today'] or 0) > 0]
     if todays:
         body = []
         for r in todays:
             planned = r['planned_qty'] or 0
-            actual = r['actual_qty'] or 0
+            actual = (r['onceki'] or 0) + (r['today'] or 0)   # rapor tarihi itibarıyla
             pct = round(min(100, actual / planned * 100)) if planned > 0 else 0
             body.append([r['item_name'], _fmt(r['today'], 0), _fmt(actual, 0),
                          _fmt(planned, 0) if planned else '—', f"%{pct}" if planned else '—'])
@@ -608,10 +612,16 @@ def _render_tasks(doc, conn, sid, date):
     _keep_with_next(hp)
     body = []
     for r in overall:
+        # Onay kutulu kalemler production_log'a yazılmaz; durumu ayrı gösterilir
+        if r['item_type'] == 'checkbox':
+            done = (r['actual_qty'] or 0) >= 1
+            body.append([r['item_name'], '—', '—', '—', '—',
+                         'Tamamlandı' if done else 'Bekliyor'])
+            continue
         planned = r['planned_qty'] or 0
-        actual = r['actual_qty'] or 0
+        onceki = r['onceki'] or 0
         today = r['today'] or 0
-        onceki = max(0.0, actual - today)
+        actual = onceki + today                     # rapor tarihi itibarıyla
         remaining = max(0.0, planned - actual) if planned else 0
         pct = round(min(100, actual / planned * 100)) if planned > 0 else 0
         body.append([r['item_name'], _fmt(onceki, 0), _fmt(today, 0),
