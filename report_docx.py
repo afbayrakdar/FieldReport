@@ -1247,12 +1247,12 @@ def build_report_docx(conn, sid, date, module_summaries, get_weather_icon_path_f
     # ════════ İMZALAR ════════
     _para(doc, '', space_before=18, space_after=0)
     _section_title(doc, 'Onaylayanlar')
-    sig = doc.add_table(rows=2, cols=4)
+    labels = ['İşveren', 'Yüklenici', 'Denetmen']
+    sig = doc.add_table(rows=2, cols=len(labels))
     _no_borders(sig)
-    labels = ['Taşeron', 'Yüklenici', 'İşveren', 'Denetçi']
     for j, lbl in enumerate(labels):
         top = sig.rows[0].cells[j]
-        top.width = Mm(44)
+        top.width = Mm(58)
         _cell(top, '\n\n', size=10)  # imza boşluğu
         # üst hücreye alt kenarlık ekle (imza çizgisi)
         tcPr = top._tc.get_or_add_tcPr()

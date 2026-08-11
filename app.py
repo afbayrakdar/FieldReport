@@ -168,7 +168,39 @@ _TRACKER_INSAAT = [
     ('insaat', 'Supplemental Rail Montajı',    'adet', 0),
     ('insaat', 'Kolon Perçini',                'adet', 0),
     ('insaat', 'Tork Tüp Perçini',             'adet', 0),
+    ('insaat', 'Panel Montajı',                'adet', 0),
 ]
+
+# ── Tracker montaj ağırlıkları ───────────────────────────────────────────
+# Ana kalem bazında ağırlık; her ana kalem kendi alt başlıklarının
+# ortalamasıdır. 'Tam Sehpa ...' kalemleri BİLEREK dışarıda: onlar zaten
+# yapılan montajın kaçının tam masa ettiğini gösteren türev başlıklar,
+# ağırlığa katılırsa mükerrer sayım olur.
+MONTAJ_WEIGHT_GROUPS = {
+    'tracker': [
+        ('Kolon Montajı',            0.50, ['rokdelgisi', 'kolonmontaji']),
+        ('Üst Yapı Mekanik Montajı', 0.30, ['torktupmontaji', 'modulerailmontaji',
+                                            'torktuppercini', 'kolonpercini']),
+        ('Panel Montajı',            0.20, ['panelmontaji']),
+    ],
+}
+
+# ── "Sahada kalan" için malzeme kaynağı ──────────────────────────────────
+# Her montaj kaleminin sahaya gelen malzemesi hangi BOM kaleminden okunur:
+#   cat    → o kategorideki tüm kalemlerin sevkiyat toplamı
+#   codes  → belirtilen parça kodlarının sevkiyat toplamı
+#   panels → saha parametrelerindeki toplam panel sayısı
+MONTAJ_MATERIAL_SOURCE = {
+    'tracker': {
+        'rokdelgisi':        {'cat': 'Piers'},
+        'kolonmontaji':      {'cat': 'Piers'},
+        'torktupmontaji':    {'cat': 'Torque Tubes'},
+        'modulerailmontaji': {'codes': ['25187', '25061', '23866']},
+        'torktuppercini':    {'codes': ['5070', '5245']},
+        'kolonpercini':      {'codes': ['50857']},
+        'panelmontaji':      {'panels': True},
+    },
+}
 
 
 def work_items_for(system_type):
@@ -860,6 +892,17 @@ def migrate_db():
     if 'title' not in rep_cols:
         conn.execute("ALTER TABLE daily_reports ADD COLUMN title TEXT DEFAULT ''")
 
+    # Tracker sahalara eksikse 'Panel Montajı' iş kalemini ekle (ağırlık tablosunda var)
+    for trow in conn.execute("SELECT id FROM sites WHERE system_type='tracker'").fetchall():
+        tsid = trow[0]
+        has = conn.execute(
+            "SELECT 1 FROM work_items WHERE site_id=? AND section_id='insaat' AND item_name='Panel Montajı'",
+            (tsid,)).fetchone()
+        if not has:
+            conn.execute(
+                "INSERT INTO work_items (site_id, section_id, item_name, item_type, planned_qty) "
+                "VALUES (?,'insaat','Panel Montajı','adet',0)", (tsid,))
+
     # 'SCADA ve Test' bölümü kaldırıldı — kalemleri de temizle (idempotent).
     # production_log FK CASCADE ile birlikte silinir.
     conn.execute("DELETE FROM work_items WHERE section_id='scada'")
@@ -1165,18 +1208,38 @@ def parse_tracker_bom(file):
 
     return items if items else None
 
+def _item_progress(it):
+    if it['item_type'] == 'checkbox':
+        return 100.0 if (it['actual_qty'] or 0) >= 1 else 0.0
+    plan = it['planned_qty'] or 0
+    return min(100.0, (it['actual_qty'] or 0) / plan * 100) if plan > 0 else 0.0
+
+
 def calc_work_progress(site_id, conn):
     items = conn.execute(
-        'SELECT item_type, planned_qty, actual_qty FROM work_items WHERE site_id=?', (site_id,)
+        'SELECT item_name, item_type, planned_qty, actual_qty FROM work_items WHERE site_id=?', (site_id,)
     ).fetchall()
     if not items:
         return 0.0
-    progs = []
-    for it in items:
-        if it['item_type'] == 'checkbox':
-            progs.append(100.0 if it['actual_qty'] >= 1 else 0.0)
-        else:
-            progs.append(min(100.0, it['actual_qty'] / it['planned_qty'] * 100) if it['planned_qty'] > 0 else 0.0)
+
+    srow = conn.execute('SELECT system_type FROM sites WHERE id=?', (site_id,)).fetchone()
+    stype = ((srow['system_type'] if srow else '') or 'fixed').lower()
+    groups = MONTAJ_WEIGHT_GROUPS.get(stype)
+
+    if groups:
+        by_key = {norm_tr(it['item_name']): it for it in items}
+        total_w, score = 0.0, 0.0
+        for _label, weight, keys in groups:
+            vals = [_item_progress(by_key[k]) for k in keys if k in by_key]
+            if not vals:
+                continue                      # kalem yoksa ağırlığı dağıtılır
+            total_w += weight
+            score += (sum(vals) / len(vals)) * weight
+        if total_w > 0:
+            # score = Σ(alt başlık ortalaması × ağırlık) → ağırlıklı ortalama
+            return round(min(100.0, score / total_w), 1)
+
+    progs = [_item_progress(it) for it in items]
     return round(sum(progs) / len(progs), 1)
 
 # Sevkiyat ilerlemesinde kategori ağırlıkları.
@@ -1320,6 +1383,40 @@ def norm_tr(text):
     s = s.lower()
     s = ''.join(c for c in unicodedata.normalize('NFKD', s) if not unicodedata.combining(c))
     return s.replace(' ', '')
+
+def _shipped_sum(conn, bom_ids):
+    if not bom_ids:
+        return 0
+    ph = ','.join('?' * len(bom_ids))
+    row = conn.execute(
+        f'SELECT COALESCE(SUM(quantity),0) q FROM shipments WHERE bom_item_id IN ({ph})', bom_ids
+    ).fetchone()
+    return row['q'] or 0
+
+
+def montaj_shipped_tracker(conn, sid, item_name, _bom_cache=None, panel_total=None):
+    """Tracker sahalarda montaj kalemine karşılık gelen sahaya gelen malzeme.
+    Kaynak MONTAJ_MATERIAL_SOURCE ile kategori/parça kodu üzerinden belirlenir."""
+    src = MONTAJ_MATERIAL_SOURCE['tracker'].get(norm_tr(item_name))
+    if not src:
+        return None
+    if src.get('panels'):
+        return panel_total if panel_total else None
+    if _bom_cache is None:
+        _bom_cache = conn.execute(
+            'SELECT id, material_name, category, part_code FROM bom_items WHERE site_id=?', (sid,)
+        ).fetchall()
+    ids = []
+    if src.get('cat'):
+        want = norm_tr(src['cat'])
+        ids = [b['id'] for b in _bom_cache if norm_tr(b['category'] or '') == want]
+    elif src.get('codes'):
+        wanted = {str(c).strip() for c in src['codes']}
+        ids = [b['id'] for b in _bom_cache if str(b['part_code'] or '').strip() in wanted]
+    if not ids:
+        return None
+    return _shipped_sum(conn, ids)
+
 
 def montaj_shipped(conn, sid, item_name, _bom_cache=None):
     """Bir montaj kalemine karşılık gelen BOM kalemlerinin sahaya gelen
@@ -2220,6 +2317,12 @@ def get_work_items(sid):
     bom_cache = conn.execute(
         'SELECT id, material_name, category, part_code FROM bom_items WHERE site_id=?', (sid,)
     ).fetchall()
+    srow = conn.execute('SELECT system_type FROM sites WHERE id=?', (sid,)).fetchone()
+    stype = ((srow['system_type'] if srow else '') or 'fixed').lower()
+    panel_total = None
+    if stype == 'tracker':
+        prow = conn.execute('SELECT total_panel_count FROM site_parameters WHERE site_id=?', (sid,)).fetchone()
+        panel_total = (prow['total_panel_count'] or 0) if prow else 0
     conn2 = conn  # aynı bağlantı
     result = {}
     for sec in WORK_SECTIONS:
@@ -2231,9 +2334,12 @@ def get_work_items(sid):
                 it['progress'] = round(min(100.0, it['actual_qty'] / it['planned_qty'] * 100), 1)
             else:
                 it['progress'] = 0.0
-            # Sahaya gelen (sevk edilen) miktar — BOM eşleşmesinden
+            # Sahaya gelen (sevk edilen) miktar — saha tipine göre kaynaktan
             if it['item_type'] != 'checkbox':
-                it['shipped'] = montaj_shipped(conn2, sid, it['item_name'], bom_cache)
+                if stype == 'tracker':
+                    it['shipped'] = montaj_shipped_tracker(conn2, sid, it['item_name'], bom_cache, panel_total)
+                else:
+                    it['shipped'] = montaj_shipped(conn2, sid, it['item_name'], bom_cache)
             else:
                 it['shipped'] = None
         sec_prog = round(sum(i['progress'] for i in items) / len(items), 1) if items else 0.0
