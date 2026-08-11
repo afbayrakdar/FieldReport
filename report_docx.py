@@ -543,7 +543,7 @@ def _none(doc, text):
     _para(doc, text, size=9.5, color=C_GRAY, italic=True, space_before=2, space_after=6)
 
 
-def _data_table(doc, headers, rows, widths, aligns=None, total_row=None):
+def _data_table(doc, headers, rows, widths, aligns=None, total_row=None, size=9.5):
     """Başlık satırı lacivert; gövde; opsiyonel toplam satırı."""
     n = len(headers)
     nrows = 1 + len(rows) + (1 if total_row else 0)
@@ -551,18 +551,19 @@ def _data_table(doc, headers, rows, widths, aligns=None, total_row=None):
     _thin_borders(t)
     for j, h in enumerate(headers):
         _shade(t.rows[0].cells[j], C_NAVY)
-        _cell(t.rows[0].cells[j], h, size=9, bold=True, color=C_WHITE,
+        t.rows[0].cells[j].width = Mm(widths[j])
+        _cell(t.rows[0].cells[j], h, size=min(9, size), bold=True, color=C_WHITE,
               align=(aligns[j] if aligns else None))
     for i, row in enumerate(rows, start=1):
         for j, val in enumerate(row):
             t.rows[i].cells[j].width = Mm(widths[j])
-            _cell(t.rows[i].cells[j], '' if val is None else str(val), size=9.5,
+            _cell(t.rows[i].cells[j], '' if val is None else str(val), size=size,
                   align=(aligns[j] if aligns else None))
     if total_row:
         r = t.rows[nrows - 1]
         for j, val in enumerate(total_row):
             _shade(r.cells[j], C_LIGHT)
-            _cell(r.cells[j], '' if val is None else str(val), size=9.5, bold=True,
+            _cell(r.cells[j], '' if val is None else str(val), size=size, bold=True,
                   color=C_NAVY, align=(aligns[j] if aligns else None))
     _table_cant_split(t)
     return t
@@ -703,8 +704,11 @@ def _render_shipments_cumulative(doc, conn, sid, date):
     for r in rows:
         cats.setdefault(r['category'] or 'Diğer', []).append(r)
 
-    headers = ['Malzeme', f"{_dmy(date, -1)}'e kadar", _dmy(date), 'Planlanan', 'Kalan', 'Oran']
-    aligns = [None, WD_ALIGN_PARAGRAPH.RIGHT, WD_ALIGN_PARAGRAPH.RIGHT,
+    # Malzeme adı geniş, sayısal sütunlar dar; parça kodu ayrı sütunda
+    headers = ['Kod', 'Malzeme', f"{_dmy(date, -1)}'e\nkadar", _dmy(date),
+               'Planlanan', 'Kalan', 'Oran']
+    widths = [23, 61, 21, 20, 20, 18, 13]      # toplam 176 mm (yazım alanı)
+    aligns = [None, None, WD_ALIGN_PARAGRAPH.RIGHT, WD_ALIGN_PARAGRAPH.RIGHT,
               WD_ALIGN_PARAGRAPH.RIGHT, WD_ALIGN_PARAGRAPH.RIGHT, WD_ALIGN_PARAGRAPH.CENTER]
     for cat, items in cats.items():
         cp = _para(doc, cat, size=9.5, bold=True, color=C_BLUE, space_before=5, space_after=2)
@@ -717,12 +721,11 @@ def _render_shipments_cumulative(doc, conn, sid, date):
             gelen = onceki + bugun
             kalan = max(0.0, plan - gelen) if plan else 0
             pct = round(min(100, gelen / plan * 100)) if plan > 0 else 0
-            code = (r['part_code'] + ' · ') if r['part_code'] else ''
-            body.append([code + (r['material_name'] or '—'),
+            body.append([r['part_code'] or '—', r['material_name'] or '—',
                          _fmt(onceki, 0), _fmt(bugun, 0),
                          _fmt(plan, 0) if plan else '—',
                          _fmt(kalan, 0) if plan else '—', f"%{pct}" if plan else '—'])
-        _data_table(doc, headers, body, [54, 30, 26, 24, 22, 20], aligns=aligns)
+        _data_table(doc, headers, body, widths, aligns=aligns, size=8.5)
 
 
 def _render_finance(doc, conn, sid, date):

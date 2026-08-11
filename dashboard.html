@@ -3537,7 +3537,8 @@ function renderTasksTab() {
   // grid tanımları
   const isMobile  = window.innerWidth < 640;
   // Masaüstü: Ad | Bugün | Toplam | Planlanan | Sahada kalan | Projeye kalan(+bar) | sil
-  const HDR_GRID  = isMobile ? '1fr 58px 56px 26px' : '1fr 60px 62px 66px 74px 130px 26px';
+  // 6 haneli miktarlar (ör. 36.056) kesilmesin diye sayı sütunları geniş
+  const HDR_GRID  = isMobile ? '1fr 74px 68px 26px' : '1fr 88px 80px 96px 92px 150px 26px';
   const ROW_GRID  = HDR_GRID;
 
   document.getElementById('tabContent').innerHTML = `
@@ -3621,13 +3622,13 @@ function renderTasksTab() {
                     </div>
                     <input class="task-day-input" type="number" min="0" step="0.5" placeholder="0"
                            data-wid="${it.id}" value="${dayQty}"
-                           style="width:100%;text-align:center;font-size:0.82rem" title="${dayColLabel} yapılan">
-                    <div style="text-align:center;font-weight:700;color:var(--primary);font-size:0.86rem;padding:5px 0">${fmt(actual,0)}</div>
+                           style="width:100%;text-align:center" title="${dayColLabel} yapılan">
+                    <div style="text-align:center;font-weight:700;color:var(--primary);font-size:0.9rem;padding:5px 0">${fmt(actual,0)}</div>
                     ${!isMobile ? `
-                      <input class="task-pct-input" style="width:100%;text-align:center;font-size:0.82rem" type="number"
+                      <input class="task-pct-input" style="width:100%;text-align:center" type="number"
                              id="wi_plan_${it.id}" value="${fmt(planned,0)}" min="0" placeholder="0"
                              title="Projede planlanan miktar">` : ''}
-                    ${!isMobile ? `<div style="text-align:center;font-size:0.82rem;font-weight:600;color:${sahadaColor}" title="Sahaya gelen: ${shipped===null||shipped===undefined?'bilinmiyor':fmt(shipped,0)}">${sahadaStr}</div>` : ''}
+                    ${!isMobile ? `<div style="text-align:center;font-size:0.88rem;font-weight:600;color:${sahadaColor}" title="Sahaya gelen: ${shipped===null||shipped===undefined?'bilinmiyor':fmt(shipped,0)}">${sahadaStr}</div>` : ''}
                     ${!isMobile ? `
                       <div class="wi-rem-cell">
                         <span class="wi-rem-num">${fmt(projeyeKalan,0)}</span>
