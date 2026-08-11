@@ -15,7 +15,7 @@ Tasarım paleti:
 """
 import io
 import os
-from datetime import datetime
+from datetime import datetime, timedelta
 
 from docx import Document
 from docx.shared import Pt, RGBColor, Mm, Emu
@@ -172,6 +172,15 @@ def _fmt(v, dec=0):
         return f"{float(v):,.{dec}f}".replace(',', '.')
     except Exception:
         return str(v)
+
+
+def _dmy(date_str, offset_days=0):
+    """'2026-08-11' -> '11.08.2026' (offset_days=-1 ile bir önceki gün)."""
+    try:
+        d = datetime.strptime(date_str, '%Y-%m-%d') + timedelta(days=offset_days)
+        return d.strftime('%d.%m.%Y')
+    except Exception:
+        return date_str
 
 
 def _page_break(doc):
@@ -594,28 +603,28 @@ def _render_tasks(doc, conn, sid, date):
     overall = [r for r in rows if (r['planned_qty'] or 0) > 0 or (r['actual_qty'] or 0) > 0]
     if not overall:
         return
-    hp = _para(doc, 'Genel İlerleme — Bugüne Kadar', size=10, bold=True, color=C_NAVY,
+    hp = _para(doc, 'Genel İlerleme', size=10, bold=True, color=C_NAVY,
                space_before=8, space_after=3)
     _keep_with_next(hp)
-    body, tot_plan, tot_act = [], 0.0, 0.0
+    body = []
     for r in overall:
         planned = r['planned_qty'] or 0
         actual = r['actual_qty'] or 0
+        today = r['today'] or 0
+        onceki = max(0.0, actual - today)
         remaining = max(0.0, planned - actual) if planned else 0
         pct = round(min(100, actual / planned * 100)) if planned > 0 else 0
-        tot_plan += planned
-        tot_act += min(actual, planned) if planned else 0
-        body.append([r['item_name'], _fmt(actual, 0),
+        body.append([r['item_name'], _fmt(onceki, 0), _fmt(today, 0),
                      _fmt(planned, 0) if planned else '—',
                      _fmt(remaining, 0) if planned else '—',
                      f"%{pct}" if planned else '—'])
-    total_pct = round(min(100, tot_act / tot_plan * 100)) if tot_plan > 0 else 0
-    _data_table(doc, ['İş Kalemi', 'Yapılan', 'Planlanan', 'Kalan', 'İlerleme'],
-                body, [76, 26, 28, 26, 22],
+    _data_table(doc,
+                ['İş Kalemi', f"{_dmy(date, -1)}'e kadar", _dmy(date),
+                 'Planlanan', 'Kalan', 'İlerleme'],
+                body, [54, 30, 26, 24, 22, 20],
                 aligns=[None, WD_ALIGN_PARAGRAPH.RIGHT, WD_ALIGN_PARAGRAPH.RIGHT,
-                        WD_ALIGN_PARAGRAPH.RIGHT, WD_ALIGN_PARAGRAPH.CENTER],
-                total_row=['GENEL', _fmt(tot_act, 0), _fmt(tot_plan, 0),
-                           _fmt(max(0.0, tot_plan - tot_act), 0), f"%{total_pct}"])
+                        WD_ALIGN_PARAGRAPH.RIGHT, WD_ALIGN_PARAGRAPH.RIGHT,
+                        WD_ALIGN_PARAGRAPH.CENTER])
 
 
 def _render_shipments(doc, conn, sid, date):
@@ -665,15 +674,18 @@ def _render_shipments_cumulative(doc, conn, sid, date):
     rows = conn.execute(
         '''SELECT b.category, b.part_code, b.material_name, b.unit, b.planned_qty,
                   COALESCE((SELECT SUM(s.quantity) FROM shipments s
-                            WHERE s.bom_item_id = b.id AND s.date <= ?), 0) AS gelen
+                            WHERE s.bom_item_id = b.id AND s.date < ?), 0) AS onceki,
+                  COALESCE((SELECT SUM(s.quantity) FROM shipments s
+                            WHERE s.bom_item_id = b.id AND s.date = ?), 0) AS bugun
            FROM bom_items b WHERE b.site_id=?
-           ORDER BY b.category, b.id''', (date, sid)
+           ORDER BY b.category, b.id''', (date, date, sid)
     ).fetchall()
-    rows = [r for r in rows if (r['planned_qty'] or 0) > 0 or (r['gelen'] or 0) > 0]
+    rows = [r for r in rows
+            if (r['planned_qty'] or 0) > 0 or (r['onceki'] or 0) > 0 or (r['bugun'] or 0) > 0]
     if not rows:
         return
 
-    hp = _para(doc, 'Bugüne Kadar Sahaya Gelen Malzemeler', size=10, bold=True,
+    hp = _para(doc, 'Sahaya Gelen Malzemeler', size=10, bold=True,
                color=C_NAVY, space_before=8, space_after=3)
     _keep_with_next(hp)
 
@@ -681,28 +693,26 @@ def _render_shipments_cumulative(doc, conn, sid, date):
     for r in rows:
         cats.setdefault(r['category'] or 'Diğer', []).append(r)
 
+    headers = ['Malzeme', f"{_dmy(date, -1)}'e kadar", _dmy(date), 'Planlanan', 'Kalan', 'Oran']
+    aligns = [None, WD_ALIGN_PARAGRAPH.RIGHT, WD_ALIGN_PARAGRAPH.RIGHT,
+              WD_ALIGN_PARAGRAPH.RIGHT, WD_ALIGN_PARAGRAPH.RIGHT, WD_ALIGN_PARAGRAPH.CENTER]
     for cat, items in cats.items():
         cp = _para(doc, cat, size=9.5, bold=True, color=C_BLUE, space_before=5, space_after=2)
         _keep_with_next(cp)
-        body, tp, tg = [], 0.0, 0.0
+        body = []
         for r in items:
             plan = r['planned_qty'] or 0
-            gelen = r['gelen'] or 0
+            onceki = r['onceki'] or 0
+            bugun = r['bugun'] or 0
+            gelen = onceki + bugun
             kalan = max(0.0, plan - gelen) if plan else 0
             pct = round(min(100, gelen / plan * 100)) if plan > 0 else 0
-            tp += plan
-            tg += min(gelen, plan) if plan else 0
             code = (r['part_code'] + ' · ') if r['part_code'] else ''
             body.append([code + (r['material_name'] or '—'),
-                         _fmt(gelen, 0), _fmt(plan, 0) if plan else '—',
+                         _fmt(onceki, 0), _fmt(bugun, 0),
+                         _fmt(plan, 0) if plan else '—',
                          _fmt(kalan, 0) if plan else '—', f"%{pct}" if plan else '—'])
-        cat_pct = round(min(100, tg / tp * 100)) if tp > 0 else 0
-        _data_table(doc, ['Malzeme', 'Gelen', 'Planlanan', 'Kalan', 'Oran'],
-                    body, [72, 26, 28, 26, 22],
-                    aligns=[None, WD_ALIGN_PARAGRAPH.RIGHT, WD_ALIGN_PARAGRAPH.RIGHT,
-                            WD_ALIGN_PARAGRAPH.RIGHT, WD_ALIGN_PARAGRAPH.CENTER],
-                    total_row=['TOPLAM', _fmt(tg, 0), _fmt(tp, 0),
-                               _fmt(max(0.0, tp - tg), 0), f"%{cat_pct}"])
+        _data_table(doc, headers, body, [54, 30, 26, 24, 22, 20], aligns=aligns)
 
 
 def _render_finance(doc, conn, sid, date):
