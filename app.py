@@ -559,6 +559,17 @@ def migrate_db():
                 FOREIGN KEY (site_id) REFERENCES sites(id) ON DELETE CASCADE,
                 FOREIGN KEY (item_id) REFERENCES depo_items(id) ON DELETE CASCADE
             )''')
+    if 'daily_summaries' not in tables:
+        conn.execute('''
+            CREATE TABLE daily_summaries (
+                id         INTEGER PRIMARY KEY AUTOINCREMENT,
+                site_id    INTEGER NOT NULL,
+                date       TEXT    NOT NULL,
+                summary    TEXT    DEFAULT '',
+                updated_at TEXT    DEFAULT (datetime('now','localtime')),
+                UNIQUE(site_id, date),
+                FOREIGN KEY (site_id) REFERENCES sites(id) ON DELETE CASCADE
+            )''')
     if 'site_photos' not in tables:
         conn.execute('''
             CREATE TABLE site_photos (
@@ -2072,6 +2083,7 @@ SEGMENT_MODULE = {
     'parameters': 'parametreler', 'issues': 'issues', 'meetings': 'meetings',
     'extra-works': 'extra_works', 'tutanak': 'tutanak', 'depo': 'depo',
     'photos': 'fotograf',
+    'daily-summary': 'rapor',
 }
 
 
@@ -5483,6 +5495,35 @@ def download_depo_receipt_photo(sid, tid):
         as_attachment=True,
         download_name=f'fis_{tid}.{(row["receipt_mime"] or "").split("/")[-1] or "jpg"}'
     )
+
+# ─── GÜNÜN ÖZETİ & AKSAKLIKLAR ─────────────────────────────────────────
+
+@app.route('/api/sites/<int:sid>/daily-summary', methods=['GET'])
+def get_daily_summary(sid):
+    date = request.args.get('date') or datetime.now().strftime('%Y-%m-%d')
+    conn = get_db()
+    row = conn.execute('SELECT summary, updated_at FROM daily_summaries WHERE site_id=? AND date=?',
+                       (sid, date)).fetchone()
+    conn.close()
+    return jsonify({'date': date,
+                    'summary': (row['summary'] if row else '') or '',
+                    'updated_at': (row['updated_at'] if row else None)})
+
+
+@app.route('/api/sites/<int:sid>/daily-summary', methods=['POST'])
+def save_daily_summary(sid):
+    d = request.json or {}
+    date = (d.get('date') or datetime.now().strftime('%Y-%m-%d')).strip()
+    text = (d.get('summary') or '').strip()
+    conn = get_db()
+    conn.execute(
+        '''INSERT INTO daily_summaries (site_id, date, summary, updated_at)
+           VALUES (?,?,?,datetime('now','localtime'))
+           ON CONFLICT(site_id, date) DO UPDATE SET
+             summary=excluded.summary, updated_at=excluded.updated_at''',
+        (sid, date, text))
+    conn.commit(); conn.close()
+    return jsonify({'ok': True})
 
 # ─── SAHA FOTOĞRAFLARI ─────────────────────────────────────────────────
 

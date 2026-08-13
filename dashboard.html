@@ -50,11 +50,13 @@ body{background:var(--bg);color:var(--text);font-family:'Inter',sans-serif;font-
 .login-btn{width:100%;margin-top:12px;padding:11px;font-size:0.92rem;justify-content:center}
 .login-error{color:var(--danger);font-size:0.8rem;min-height:18px;margin:6px 2px 0}
 .user-chip{display:inline-flex;align-items:center;gap:7px;padding:6px 12px;border-radius:999px;border:1px solid var(--border);background:var(--glass);font-size:0.78rem;color:var(--text2);font-weight:600}
-/* Vergo kurumsal logosu — koyu zeminde, tıklanınca vergo.com.tr açılır */
-.brand-logo{display:flex;align-items:center;margin-left:10px;padding:4px 6px 4px 12px;border-left:1px solid var(--border);border-radius:10px;cursor:pointer;text-decoration:none;transition:background 0.18s,box-shadow 0.18s}
-.brand-logo img{height:30px;width:auto;display:block;opacity:0.9;transition:opacity 0.18s,filter 0.18s,transform 0.18s}
-.brand-logo:hover{background:rgba(117,189,33,0.10);box-shadow:0 0 0 1px rgba(117,189,33,0.28),0 0 18px rgba(117,189,33,0.30)}
-.brand-logo:hover img{opacity:1;transform:scale(1.04);filter:drop-shadow(0 0 7px rgba(117,189,33,0.55)) drop-shadow(0 0 14px rgba(255,255,255,0.18))}
+/* Vergo kurumsal logosu — koyu zeminde, tıklanınca vergo.com.tr açılır.
+   Hover'da dikdörtgen zemin YOK: ışıma logonun kendi şeklini takip eder
+   (drop-shadow SVG'nin alfa kanalına uygulanır). */
+.brand-logo{display:flex;align-items:center;margin-left:10px;padding-left:12px;border-left:1px solid var(--border);cursor:pointer;text-decoration:none;background:none}
+.brand-logo img{height:30px;width:auto;display:block;opacity:0.9;transition:opacity 0.2s,filter 0.25s,transform 0.2s}
+.brand-logo:hover img{opacity:1;transform:scale(1.05);
+  filter:drop-shadow(0 0 4px rgba(117,189,33,0.75)) drop-shadow(0 0 10px rgba(117,189,33,0.45)) drop-shadow(0 0 18px rgba(255,255,255,0.22))}
 .brand-logo:active img{transform:scale(0.99)}
 @media (max-width:760px){.brand-logo{margin-left:6px;padding-left:8px}.brand-logo img{height:24px}}
 .user-chip .ph{color:var(--primary)}
@@ -204,6 +206,22 @@ button{cursor:pointer;font-family:inherit}
 .sum-main-card{background:var(--glass);border:1px solid rgba(255,255,255,0.08);border-radius:var(--radius);padding:18px;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);box-shadow:inset 0 1px 0 rgba(255,255,255,0.05)}
 .sum-placeholder-card{opacity:0.6}
 .sum-main-card-header{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+/* ── Günün Özeti ve Aksaklıklar ── */
+.sum-note-card{display:flex;flex-direction:column}
+.sum-note-date{margin-left:auto;font-size:0.72rem;color:var(--muted);font-weight:600}
+.sum-note-input{width:100%;flex:1;min-height:132px;resize:vertical;font-family:inherit;font-size:0.82rem;
+  line-height:1.45;padding:10px 12px;border-radius:var(--radius-sm);color:var(--text);outline:none;
+  background:rgba(11,25,41,0.60);border:1px solid rgba(255,255,255,0.09);transition:background 0.2s,border-color 0.2s}
+/* boş ya da kaydedilmemişken daha açık: dikkat çeker */
+.sum-note-input.is-empty,.sum-note-input.is-dirty{background:rgba(255,255,255,0.10);border-color:rgba(255,255,255,0.20)}
+.sum-note-input.is-dirty{border-color:rgba(245,158,11,0.55)}
+.sum-note-input:focus{background:rgba(255,255,255,0.12);border-color:rgba(59,130,246,0.6);box-shadow:0 0 0 3px rgba(59,130,246,0.12)}
+.sum-note-input::placeholder{color:rgba(200,215,235,0.45)}
+.sum-note-foot{display:flex;align-items:center;justify-content:flex-end;gap:10px;margin-top:8px;min-height:24px}
+.sum-note-status{font-size:0.72rem;color:var(--muted)}
+.sum-note-status.ok{color:var(--success)}
+.sum-note-status.err{color:var(--danger)}
+.sum-note-status.pending{color:var(--warning)}
 .sum-main-icon{font-size:1.1rem}
 .sum-main-label{flex:1;font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:0.88rem;color:var(--text)}
 .sum-main-pct{font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:1.1rem}
@@ -3236,10 +3254,12 @@ const TAB_PERM = {
 async function loadTabData(tab) {
   const sid = S.site.id;
   if (tab === 'summary') {
-    [S.workItems, S.finance, S.summaryIssues] = await Promise.all([
+    const noteDate = S.summaryNoteDate || new Date().toISOString().slice(0, 10);
+    S.summaryNoteDate = noteDate;
+    [S.workItems, S.summaryIssues, S.summaryNote] = await Promise.all([
       S.workItems ? Promise.resolve(S.workItems) : api('GET', `/api/sites/${sid}/work-items`),
-      S.finance   ? Promise.resolve(S.finance)   : api('GET', `/api/sites/${sid}/finance`),
       (S.modules?.issues ? api('GET', `/api/sites/${sid}/issues`).catch(() => null) : Promise.resolve(null)),
+      api('GET', `/api/sites/${sid}/daily-summary?date=${noteDate}`).catch(() => null),
     ]);
     renderSummaryTab();
   } else if (tab === 'parameters') {
@@ -3412,59 +3432,25 @@ function renderSummaryTab() {
           }).join('')}
     </div>`;
 
-  // ── Finans kartı
-  const fin = S.finance || {};
-  const fCur = fin.currency || 'USD';
-  const fSym = fCur === 'TRY' ? '₺' : (fCur === 'EUR' ? '€' : '$');
-  const fClientTotal   = fin.client_total   || 0;
-  const fReceivedTotal = fin.received_total || 0;
-  const fSubTotal      = fin.sub_total      || 0;
-  const fPaidTotal     = fin.paid_total     || 0;
-  const fMargin        = fClientTotal - fSubTotal;
-  const fRecPct        = fClientTotal > 0 ? Math.min(100, fReceivedTotal / fClientTotal * 100) : 0;
-  const fSubs          = fin.subcontractors || [];
-  function fmtK(v) { return fSym + (Math.abs(v) >= 1000 ? (Math.round(v/1000)).toLocaleString('tr-TR')+'K' : Math.round(v).toLocaleString('tr-TR')); }
-  const finansCard = fin.client_rate ? `
-    <div class="sum-main-card">
+  // ── Günün Özeti ve Aksaklıklar kartı ──
+  const noteDate = S.summaryNoteDate || new Date().toISOString().slice(0, 10);
+  S.summaryNoteDate = noteDate;
+  const noteText = (S.summaryNote && S.summaryNote.summary) || '';
+  const noteCard = `
+    <div class="sum-main-card sum-note-card">
       <div class="sum-main-card-header">
-        <span class="sum-main-icon"><i class="ph ph-coins"></i></span>
-        <span class="sum-main-label">Finans</span>
-        <span class="sum-main-pct" style="color:var(--success)">%${fmt(fRecPct,0)}</span>
+        <span class="sum-main-icon"><i class="ph ph-note-pencil"></i></span>
+        <span class="sum-main-label">Günün Özeti ve Aksaklıklar</span>
+        <span class="sum-note-date">${fmtDate(noteDate)}</span>
       </div>
-      <div class="sum-main-bar"><div class="sum-main-bar-fill" style="width:${fRecPct}%;background:var(--success)"></div></div>
-      <div class="sum-sub-sections">
-        <div class="sum-sub-sec">
-          <div class="sum-sub-header">
-            <span class="sum-sub-dot" style="background:#10B981"></span>
-            <span class="sum-sub-label">Tahsilat</span>
-            <span class="sum-sub-pct" style="color:#10B981">${fmtK(fReceivedTotal)} / ${fmtK(fClientTotal)}</span>
-          </div>
-        </div>
-        <div class="sum-sub-sec">
-          <div class="sum-sub-header">
-            <span class="sum-sub-dot" style="background:var(--warning)"></span>
-            <span class="sum-sub-label">Taşeron (${fSubs.length})</span>
-            <span class="sum-sub-pct" style="color:var(--warning)">${fmtK(fPaidTotal)} / ${fmtK(fSubTotal)}</span>
-          </div>
-        </div>
-        <div class="sum-sub-sec">
-          <div class="sum-sub-header">
-            <span class="sum-sub-dot" style="background:var(--primary)"></span>
-            <span class="sum-sub-label">Brüt Marj</span>
-            <span class="sum-sub-pct" style="color:var(--primary)">${fmtK(fMargin)}</span>
-          </div>
-        </div>
-      </div>
-    </div>` : `
-    <div class="sum-main-card" style="cursor:pointer" onclick="switchTab('finans')">
-      <div class="sum-main-card-header">
-        <span class="sum-main-icon"><i class="ph ph-coins"></i></span>
-        <span class="sum-main-label">Finans</span>
-        <span class="sum-main-pct" style="color:var(--muted)">—</span>
-      </div>
-      <div style="font-size:0.78rem;color:var(--muted);margin-top:12px;text-align:center">
-        Finans verisi girilmemiş.<br>
-        <span style="color:var(--primary)">Ayarlamak için tıkla →</span>
+      <textarea id="sumNoteInput" class="sum-note-input ${noteText ? '' : 'is-empty'}"
+                placeholder="Bugün sahada olan biten, karşılaşılan aksaklıklar, dikkat edilmesi gerekenler…"
+                oninput="onSumNoteInput()" onblur="saveSumNote()">${escHtml(noteText)}</textarea>
+      <div class="sum-note-foot">
+        <span id="sumNoteStatus" class="sum-note-status"></span>
+        <button id="sumNoteSaveBtn" class="btn-primary btn-xs" onclick="saveSumNote()" disabled>
+          <i class="ph ph-check"></i> Kaydet
+        </button>
       </div>
     </div>`;
 
@@ -3509,9 +3495,45 @@ function renderSummaryTab() {
     <div class="summary-3col">
       ${kurulumCard}
       ${sevkiyatCard}
-      ${finansCard}
+      ${noteCard}
     </div>
   `;
+}
+
+// ── GÜNÜN ÖZETİ & AKSAKLIKLAR ────────────────────────────────────────
+function onSumNoteInput() {
+  const el  = document.getElementById('sumNoteInput');
+  const btn = document.getElementById('sumNoteSaveBtn');
+  const st  = document.getElementById('sumNoteStatus');
+  if (!el) return;
+  const saved = (S.summaryNote && S.summaryNote.summary) || '';
+  const dirty = el.value !== saved;
+  el.classList.toggle('is-dirty', dirty);
+  el.classList.toggle('is-empty', !el.value.trim());
+  if (btn) btn.disabled = !dirty;
+  if (st && dirty) { st.textContent = 'Kaydedilmedi'; st.className = 'sum-note-status pending'; }
+}
+
+async function saveSumNote() {
+  const el  = document.getElementById('sumNoteInput');
+  const btn = document.getElementById('sumNoteSaveBtn');
+  const st  = document.getElementById('sumNoteStatus');
+  if (!el) return;
+  const saved = (S.summaryNote && S.summaryNote.summary) || '';
+  if (el.value === saved) return;                 // değişiklik yoksa istek atma
+  if (st) { st.textContent = 'Kaydediliyor…'; st.className = 'sum-note-status'; }
+  const res = await api('POST', `/api/sites/${S.site.id}/daily-summary`,
+                        { date: S.summaryNoteDate, summary: el.value });
+  if (res && res.ok) {
+    S.summaryNote = { date: S.summaryNoteDate, summary: el.value };
+    el.classList.remove('is-dirty');
+    el.classList.toggle('is-empty', !el.value.trim());
+    if (btn) btn.disabled = true;
+    if (st) { st.textContent = 'Kaydedildi ✓'; st.className = 'sum-note-status ok'; }
+    setTimeout(() => { const s2 = document.getElementById('sumNoteStatus'); if (s2 && s2.classList.contains('ok')) s2.textContent = ''; }, 2500);
+  } else if (st) {
+    st.textContent = 'Kaydedilemedi'; st.className = 'sum-note-status err';
+  }
 }
 
 // ── TAB: GÖREV TAKİBİ ─────────────────────────────────────────────────
