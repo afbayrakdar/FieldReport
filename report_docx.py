@@ -445,6 +445,13 @@ def _gather(conn, sid, date, report_row=None):
            GROUP BY cls HAVING t > 0 ORDER BY t DESC''', (sid, date)
     ).fetchall()
     beton_classes = [(r['cls'], r['t']) for r in beton_rows]
+    # Günün özeti ve aksaklıklar (webdeki Özet sekmesinden)
+    try:
+        dn = conn.execute('SELECT summary FROM daily_summaries WHERE site_id=? AND date=?',
+                          (sid, date)).fetchone()
+        day_note = (dn['summary'] if dn else '') or ''
+    except Exception:
+        day_note = ''
     # Hangi sınıf nerede kullanıldı (sınıf → [(kullanım yeri, m³)])
     usage_rows = conn.execute(
         '''SELECT COALESCE(NULLIF(TRIM(concrete_class),''),'Belirtilmemiş') AS cls,
@@ -489,7 +496,8 @@ def _gather(conn, sid, date, report_row=None):
         'beton': beton, 'beton_total': beton_total,
         'workers_today': workers_today, 'workers_by_firm': workers_by_firm,
         'machines_today': machines_today,
-        'beton_classes': beton_classes, 'beton_usage': beton_usage, 'days_in_month': dim,
+        'beton_classes': beton_classes, 'beton_usage': beton_usage,
+        'day_note': day_note, 'days_in_month': dim,
         'bom_cats': bom_cats, 'month': month,
     }
 
@@ -1144,6 +1152,33 @@ def build_report_docx(conn, sid, date, module_summaries, get_weather_icon_path_f
         (str(data['workers_today']),            'Bugün Toplam Çalışan',        C_GREEN),
         (str(data['machines_today']),           'Bugün Toplam Çalışan Makine', C_PURPLE),
     ])
+
+    # ── Günün özeti ve aksaklıklar (kapaktaki boşluğa) ──
+    day_note = (data.get('day_note') or '').strip()
+    if day_note:
+        _para(doc, '', space_before=6, space_after=0)
+        nt = doc.add_table(rows=2, cols=1)
+        _no_borders(nt)
+        head = nt.rows[0].cells[0]
+        _shade(head, C_NAVY)
+        _set_cell_margins(head, top=70, bottom=70, left=160, right=160)
+        _cell(head, 'GÜNÜN ÖZETİ VE AKSAKLIKLAR', size=9, bold=True, color=C_WHITE)
+        body = nt.rows[1].cells[0]
+        _shade(body, C_LIGHT)
+        _set_cell_margins(body, top=110, bottom=110, left=160, right=160)
+        body.text = ''
+        first = True
+        for para_txt in [p.strip() for p in day_note.split('\n')]:
+            if not para_txt:
+                continue
+            p = body.paragraphs[0] if first else body.add_paragraph()
+            first = False
+            p.paragraph_format.space_before = Pt(0)
+            p.paragraph_format.space_after = Pt(3)
+            run = p.add_run(para_txt)
+            run.font.size = Pt(9.5)
+            run.font.name = 'Calibri'
+            run.font.color.rgb = RGBColor.from_string(C_DARKTX)
 
     # ════════ SAYFA 2: GENEL BAKIŞ (görsel) ════════
     _page_break(doc)

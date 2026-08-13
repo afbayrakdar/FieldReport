@@ -209,14 +209,22 @@ button{cursor:pointer;font-family:inherit}
 /* ── Günün Özeti ve Aksaklıklar ── */
 .sum-note-card{display:flex;flex-direction:column}
 .sum-note-date{margin-left:auto;font-size:0.72rem;color:var(--muted);font-weight:600}
-.sum-note-input{width:100%;flex:1;min-height:132px;resize:vertical;font-family:inherit;font-size:0.82rem;
-  line-height:1.45;padding:10px 12px;border-radius:var(--radius-sm);color:var(--text);outline:none;
-  background:rgba(11,25,41,0.60);border:1px solid rgba(255,255,255,0.09);transition:background 0.2s,border-color 0.2s}
-/* boş ya da kaydedilmemişken daha açık: dikkat çeker */
-.sum-note-input.is-empty,.sum-note-input.is-dirty{background:rgba(255,255,255,0.10);border-color:rgba(255,255,255,0.20)}
-.sum-note-input.is-dirty{border-color:rgba(245,158,11,0.55)}
-.sum-note-input:focus{background:rgba(255,255,255,0.12);border-color:rgba(59,130,246,0.6);box-shadow:0 0 0 3px rgba(59,130,246,0.12)}
-.sum-note-input::placeholder{color:rgba(200,215,235,0.45)}
+/* Kayıtlı hâl: kutu değil, kartın kendi metniymiş gibi durur (çerçevesiz,
+   zeminsiz). Üzerine gelince düzenlenebilir olduğu belli olur, tıklayınca
+   tam bir giriş alanına dönüşür. */
+.sum-note-input{width:100%;flex:1;min-height:132px;resize:none;font-family:inherit;font-size:0.82rem;
+  line-height:1.5;padding:10px 12px;border-radius:var(--radius-sm);color:var(--text);outline:none;
+  background:transparent;border:1px solid transparent;cursor:text;
+  transition:background 0.18s,border-color 0.18s,box-shadow 0.18s}
+.sum-note-input:hover{background:rgba(255,255,255,0.045);border-color:rgba(255,255,255,0.10)}
+/* boşken: buraya yazılabileceğini hissettirir */
+.sum-note-input.is-empty{background:rgba(255,255,255,0.055);border-color:rgba(255,255,255,0.20);border-style:dashed}
+/* yazılmış ama kaydedilmemiş */
+.sum-note-input.is-dirty{background:rgba(255,255,255,0.07);border-style:solid;border-color:rgba(245,158,11,0.55)}
+/* odakta tam giriş alanı görünümü */
+.sum-note-input:focus{background:rgba(11,25,41,0.72);border-style:solid;border-color:rgba(59,130,246,0.6);
+  box-shadow:0 0 0 3px rgba(59,130,246,0.12)}
+.sum-note-input::placeholder{color:rgba(200,215,235,0.42)}
 .sum-note-foot{display:flex;align-items:center;justify-content:flex-end;gap:10px;margin-top:8px;min-height:24px}
 .sum-note-status{font-size:0.72rem;color:var(--muted)}
 .sum-note-status.ok{color:var(--success)}
