@@ -1100,25 +1100,43 @@ def _tracker_normalize_cat(title):
 
 
 def _tracker_map_cols(header_row):
+    """Tracker BOM başlık satırını sütunlara eşle.
+    NEXTracker sayfaları 'Item Name / Quantity / Total Quantity' kullanırken,
+    Vergo kapsam sayfaları 'Selected / Qty / Qty + Spare' kullanabiliyor."""
     cm = {}
+    name_rank = {}          # ad sütunu için öncelik (küçük = tercih edilen)
     for i, val in enumerate(header_row):
         if not pd.notna(val):
             continue
         s = str(val).strip().upper()
         if not s:
             continue
+        squeezed = s.replace(' ', '')
         if 'VERGO PRODUCT CODE' in s:
             cm['vergo'] = i
-        elif s in ('ITEM', 'ITEM NO', 'ITEM NO.', 'ITEM NUMBER'):
+        elif s in ('ITEM', 'ITEM NO', 'ITEM NO.', 'ITEM NUMBER', 'PART NO', 'PART NUMBER'):
             cm['item'] = i
-        elif 'ITEM NAME' in s or s.startswith('DESCRIPTION'):
-            cm['name'] = i
-        elif 'TOTAL QUANTITY' in s or s == 'TOTAL':
+        # ── ad sütunu: en açıklayıcı olan tercih edilir ──
+        elif 'ITEM NAME' in s:
+            name_rank[1] = i
+        elif s.startswith('SELECTED'):
+            name_rank[2] = i
+        elif s.startswith('DESCRIPTION') or s.startswith('MATERIAL'):
+            name_rank[3] = i
+        # ── toplam (yedek dahil) ──
+        elif 'TOTAL QUANTITY' in s or squeezed in ('QTY+SPARE', 'QTY+SPARES',
+                                                   'QUANTITY+SPARE', 'TOTALQTY') or s == 'TOTAL':
             cm['total'] = i
-        elif s.startswith('QUANTITY'):
+        # ── miktar ──
+        elif s.startswith('QUANTITY') or squeezed in ('QTY', 'ADET', 'MIKTAR'):
             cm['qty'] = i
-        elif s.startswith('SPARE'):
+        elif s.startswith('SPARE') or squeezed == 'YEDEK':
             cm['spares'] = i
+        elif squeezed in ('THICK', 'THICKNESS', 'TYPE', 'HEIGHT', 'WIDTH', 'GRADE', 'SIZE'):
+            # ayırt edici öznitelik (ör. aynı isimli tork tüplerin et kalınlığı)
+            cm.setdefault('attrs', []).append((i, s.title()))
+    if name_rank:
+        cm['name'] = name_rank[min(name_rank)]
     if 'name' in cm and ('total' in cm or 'qty' in cm):
         return cm
     return None
@@ -1134,6 +1152,84 @@ def _tracker_cat_from_name(name):
     if 'PIER' in s:
         return 'Piers'
     return 'Tracker Parts'
+
+
+def parse_fieldreport_bom(file):
+    """FieldReport BOM şablonunu parse et (indirilip doldurulan dosya).
+    Sütunlar: Kategori | Parça Kodu | Parça Adı | Birim | Planlanan (Adet) | Planlanan (Ton)
+    Şablon başka formatlarla karışmasın diye 'Planlanan/Adet/Miktar' sütunu zorunlu."""
+    try:
+        file.seek(0)
+    except Exception:
+        pass
+    try:
+        xl = pd.read_excel(file, sheet_name=None, header=None)
+    except Exception:
+        return None
+
+    def norm(v):
+        return norm_tr(str(v)) if pd.notna(v) else ''
+
+    for _sheet, df in xl.items():
+        for hi in range(min(12, len(df))):
+            cm = {}
+            for i, val in enumerate(df.iloc[hi]):
+                s = norm(val)
+                if not s:
+                    continue
+                if s.startswith('kategori'):
+                    cm['cat'] = i
+                elif s in ('parcakodu', 'kod', 'parcakod', 'urunkodu'):
+                    cm['code'] = i
+                elif s in ('parcaadi', 'malzemeadi', 'malzeme', 'urunadi'):
+                    cm['name'] = i
+                elif s.startswith('birim'):
+                    cm['unit'] = i
+                elif 'ton' in s and 'planlanan' in s:
+                    cm['ton'] = i
+                elif s.startswith('planlanan') or s in ('adet', 'miktar'):
+                    cm['qty'] = i
+            if 'name' not in cm or 'qty' not in cm:
+                continue
+            items = []
+            for ri in range(hi + 1, len(df)):
+                row = df.iloc[ri]
+                nv = row.iloc[cm['name']] if cm['name'] < len(row) else None
+                if not pd.notna(nv) or str(nv).strip() in ('', 'nan'):
+                    continue
+                name = str(nv).strip()
+                if norm(name) in ('parcaadi', 'ornek', 'toplam'):
+                    continue
+
+                def cell(key, default=''):
+                    idx = cm.get(key)
+                    if idx is None or idx >= len(row) or not pd.notna(row.iloc[idx]):
+                        return default
+                    v = str(row.iloc[idx]).strip()
+                    return default if v.lower() == 'nan' else v
+
+                def num(key):
+                    try:
+                        return float(str(cell(key, '0')).replace('.', '').replace(',', '.')) \
+                            if isinstance(cell(key, '0'), str) and ',' in cell(key, '0') else float(cell(key, '0') or 0)
+                    except Exception:
+                        return 0.0
+
+                qty = num('qty')
+                ton = num('ton')
+                if qty <= 0 and ton <= 0:
+                    continue
+                items.append({
+                    'part_code':     cell('code'),
+                    'material_name': name,
+                    'category':      cell('cat') or 'Diğer',
+                    'unit':          cell('unit', 'adet') or 'adet',
+                    'planned_qty':   qty,
+                    'planned_ton':   ton,
+                })
+            if items:
+                return items
+    return None
 
 
 def parse_tracker_bom(file):
@@ -1198,13 +1294,33 @@ def parse_tracker_bom(file):
             # Kategori: önce ürün adından (düz BOM'lar), eşleşmezse bölüm başlığından
             name_cat = _tracker_cat_from_name(name)
             cat = name_cat if name_cat != 'Tracker Parts' else (current_cat or 'Tracker Parts')
+            # Ayırt edici öznitelikler (aynı isimli satırları ayırmak için sakla)
+            attrs = []
+            for ai, alabel in col_map.get('attrs', []):
+                if ai < len(row) and pd.notna(row.iloc[ai]):
+                    av = str(row.iloc[ai]).strip()
+                    if av and av.lower() != 'nan' and av not in name:
+                        attrs.append(f"{alabel} {av}")
             items.append({
                 'part_code':     code,
                 'material_name': name,
                 'category':      cat,
                 'unit':          'adet',
-                'planned_qty':   qty
+                'planned_qty':   qty,
+                '_attrs':        attrs,
             })
+
+    # Aynı kategoride aynı isme sahip satırlar varsa özniteliklerle ayrıştır
+    seen = {}
+    for it in items:
+        seen.setdefault((it['category'], it['material_name']), []).append(it)
+    for group in seen.values():
+        if len(group) > 1:
+            for it in group:
+                if it['_attrs']:
+                    it['material_name'] = f"{it['material_name']} · {' · '.join(it['_attrs'])}"
+    for it in items:
+        it.pop('_attrs', None)
 
     return items if items else None
 
@@ -2553,15 +2669,19 @@ def upload_bom(sid):
     try:
         file = request.files['file']
 
-        # 1) Vergo (fixed) BOM formatını dene
-        items = parse_vergo_bom(file)
+        # 1) FieldReport şablonu (uygulamadan indirilip doldurulan dosya)
+        items = parse_fieldreport_bom(file)
 
-        # 2) Olmazsa Tracker (NEXTracker) BOM formatını dene
+        # 2) Vergo (fixed) BOM formatı
+        if items is None:
+            items = parse_vergo_bom(file)
+
+        # 3) Tracker (NEXTracker) BOM formatı
         if items is None:
             items = parse_tracker_bom(file)
 
         if items is None:
-            # 3) Fallback: basit 3-sütun format (Parça Adı | Birim | Miktar)
+            # 4) Fallback: basit 3-sütun format (Parça Adı | Birim | Miktar)
             file.seek(0)
             wb = openpyxl.load_workbook(file)
             ws = wb.active
@@ -2581,10 +2701,11 @@ def upload_bom(sid):
         for item in items:
             conn.execute(
                 '''INSERT INTO bom_items
-                   (site_id, part_code, category, material_name, unit, planned_qty)
-                   VALUES (?,?,?,?,?,?)''',
+                   (site_id, part_code, category, material_name, unit, planned_qty, planned_ton)
+                   VALUES (?,?,?,?,?,?,?)''',
                 (sid, item.get('part_code', ''), item.get('category', ''),
-                 item['material_name'], item.get('unit', 'adet'), item.get('planned_qty', 0))
+                 item['material_name'], item.get('unit', 'adet'),
+                 item.get('planned_qty', 0), item.get('planned_ton', 0) or 0)
             )
         conn.commit()
         conn.close()
@@ -2645,31 +2766,119 @@ def delete_bom_item(sid, item_id):
     conn.close()
     return jsonify({'ok': True})
 
+def build_bom_template_xlsx(site_name='', system_type='fixed', items=None):
+    """Doldurulup geri yüklenebilen BOM şablonu üretir (BytesIO)."""
+    from openpyxl.styles import Font, PatternFill, Alignment, Border, Side
+    from openpyxl.worksheet.datavalidation import DataValidation
+
+    tracker = str(system_type).lower().startswith('track')
+    cats = (['Torque Tubes', 'Piers', 'Supplemental Rails', 'Tracker Parts', 'Elektrik']
+            if tracker else ['Çelik Yapı', 'Bağlantı Elemanları', 'Elektrik'])
+    HEADERS = ['Kategori', 'Parça Kodu', 'Parça Adı', 'Birim', 'Planlanan (Adet)', 'Planlanan (Ton)']
+
+    wb = openpyxl.Workbook()
+    ws = wb.active; ws.title = 'BOM'
+    navy = PatternFill('solid', start_color='1B3A6B')
+    grayfill = PatternFill('solid', start_color='F3F4F6')
+    thin = Side(style='thin', color='D0D5DD')
+    border = Border(left=thin, right=thin, top=thin, bottom=thin)
+
+    t = ws.cell(row=1, column=1, value=f"BOM Şablonu — {site_name or 'Saha'}")
+    t.font = Font(bold=True, size=13, color='1B3A6B', name='Calibri')
+    ws.cell(row=2, column=1,
+            value='Aşağıdaki satırları doldurup uygulamadan yükleyin. Başlık satırını (4. satır) DEĞİŞTİRMEYİN.'
+            ).font = Font(size=9, italic=True, color='6B7280', name='Calibri')
+
+    for j, h in enumerate(HEADERS, start=1):
+        c = ws.cell(row=4, column=j, value=h)
+        c.font = Font(bold=True, color='FFFFFF', name='Calibri', size=10)
+        c.fill = navy
+        c.alignment = Alignment(horizontal='center', vertical='center', wrap_text=True)
+        c.border = border
+    ws.row_dimensions[4].height = 22
+
+    for i, w in enumerate([24, 20, 46, 12, 17, 17], start=1):
+        ws.column_dimensions[chr(64 + i)].width = w
+
+    row = 5
+    if items:
+        for it in items:
+            for j, v in enumerate([it['category'] or '', it['part_code'] or '', it['material_name'] or '',
+                                   it['unit'] or 'adet', it['planned_qty'] or 0, it['planned_ton'] or 0], start=1):
+                ws.cell(row=row, column=j, value=v).border = border
+            row += 1
+    else:
+        examples = ([('Piers', '76848', 'Standard Array Pier / W6x7', 'adet', 1200, 0),
+                     ('Torque Tubes', '43122', 'Torque Tube, 1156mm Spacing, 6 Module', 'adet', 264, 0),
+                     ('Supplemental Rails', '45086', 'Supplemental Rail, Shared, 2mm', 'adet', 21092, 0),
+                     ('Tracker Parts', '51760', 'Bolt Pin, 0.25in', 'adet', 203136, 0),
+                     ('Elektrik', '', 'DC Solar Kablo 6mm²', 'metre', 45000, 0)]
+                    if tracker else
+                    [('Çelik Yapı', 'VP-01', 'Ön Kolon (Tip-1)', 'adet', 1200, 18.5),
+                     ('Çelik Yapı', 'VP-02', 'Kiriş', 'adet', 640, 12.0),
+                     ('Bağlantı Elemanları', 'M12', 'Civata M12x40', 'adet', 25000, 0),
+                     ('Elektrik', '', 'DC Solar Kablo 6mm²', 'metre', 45000, 0)])
+        for ex in examples:
+            for j, v in enumerate(ex, start=1):
+                cc = ws.cell(row=row, column=j, value=v)
+                cc.border = border; cc.fill = grayfill
+                cc.font = Font(italic=True, color='6B7280', name='Calibri', size=10)
+            row += 1
+        ws.cell(row=row + 1, column=1,
+                value='↑ Gri satırlar örnektir, silip kendi kalemlerinizi yazın.'
+                ).font = Font(size=9, italic=True, color='9CA3AF', name='Calibri')
+
+    # Kategori açılır listesi (boş satırlar için de geçerli)
+    dv = DataValidation(type='list', formula1='"' + ','.join(cats) + '"', allow_blank=True)
+    dv.error = 'Listeden bir kategori seçin'
+    dv.prompt = 'Kategori seçin'
+    ws.add_data_validation(dv)
+    dv.add(f'A5:A{max(row + 400, 405)}')
+
+    ws.freeze_panes = 'A5'
+
+    # ── Yardım sayfası ──
+    hs = wb.create_sheet('Nasıl Doldurulur')
+    hs.column_dimensions['A'].width = 22
+    hs.column_dimensions['B'].width = 92
+    hs.cell(row=1, column=1, value='BOM Şablonu — Doldurma Rehberi').font = Font(bold=True, size=13, color='1B3A6B')
+    rows = [
+        ('Kategori', 'Zorunlu. Açılır listeden seçin. Sevkiyat yüzdeleri kategori bazında hesaplanır. '
+                     'Tracker: ' + ', '.join(cats)),
+        ('Parça Kodu', 'Opsiyonel ama ÖNERİLİR. Montaj modülündeki "sahada kalan" hesabı bu kodlarla eşleşir '
+                       '(ör. Module Rail 25187/25061/23866, Kolon Perçini 50857).'),
+        ('Parça Adı', 'Zorunlu. Aynı isimden birden fazla varsa ayırt edici bilgiyi ekleyin (ör. et kalınlığı).'),
+        ('Birim', 'adet / metre / kg / ton / m² vb. Boş bırakılırsa "adet" kabul edilir.'),
+        ('Planlanan (Adet)', 'Projede toplam ihtiyaç. Yedekler dahil yazın.'),
+        ('Planlanan (Ton)', 'Opsiyonel. Ağırlık takibi yapılacaksa doldurun; yoksa 0 bırakın.'),
+        ('', ''),
+        ('Yükleme', 'Sevkiyat sekmesi → "BOM Excel Yükle". Yükleme mevcut BOM listesinin YERİNE geçer '
+                    '(girilmiş sevkiyat kayıtları etkilenmez).'),
+        ('Not', 'Başlık satırını ve sütun sırasını değiştirmeyin. Satır ekleyebilir, örnek satırları silebilirsiniz.'),
+    ]
+    r = 3
+    for k, v in rows:
+        if k:
+            hs.cell(row=r, column=1, value=k).font = Font(bold=True, color='1B3A6B', name='Calibri')
+            c = hs.cell(row=r, column=2, value=v)
+            c.font = Font(name='Calibri', size=10)
+            c.alignment = Alignment(wrap_text=True, vertical='top')
+            hs.row_dimensions[r].height = 30
+        r += 1
+
+    buf = io.BytesIO(); wb.save(buf); buf.seek(0)
+    return buf
+
+
+
 @app.route('/api/sites/<int:sid>/bom/template')
 def bom_template(sid):
     conn = get_db()
     site  = conn.execute('SELECT * FROM sites WHERE id=?', (sid,)).fetchone()
     items = conn.execute('SELECT * FROM bom_items WHERE site_id=? ORDER BY category, id', (sid,)).fetchall()
     conn.close()
-    from openpyxl.styles import Font, PatternFill, Alignment
-    wb = openpyxl.Workbook(); ws = wb.active; ws.title = 'BOM'
-    ws.append([f"Saha: {site['name'] if site else ''}"])
-    ws.append(['Kategori', 'Parça Kodu', 'Parça Adı', 'Birim', 'Planlanan (Adet)', 'Planlanan (Ton)'])
-    blue = PatternFill('solid', start_color='1E3350'); hf = Font(bold=True, color='FFFFFF', name='Arial')
-    for cell in ws[2]:
-        cell.font = hf; cell.fill = blue; cell.alignment = Alignment(horizontal='center')
-    widths = [22, 22, 38, 12, 16, 16]
-    for i, wdt in enumerate(widths, start=1):
-        ws.column_dimensions[chr(64 + i)].width = wdt
-    if items:
-        for it in items:
-            ws.append([it['category'] or '', it['part_code'] or '', it['material_name'] or '',
-                       it['unit'] or 'adet', it['planned_qty'] or 0, it['planned_ton'] or 0])
-    else:
-        # örnek satırlar
-        ws.append(['Çelik Yapı', 'P1', 'Ön Kolon (Tip-1)', 'adet', 0, 0])
-        ws.append(['Elektrik', '', 'DC Solar Kablo 6mm²', 'metre', 0, 0])
-    buf = io.BytesIO(); wb.save(buf); buf.seek(0)
+    stype = ((site['system_type'] if site else '') or 'fixed').lower()
+    buf = build_bom_template_xlsx(site['name'] if site else '', stype, items)
     safe = tr(site['name']).replace(' ', '_') if site else 'saha'
     return send_file(buf, mimetype='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
                      as_attachment=True, download_name=f'BOM_sablon_{safe}.xlsx')
