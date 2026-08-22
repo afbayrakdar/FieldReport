@@ -3796,6 +3796,9 @@ async function saveTasksDayProduction() {
       entries.push({ work_item_id: wid, quantity: qty });
     }
   });
+  // Planlanan kutularina yazilip kaydedilmemis degerler varsa once onlari
+  // yaz; aksi halde asagidaki yeniden cizim onlari silerdi.
+  const planCount = await flushPlannedQty();
   await api('POST', `/api/sites/${sid}/production/save`, { date, entries });
   // Yenile
   [S.workItems, S.production] = await Promise.all([
@@ -3805,7 +3808,9 @@ async function saveTasksDayProduction() {
   S.site = await api('GET', `/api/sites/${sid}`);
   renderTasksTab();
   if (typeof renderDetailHero === 'function') renderDetailHero();
-  toast(`${entries.length} kalem kaydedildi`);
+  toast(planCount
+    ? `${entries.length} kalem kaydedildi · ${planCount} planlanan güncellendi`
+    : `${entries.length} kalem kaydedildi`);
 }
 
 function renderTodayEntriesPanel() {
@@ -3842,8 +3847,12 @@ function renderTodayEntriesPanel() {
     </div>`;
 }
 
-async function savePlannedQty() {
+// Planlanan kutularinda bekleyen degisiklikleri sunucuya yazar; ekrani
+// yenilemez. Hem "Plani Kaydet" hem de "Gunu Kaydet" bunu cagirir, boylece
+// plan girip gunu kaydedince yazilan deger kaybolmaz.
+async function flushPlannedQty() {
   const wi  = S.workItems;
+  if (!wi || !wi.sections) return 0;
   const sid = S.site.id;
   const promises = [];
   WORK_SECTIONS.forEach(sec => {
@@ -3854,13 +3863,21 @@ async function savePlannedQty() {
       const planEl = document.getElementById(`wi_plan_${it.id}`);
       if (!planEl) return;
       const planned = parseFloat(planEl.value) || 0;
-      if (planned !== it.planned_qty) {
+      const current = parseFloat(it.planned_qty) || 0;
+      if (planned !== current) {
         promises.push(api('PUT', `/api/sites/${sid}/work-items/${it.id}`, { planned_qty: planned }));
       }
     });
   });
-  if (!promises.length) { toast('Değişiklik yok'); return; }
+  if (!promises.length) return 0;
   await Promise.all(promises);
+  return promises.length;
+}
+
+async function savePlannedQty() {
+  const sid = S.site.id;
+  const n = await flushPlannedQty();
+  if (!n) { toast('Değişiklik yok'); return; }
   [S.site, S.workItems] = await Promise.all([
     api('GET', `/api/sites/${sid}`),
     api('GET', `/api/sites/${sid}/work-items`)
