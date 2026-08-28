@@ -522,6 +522,12 @@ input:-webkit-autofill,input:-webkit-autofill:hover,input:-webkit-autofill:focus
 .sys-badge.fixed{background:rgba(59,130,246,0.16);color:#7fb0ff;border:1px solid rgba(59,130,246,0.3)}
 .sys-badge.tracker{background:rgba(251,191,36,0.16);color:#fbd24a;border:1px solid rgba(251,191,36,0.32)}
 .admin-site-meta{font-size:0.72rem;color:var(--muted)}
+.bk-row{display:flex;align-items:center;gap:10px;padding:6px 0;border-bottom:1px solid var(--border2);font-size:0.78rem}
+.bk-row:last-child{border-bottom:none}
+.bk-row .bk-name{font-family:'Space Grotesk',monospace;color:var(--text)}
+.bk-row .bk-when{color:var(--muted);font-size:0.72rem}
+.bk-row .bk-size{margin-left:auto;color:var(--text2);font-variant-numeric:tabular-nums}
+.bk-latest{color:var(--success);font-weight:700}
 
 /* ── MODALS ── */
 .modal-overlay{
@@ -1439,6 +1445,20 @@ input:-webkit-autofill,input:-webkit-autofill:hover,input:-webkit-autofill:focus
       <div class="admin-site-list" id="adminUserList">
         <div class="loader">Yükleniyor…</div>
       </div>
+    </div>
+
+    <div class="form-card" style="margin-top:18px">
+      <div class="form-title" style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px">
+        <span><i class="ph ph-database"></i> Veritabanı Yedekleri</span>
+        <button class="btn-primary btn-sm" onclick="downloadDbBackup(this)">
+          <i class="ph ph-download-simple"></i> Veritabanını indir
+        </button>
+      </div>
+      <div style="font-size:0.75rem;color:var(--muted);margin-bottom:10px">
+        Sunucu her gün otomatik yedek alır ve son <b id="bkKeepDays">30</b> günü saklar.
+        Yukarıdaki düğme o anki halin kopyasını bilgisayarınıza indirir.
+      </div>
+      <div id="backupList"><div class="loader">Yükleniyor…</div></div>
     </div>
   </div>
 
@@ -10028,6 +10048,7 @@ async function loadAdmin() {
     if (!S.roleDefs) S.roleDefs = await api('GET', '/api/roles');
     S.allUsers = await api('GET', '/api/users');
     renderUsersList();
+    renderBackupList();
   }
 }
 
@@ -10146,6 +10167,73 @@ async function deleteUser(id) {
   const res = await api('DELETE', `/api/users/${id}`);
   if (res && res.ok) { S.allUsers = await api('GET', '/api/users'); renderUsersList(); toast('<i class="ph ph-check"></i> Kullanıcı silindi'); }
   else { toast((res && res.error) || 'Silme hatası', 'error'); }
+}
+
+// ── VERİTABANI YEDEKLERİ ──────────────────────────────────────────────
+function fmtBytes(n) {
+  if (!n) return '0 B';
+  const u = ['B', 'KB', 'MB', 'GB'];
+  let i = 0, v = n;
+  while (v >= 1024 && i < u.length - 1) { v /= 1024; i++; }
+  return `${v.toFixed(i === 0 ? 0 : 1)} ${u[i]}`;
+}
+
+async function renderBackupList() {
+  const el = document.getElementById('backupList');
+  if (!el) return;
+  const res = await api('GET', '/api/admin/backups');
+  if (!res || res.error) {
+    el.innerHTML = `<div style="color:var(--muted);font-size:0.78rem">Yedek bilgisi alınamadı${res && res.error ? ': ' + escHtml(res.error) : ''}</div>`;
+    return;
+  }
+  const kd = document.getElementById('bkKeepDays');
+  if (kd) kd.textContent = res.keep_days || 30;
+  const list = res.backups || [];
+  if (!list.length) {
+    el.innerHTML = `<div style="color:var(--muted);font-size:0.78rem">
+      Henüz otomatik yedek alınmadı. İlk yedek sunucu açıldıktan kısa süre sonra oluşur.
+      <div style="margin-top:4px">Güncel veritabanı: <b>${fmtBytes(res.db_size)}</b></div></div>`;
+    return;
+  }
+  el.innerHTML = list.map((b, i) => `
+    <div class="bk-row">
+      <i class="ph ph-file-archive" style="color:var(--muted)"></i>
+      <span class="bk-name">${escHtml(b.name)}</span>
+      <span class="bk-when">${escHtml(b.mtime)}${i === 0 ? ' · <span class="bk-latest">en yeni</span>' : ''}</span>
+      <span class="bk-size">${fmtBytes(b.size)}</span>
+    </div>`).join('');
+}
+
+// Yedeği tarayıcı üzerinden indirir. Blob'a alıp indiriyoruz ki oturum
+// çerezi gitsin ve hata durumunda kullanıcıya düzgün mesaj gösterebilelim.
+async function downloadDbBackup(btn) {
+  const eski = btn ? btn.innerHTML : '';
+  if (btn) { btn.disabled = true; btn.innerHTML = '<i class="ph ph-spinner"></i> Hazırlanıyor…'; }
+  try {
+    const r = await fetch(API + '/api/admin/backup');
+    if (!r.ok) {
+      let msg = `HTTP ${r.status}`;
+      try { const j = await r.json(); if (j.error) msg = j.error; } catch (e) {}
+      toast(msg, 'error');
+      return;
+    }
+    const blob = await r.blob();
+    const cd   = r.headers.get('Content-Disposition') || '';
+    const m    = cd.match(/filename="?([^";]+)"?/);
+    const url  = URL.createObjectURL(blob);
+    const a    = document.createElement('a');
+    a.href = url;
+    a.download = m ? m[1] : 'fieldreport.db';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+    toast(`<i class="ph ph-check"></i> Yedek indirildi (${fmtBytes(blob.size)})`);
+  } catch (e) {
+    toast('Yedek indirilemedi: ' + e.message, 'error');
+  } finally {
+    if (btn) { btn.disabled = false; btn.innerHTML = eski; }
+  }
 }
 
 function renderAdminList() {

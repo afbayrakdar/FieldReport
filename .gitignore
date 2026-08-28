@@ -36,3 +36,6 @@ desktop.ini
 # Referans/çalışma dosyaları (uygulama kullanmıyor, imaja girmesin)
 AE_ICME_*.pdf
 FieldReport_logo_*.png
+
+# Yerel yedekler (sunucuda volume içinde tutulur)
+backups/

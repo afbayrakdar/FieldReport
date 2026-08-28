@@ -1,6 +1,6 @@
 from flask import Flask, jsonify, request, send_file, session, g
 from flask_cors import CORS
-import sqlite3, os, io, json, re, secrets
+import sqlite3, os, io, json, re, secrets, threading, time, glob
 from datetime import datetime, timedelta
 from functools import wraps
 from werkzeug.security import generate_password_hash, check_password_hash
@@ -56,6 +56,95 @@ DB_PATH = os.environ.get('DB_PATH', 'fieldreport.db')
 _db_dir = os.path.dirname(DB_PATH)
 if _db_dir:
     os.makedirs(_db_dir, exist_ok=True)
+
+# ─── YEDEKLEME ─────────────────────────────────────────────────────────
+# Veritabanı Railway volume'unda tek kopya duruyor. Günlük otomatik yedek +
+# admin'in istediği an indirebilmesi için aşağıdaki altyapı kullanılıyor.
+BACKUP_DIR       = os.path.join(_db_dir or '.', 'backups')
+BACKUP_KEEP_DAYS = 30
+BACKUP_PREFIX    = 'fieldreport-'
+
+
+def backup_db(dest_path=None):
+    """Veritabanının tutarlı bir kopyasını alır ve dosya yolunu döner.
+
+    Dosya kopyalamak yerine SQLite'ın online backup API'si kullanılıyor:
+    başka bir işlem yazarken bile bütünlüğü bozulmamış bir kopya üretir.
+    Kopya önce geçici ada yazılıp sonra os.replace ile taşınır; böylece
+    yarım kalmış bir dosya asla nihai adı almaz (yedek sanılmaz).
+    """
+    os.makedirs(BACKUP_DIR, exist_ok=True)
+    dest = dest_path or os.path.join(
+        BACKUP_DIR, f"{BACKUP_PREFIX}{datetime.now().strftime('%Y-%m-%d')}.db")
+    # Geçici ad her çağrıda benzersiz: aynı anda çalışan iki yedekleme
+    # (arka plan döngüsü + elle indirme) birbirinin dosyasına dokunmasın
+    tmp = f'{dest}.{os.getpid()}.{secrets.token_hex(4)}.part'
+    src = sqlite3.connect(DB_PATH)
+    try:
+        dst = sqlite3.connect(tmp)
+        try:
+            src.backup(dst)
+        finally:
+            dst.close()
+    finally:
+        src.close()
+    os.replace(tmp, dest)
+    return dest
+
+
+def list_backups():
+    """Mevcut yedekleri yeniden eskiye sıralı döner."""
+    if not os.path.isdir(BACKUP_DIR):
+        return []
+    out = []
+    for f in glob.glob(os.path.join(BACKUP_DIR, f'{BACKUP_PREFIX}*.db')):
+        try:
+            st = os.stat(f)
+        except OSError:
+            continue
+        out.append({
+            'name':  os.path.basename(f),
+            'size':  st.st_size,
+            'mtime': datetime.fromtimestamp(st.st_mtime).strftime('%Y-%m-%d %H:%M'),
+        })
+    out.sort(key=lambda x: x['name'], reverse=True)
+    return out
+
+
+def prune_backups(keep_days=BACKUP_KEEP_DAYS):
+    """En yeni keep_days adet yedeği bırakır, gerisini siler."""
+    files = sorted(glob.glob(os.path.join(BACKUP_DIR, f'{BACKUP_PREFIX}*.db')), reverse=True)
+    removed = 0
+    for f in files[keep_days:]:
+        try:
+            os.remove(f)
+            removed += 1
+        except OSError:
+            pass
+    return removed
+
+
+def _backup_loop():
+    """Günde bir kez yedek alır.
+
+    Cron yerine kendi kendini toparlayan bir döngü: her saat "bugünün yedeği
+    var mı" diye bakar. Sunucu yeniden başlasa ya da bir süre kapalı kalsa
+    bile açılışta eksik yedeği tamamlar. Aynı gün için ikinci kez çalışmaz,
+    bu yüzden birden fazla worker'da da güvenli.
+    """
+    while True:
+        try:
+            today = os.path.join(
+                BACKUP_DIR, f"{BACKUP_PREFIX}{datetime.now().strftime('%Y-%m-%d')}.db")
+            if not os.path.exists(today):
+                backup_db(today)
+                n = prune_backups()
+                print(f'[BACKUP] {os.path.basename(today)} alindi'
+                      + (f', {n} eski yedek silindi' if n else ''), flush=True)
+        except Exception as e:
+            print(f'[BACKUP] hata: {e}', flush=True)
+        time.sleep(3600)
+
 
 AVAILABLE_MODULES = ['puantaj', 'muhasebe', 'beton', 'makine', 'depo', 'tutanak', 'extra_works', 'issues', 'meetings', 'fotograf']
 REPORT_SUMMARY_OPTIONS = ['tasks', 'shipments', 'finance', 'puantaj', 'muhasebe', 'beton', 'makine', 'depo', 'tutanak', 'extra_works', 'issues', 'meetings', 'fotograf']
@@ -2165,6 +2254,8 @@ def _enforce_auth():
         return
     if p.startswith('/api/users'):
         return jsonify({'error': 'forbidden'}), 403          # kullanıcı yönetimi = admin
+    if p.startswith('/api/admin'):
+        return jsonify({'error': 'forbidden'}), 403          # yedek indirme = admin
     if p == '/api/sites':
         if request.method == 'GET':
             return
@@ -5667,6 +5758,37 @@ def get_site_photo_image(sid, pid):
         return jsonify({'error': 'Fotoğraf bulunamadı'}), 404
     return send_file(io.BytesIO(row['photo']), mimetype=row['mime'] or 'image/jpeg')
 
+# ─── YEDEK UÇLARI (admin) ──────────────────────────────────────────────
+
+@app.route('/api/admin/backup', methods=['GET'])
+def download_backup():
+    """Anlık bir yedek alıp indirir."""
+    try:
+        stamp = datetime.now().strftime('%Y-%m-%d_%H%M')
+        tmp   = os.path.join(BACKUP_DIR, f'{BACKUP_PREFIX}indirme-{stamp}.db')
+        backup_db(tmp)
+        data = io.BytesIO(open(tmp, 'rb').read())
+        os.remove(tmp)          # indirme kopyası saklanmaz, günlük yedekler ayrı
+        data.seek(0)
+        return send_file(data, mimetype='application/x-sqlite3',
+                         as_attachment=True,
+                         download_name=f'fieldreport-{stamp}.db')
+    except Exception as e:
+        return jsonify({'error': f'Yedek alınamadı: {e}'}), 500
+
+
+@app.route('/api/admin/backups', methods=['GET'])
+def get_backups():
+    """Sunucuda duran günlük yedeklerin listesi."""
+    try:
+        items = list_backups()
+        db_size = os.path.getsize(DB_PATH) if os.path.exists(DB_PATH) else 0
+        return jsonify({'backups': items, 'keep_days': BACKUP_KEEP_DAYS,
+                        'db_size': db_size, 'dir': BACKUP_DIR})
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
 # ─── RUN ───────────────────────────────────────────────────────────────
 
 # DB her zaman başlatılsın (gunicorn dahil)
@@ -5674,6 +5796,9 @@ init_db()
 migrate_db()
 seed_admin()
 setup_secret()
+
+# Günlük yedek döngüsü — daemon, uygulamanın kapanmasını engellemez
+threading.Thread(target=_backup_loop, daemon=True, name='backup').start()
 
 if __name__ == '__main__':
     port = int(os.environ.get('PORT', 5000))
