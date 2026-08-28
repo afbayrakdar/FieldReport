@@ -858,6 +858,8 @@ def migrate_db():
     site_cols = [r[1] for r in conn.execute("PRAGMA table_info(sites)").fetchall()]
     if 'elektrik_seeded' not in site_cols:
         conn.execute("ALTER TABLE sites ADD COLUMN elektrik_seeded INTEGER DEFAULT 0")
+    if 'site_manager' not in site_cols:
+        conn.execute("ALTER TABLE sites ADD COLUMN site_manager TEXT DEFAULT ''")
     for site_row in conn.execute('SELECT id FROM sites WHERE COALESCE(elektrik_seeded,0)=0').fetchall():
         sid = site_row[0]
         for (code, name, unit) in DEFAULT_BOM_ELEKTRIK:
@@ -2380,8 +2382,10 @@ def add_site():
     c = conn.cursor()
     system_type = 'tracker' if str(d.get('system_type', 'fixed')).lower().startswith('track') else 'fixed'
     c.execute(
-        'INSERT INTO sites (name, capacity_mw, location, start_date, company, system_type) VALUES (?,?,?,?,?,?)',
-        (d['name'], d.get('capacity_mw', 0), d.get('location', ''), d.get('start_date', ''), d.get('company', ''), system_type)
+        'INSERT INTO sites (name, capacity_mw, location, start_date, company, system_type, site_manager)'
+        ' VALUES (?,?,?,?,?,?,?)',
+        (d['name'], d.get('capacity_mw', 0), d.get('location', ''), d.get('start_date', ''),
+         d.get('company', ''), system_type, (d.get('site_manager') or '').strip())
     )
     site_id = c.lastrowid
     for (sec_id, name, itype, qty) in work_items_for(system_type):
@@ -2419,8 +2423,10 @@ def update_site(sid):
     conn = get_db()
     system_type = 'tracker' if str(d.get('system_type', 'fixed')).lower().startswith('track') else 'fixed'
     conn.execute(
-        'UPDATE sites SET name=?, capacity_mw=?, location=?, start_date=?, company=?, system_type=? WHERE id=?',
-        (d['name'], d.get('capacity_mw', 0), d.get('location', ''), d.get('start_date', ''), d.get('company', ''), system_type, sid)
+        'UPDATE sites SET name=?, capacity_mw=?, location=?, start_date=?, company=?, system_type=?,'
+        ' site_manager=? WHERE id=?',
+        (d['name'], d.get('capacity_mw', 0), d.get('location', ''), d.get('start_date', ''),
+         d.get('company', ''), system_type, (d.get('site_manager') or '').strip(), sid)
     )
     conn.commit()
     conn.close()
@@ -2919,6 +2925,41 @@ def get_shipments(sid):
                 d['notes']      = (m.group(2) or '').strip()
         result.append(d)
     return jsonify(result)
+
+@app.route('/api/sites/<int:sid>/shipments/meta', methods=['GET'])
+def get_shipment_meta(sid):
+    """İrsaliye giriş formunu önceki kayıtlarla doldurmak için kullanılan öneriler.
+
+    - last_waybill : en son girilen irsaliye numarası (numarayı türetmek için)
+    - waybills     : son kullanılan irsaliye numaraları (datalist)
+    - plates       : son kullanılan plakalar (datalist)
+    - notes        : son kullanılan notlar (datalist)
+    """
+    conn = get_db()
+    rows = conn.execute(
+        """SELECT waybill_no, plate, notes, date, id FROM shipments
+           WHERE site_id=? ORDER BY date DESC, id DESC LIMIT 400""", (sid,)
+    ).fetchall()
+    conn.close()
+
+    def _recent(field, limit=12):
+        seen, out = set(), []
+        for r in rows:
+            v = (r[field] or '').strip()
+            if v and v not in seen:
+                seen.add(v)
+                out.append(v)
+                if len(out) >= limit:
+                    break
+        return out
+
+    waybills = _recent('waybill_no')
+    return jsonify({
+        'last_waybill': waybills[0] if waybills else '',
+        'waybills':     waybills,
+        'plates':       _recent('plate'),
+        'notes':        _recent('notes', 8),
+    })
 
 @app.route('/api/sites/<int:sid>/shipments', methods=['POST'])
 def add_shipment(sid):
@@ -3862,6 +3903,10 @@ def get_puantaj_persons(sid):
         d['day_status']     = day['status'] if day else ''
         d['overtime_hours'] = day['overtime_hours'] if day else 0
         d['day_notes']      = day['notes'] if day else ''
+        # Cikis tarihi gecmisse bu gun icin personel sahada degildir.
+        # Cikis gununun kendisi calisilmis sayilabilir, o yuzden kesin kucukluk.
+        lv = (p['leave_date'] or '').strip()
+        d['exited'] = bool(lv and lv < date)
         result.append(d)
     return jsonify({'date': date, 'persons': result})
 
@@ -4585,7 +4630,7 @@ def get_makine_monthly(sid):
     for a in assets:
         ad = dict(a)
         statuses = by_asset.get(a['id'], {})
-        cnt = {'worked': 0.0, 'idle': 0, 'maintenance': 0, 'waiting': 0}
+        cnt = {'worked': 0.0, 'idle': 0, 'maintenance': 0, 'waiting': 0, 'broken': 0}
         fuel_total = 0.0
         days_arr = []
         for day in range(1, days_in_month + 1):

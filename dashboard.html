@@ -675,6 +675,23 @@ input:-webkit-autofill,input:-webkit-autofill:hover,input:-webkit-autofill:focus
 /* ── İRSALİYE MODAL ── */
 .irsaliye-cat-header{font-size:0.72rem;font-weight:700;color:var(--text2);text-transform:uppercase;letter-spacing:0.07em;padding:8px 4px 5px;display:flex;align-items:center;gap:6px;border-bottom:1px solid var(--border2);margin-bottom:4px}
 .irsaliye-items{display:flex;flex-direction:column;gap:4px;max-height:360px;overflow-y:auto;padding:2px 0;margin-bottom:12px}
+/* İrsaliye no önerisi: doldurulmuş ama kontrol edilmesi gereken değer */
+.irs-hint{font-size:0.68rem;color:#f59e0b;margin-top:4px;display:none;align-items:center;gap:4px}
+.irs-hint.show{display:flex}
+/* Kalem arama kutusu */
+.irs-search-wrap{position:relative;display:flex;align-items:center;gap:8px;margin-bottom:8px;
+  background:var(--surface2);border:1px solid var(--border);border-radius:var(--radius-sm);padding:0 10px}
+.irs-search-wrap:focus-within{border-color:var(--primary)}
+.irs-search-wrap > i{color:var(--muted);font-size:0.95rem;flex-shrink:0}
+.irs-search-wrap input{flex:1;background:transparent;border:none;outline:none;color:var(--text);
+  font-family:inherit;font-size:0.82rem;padding:8px 0}
+.irs-search-clear{background:none;border:none;color:var(--muted);cursor:pointer;padding:2px 4px;
+  display:none;font-size:0.9rem;line-height:1}
+.irs-search-clear:hover{color:var(--text)}
+.irs-search-clear.show{display:block}
+.irs-search-count{font-size:0.7rem;color:var(--muted);white-space:nowrap;flex-shrink:0}
+.irsaliye-item.irs-hidden,.irsaliye-cat-header.irs-hidden{display:none}
+.irsaliye-item.irs-has-entry{border-left:3px solid var(--primary)}
 .irsaliye-item{display:grid;grid-template-columns:1fr 96px auto;gap:10px;align-items:center;padding:8px 10px;border-radius:var(--radius-sm);transition:background 0.1s}
 .irs-input-wrap{display:flex;flex-direction:column;align-items:center;gap:2px;min-width:72px}
 .irs-input-label{font-size:0.62rem;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:0.05em}
@@ -745,6 +762,13 @@ input:-webkit-autofill,input:-webkit-autofill:hover,input:-webkit-autofill:focus
 .puan-detail-table tr:hover{background:var(--surface2)}
 .puan-status-sel{background:var(--surface2);border:1px solid var(--border);color:var(--text);padding:4px 6px;border-radius:6px;font-size:0.78rem;font-weight:600;outline:none;min-width:140px;border-left-width:4px}
 .puan-status-sel:focus{outline:1px solid var(--primary)}
+/* Cikis yapmis personel: satir soluk, durum yerine sabit rozet */
+.puan-row-exited td{opacity:0.55}
+.puan-row-exited td.puan-exit-cell{opacity:1}
+.puan-exit-badge{display:inline-flex;align-items:center;gap:5px;padding:4px 9px;border-radius:6px;
+  font-size:0.75rem;font-weight:700;color:#f87171;background:rgba(248,113,113,0.12);
+  border:1px solid rgba(248,113,113,0.35)}
+.puan-exit-badge .puan-exit-date{font-weight:500;color:var(--muted);font-size:0.7rem}
 .puan-ot-input{background:var(--surface2);border:1px solid var(--border);color:var(--text);padding:4px 6px;border-radius:6px;font-size:0.82rem;text-align:center;outline:none;width:70px}
 .puan-ot-input:focus{border-color:var(--primary)}
 .mak-part-sel{background:var(--surface2);border:1px solid var(--border);color:var(--text);padding:4px 6px;border-radius:6px;font-size:0.78rem;outline:none;min-width:70px}
@@ -1459,9 +1483,15 @@ input:-webkit-autofill,input:-webkit-autofill:hover,input:-webkit-autofill:focus
       <label>Konum</label>
       <input type="text" id="siteLoc" placeholder="Şanlıurfa, Harran">
     </div>
-    <div class="form-group">
-      <label>Firma Adı</label>
-      <input type="text" id="siteCompany" placeholder="Vergo Enerji">
+    <div class="form-row">
+      <div class="form-group">
+        <label>Firma Adı</label>
+        <input type="text" id="siteCompany" placeholder="Vergo Enerji">
+      </div>
+      <div class="form-group">
+        <label>Şantiye Şefi</label>
+        <input type="text" id="siteManager" placeholder="Ad Soyad">
+      </div>
     </div>
     <div class="modal-footer">
       <button class="btn-ghost" onclick="closeModal('modalSite')">İptal</button>
@@ -1484,16 +1514,22 @@ input:-webkit-autofill,input:-webkit-autofill:hover,input:-webkit-autofill:focus
       </div>
       <div class="form-group">
         <label>İrsaliye No <span style="color:var(--muted);font-weight:400">(opsiyonel)</span></label>
-        <input type="text" id="irsWaybill" placeholder="2025/001">
+        <input type="text" id="irsWaybill" placeholder="2025/001" list="irsWaybillList"
+               autocomplete="off" onfocus="this.select()" oninput="onIrsWaybillEdit()">
+        <datalist id="irsWaybillList"></datalist>
+        <div class="irs-hint" id="irsWaybillHint"></div>
       </div>
       <div class="form-group">
         <label>Plaka <span style="color:var(--muted);font-weight:400">(opsiyonel)</span></label>
-        <input type="text" id="irsPlate" placeholder="34 ABC 123" style="text-transform:uppercase">
+        <input type="text" id="irsPlate" placeholder="34 ABC 123" style="text-transform:uppercase"
+               list="irsPlateList" autocomplete="off">
+        <datalist id="irsPlateList"></datalist>
       </div>
     </div>
     <div class="form-group">
       <label>Not <span style="color:var(--muted);font-weight:400">(opsiyonel)</span></label>
-      <input type="text" id="irsNote" placeholder="Taşıyıcı, sürücü vb.">
+      <input type="text" id="irsNote" placeholder="Taşıyıcı, sürücü vb." list="irsNoteList" autocomplete="off">
+      <datalist id="irsNoteList"></datalist>
     </div>
     <div class="divider"></div>
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
@@ -1502,6 +1538,14 @@ input:-webkit-autofill,input:-webkit-autofill:hover,input:-webkit-autofill:focus
         <button id="irsViewAdet" class="btn-sm btn-primary" onclick="setIrsView('adet')">Adet</button>
         <button id="irsViewTon"  class="btn-sm btn-ghost"   onclick="setIrsView('ton')">Ton</button>
       </div>
+    </div>
+    <div class="irs-search-wrap">
+      <i class="ph ph-magnifying-glass"></i>
+      <input type="text" id="irsSearch" placeholder="Malzeme adı veya kodu ile ara…"
+             autocomplete="off" oninput="onIrsSearch()">
+      <button type="button" class="irs-search-clear" id="irsSearchClear"
+              onclick="clearIrsSearch()" title="Aramayı temizle"><i class="ph ph-x"></i></button>
+      <span class="irs-search-count" id="irsSearchCount"></span>
     </div>
     <div class="irsaliye-items" id="irsItems"></div>
     <div class="modal-footer">
@@ -3202,7 +3246,8 @@ function renderDetailHero() {
     s.capacity_mw ? `<i class="ph ph-lightning"></i> ${fmt(s.capacity_mw, 3)} MWp` : null,
     s.location    ? `<i class="ph ph-map-pin"></i> ${s.location}` : null,
     s.start_date  ? `<i class="ph ph-calendar-blank"></i> ${fmtDate(s.start_date)}` : null,
-    s.company     ? `<i class="ph ph-buildings"></i> ${s.company}` : null
+    s.company     ? `<i class="ph ph-buildings"></i> ${s.company}` : null,
+    s.site_manager ? `<i class="ph ph-user-gear"></i> ${s.site_manager}` : null
   ].filter(Boolean);
   document.getElementById('detailMetas').innerHTML = metas.map(m =>
     `<div class="detail-meta-item">${m}</div>`
@@ -4425,7 +4470,23 @@ async function renderPuanDetailTable() {
           </tr>
         </thead>
         <tbody>
-          ${persons.map(p => `
+          ${persons.map(p => p.exited ? `
+            <tr class="puan-row-exited">
+              <td style="font-weight:600">${p.full_name}</td>
+              <td style="color:var(--text2)">${p.entity_type === 'sub' ? subName(p.entity_id) : 'Kendi Bünyemiz'}</td>
+              <td style="color:var(--text2)">${p.category_name || p.role || '—'}</td>
+              <td class="puan-exit-cell">
+                <span class="puan-exit-badge" title="Bu tarihte sahada değil">
+                  <i class="ph ph-sign-out"></i> Çıkış
+                  <span class="puan-exit-date">${fmtDate(p.leave_date)}</span>
+                </span>
+              </td>
+              <td style="color:var(--muted)">—</td>
+              <td>
+                <button class="btn-ghost btn-xs" onclick="openPuanPerson(${p.id})" title="Düzenle"><i class="ph ph-pencil"></i></button>
+              </td>
+            </tr>
+          ` : `
             <tr>
               <td style="font-weight:600">${p.full_name}</td>
               <td style="color:var(--text2)">${p.entity_type === 'sub' ? subName(p.entity_id) : 'Kendi Bünyemiz'}</td>
@@ -4450,7 +4511,11 @@ async function renderPuanDetailTable() {
           `).join('')}
         </tbody>
       </table>
-      <div style="display:flex;justify-content:flex-end;margin-top:10px">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:10px;flex-wrap:wrap">
+        <button class="btn-ghost btn-sm" onclick="puanMarkAllWorked()"
+                title="Sahadaki herkesi çalıştı olarak işaretler; sonra tek tek değiştirebilirsiniz">
+          <i class="ph ph-check-square-offset"></i> Tümü Çalıştı
+        </button>
         <button class="btn-primary btn-sm" onclick="savePuanPersonDays()"><i class="ph ph-floppy-disk"></i> Günlük Durumları Kaydet</button>
       </div>
     </div>`;
@@ -4478,6 +4543,20 @@ function onPuanStatusChange(sel) {
 
 // Fazla mesaiye elle dokunulduysa "otomatik" işaretini kaldır
 function onPuanOtInput(inp) { delete inp.dataset.autoOt; }
+
+// Tek tuşla herkesi çalıştı işaretle; kullanıcı sonra istisnaları düzeltir.
+// Çıkış yapmış personelin satırında select yok, otomatik olarak atlanır.
+// Seçili gün hafta sonuysa "Haftasonu - Çalıştı" kullanılır (yevmiye hesabı
+// hafta sonunu ayrı statüyle yürütüyor).
+function puanMarkAllWorked() {
+  const date = S.puantaj?.date || new Date().toISOString().slice(0,10);
+  const dow  = new Date(date + 'T00:00:00').getDay();   // 0=Pazar, 6=Cumartesi
+  const target = (dow === 0 || dow === 6) ? 'weekend_worked' : 'worked';
+  const sels = document.querySelectorAll('.puan-status-sel');
+  if (!sels.length) { toast('İşaretlenecek personel yok'); return; }
+  sels.forEach(sel => { sel.value = target; onPuanStatusChange(sel); });
+  toast(`${sels.length} kişi "${puanStatusLabel(target)}" işaretlendi — kaydetmeyi unutmayın`);
+}
 
 async function savePuanPersonDays() {
   const sid  = S.site.id;
@@ -4619,14 +4698,21 @@ async function loadAndRenderPuanMonthly() {
         <tbody>
           ${persons.map(p => {
             const symCur = p.currency === 'TRY' ? '₺' : (p.currency === 'EUR' ? '€' : '$');
+            const lv = (p.leave_date || '').trim();
             return `
             <tr>
               <td class="puan-mn-name" style="font-weight:600">
                 <a href="javascript:void(0)" onclick="showPuanPersonCard(${p.id})"
                    style="color:var(--primary);text-decoration:none;cursor:pointer">${p.full_name}</a>
+                ${lv ? `<div style="font-size:0.62rem;color:#f87171;font-weight:600">Çıkış: ${fmtDate(lv)}</div>` : ''}
               </td>
               <td class="puan-mn-firm" style="color:var(--text2);font-size:0.75rem">${p.entity_name || '—'}</td>
               ${p.days.map(d => {
+                // Çıkış tarihinden sonraki günler: personel sahada değil
+                if (lv && d.date > lv) {
+                  return `<td class="puan-mn-day" title="${d.date}: Çıkış (${fmtDate(lv)})"
+                              style="color:var(--muted);opacity:0.5;font-weight:700">×</td>`;
+                }
                 const ch = STATUS_CHAR[d.status] || '';
                 const co = puanStatusColor(d.status);
                 return `<td class="puan-mn-day" title="${d.date}: ${puanStatusLabel(d.status)}${d.overtime?` (+${d.overtime}sa)`:''}"
@@ -4643,7 +4729,8 @@ async function loadAndRenderPuanMonthly() {
       <div style="font-size:0.7rem;color:var(--muted);margin-top:8px">
         <strong>Ç</strong> Çalıştı · <strong>Üİ</strong> Ücretli İzin · <strong>Yİ</strong> Yıllık İzin · <strong>ÜZ</strong> Ücretsiz İzin ·
         <strong>R</strong> Raporlu · <strong>G</strong> Gelmedi · <strong>T</strong> Resmi Tatil Çalıştı ·
-        <strong>HT</strong> Haftasonu Çalışmadı · <strong>HÇ</strong> Haftasonu Çalıştı · <strong>FM</strong> Fazla Mesai (saat)
+        <strong>HT</strong> Haftasonu Çalışmadı · <strong>HÇ</strong> Haftasonu Çalıştı · <strong>FM</strong> Fazla Mesai (saat) ·
+        <strong>×</strong> Çıkış sonrası
       </div>
     </div>
     ${renderPuanCharts(persons, days)}`;
@@ -5207,6 +5294,7 @@ const MAK_STATUS_OPTS = [
   { val: '',            label: '—',         color: '#6b7280' },
   { val: 'worked',      label: 'Çalıştı',   color: '#10b981' },
   { val: 'idle',        label: 'Çalışmadı', color: '#ef4444' },
+  { val: 'broken',      label: 'Arızalı',   color: '#e11d48' },
   { val: 'maintenance', label: 'Bakım',     color: '#f59e0b' },
   { val: 'waiting',     label: 'Bekleme',   color: '#a855f7' },
 ];
@@ -5559,6 +5647,13 @@ function onMakStatusChange(sel) {
   const aid     = sel.dataset.aid;
   const partSel = document.querySelector(`.mak-part-sel[data-aid="${aid}"]`);
   if (partSel) partSel.disabled = sel.value !== 'worked';
+  // "Arızalı" seçildiyse arıza saati alanını öne çıkar (doldurulması beklenir)
+  const dtInp = document.querySelector(`.mak-dt-input[data-aid="${aid}"]`);
+  if (dtInp) {
+    const broken = sel.value === 'broken';
+    dtInp.style.borderColor = broken ? '#e11d48' : '';
+    dtInp.placeholder = broken ? 'saat' : '0';
+  }
 }
 
 async function saveMakineAssetDays() {
@@ -5677,7 +5772,7 @@ async function loadAndRenderMakMonthly() {
     return;
   }
 
-  const STATUS_CHAR = { worked: 'Ç', idle: 'X', maintenance: 'B', waiting: 'W' };
+  const STATUS_CHAR = { worked: 'Ç', idle: 'X', broken: 'A', maintenance: 'B', waiting: 'W' };
   const dayCols = Array.from({length: days}, (_, i) => i + 1);
   const html = `
     <div class="puan-monthly-tablewrap">
@@ -5688,6 +5783,7 @@ async function loadAndRenderMakMonthly() {
             <th class="puan-mn-firm">Firma</th>
             ${dayCols.map(d => `<th class="puan-mn-day">${d}</th>`).join('')}
             <th class="puan-mn-tot">Çalıştı</th>
+            <th class="puan-mn-tot">Arıza</th>
             <th class="puan-mn-tot">Bakım</th>
             <th class="puan-mn-tot">Bekleme</th>
             <th class="puan-mn-earn">Yakıt (${assets[0]?.fuel_unit || 'L'})</th>
@@ -5712,6 +5808,7 @@ async function loadAndRenderMakMonthly() {
                             style="color:${ch?co:'transparent'};font-weight:700;${half?'font-style:italic;opacity:0.7':''}">${ch || '·'}</td>`;
               }).join('')}
               <td class="puan-mn-tot">${fmtMakV(a.counts?.worked || 0)}</td>
+              <td class="puan-mn-tot">${a.counts?.broken || 0}</td>
               <td class="puan-mn-tot">${a.counts?.maintenance || 0}</td>
               <td class="puan-mn-tot">${a.counts?.waiting || 0}</td>
               <td class="puan-mn-earn">${(a.fuel_total || 0).toLocaleString('tr-TR', {maximumFractionDigits: 1})}</td>
@@ -5720,7 +5817,8 @@ async function loadAndRenderMakMonthly() {
         </tbody>
       </table>
       <div style="font-size:0.7rem;color:var(--muted);margin-top:8px">
-        <strong>Ç</strong> Çalıştı (italik = yarım gün) · <strong>X</strong> Çalışmadı · <strong>B</strong> Bakım · <strong>W</strong> Bekleme
+        <strong>Ç</strong> Çalıştı (italik = yarım gün) · <strong>X</strong> Çalışmadı · <strong>A</strong> Arızalı ·
+        <strong>B</strong> Bakım · <strong>W</strong> Bekleme
       </div>
     </div>
     ${renderMakCharts(assets, days)}`;
@@ -5746,14 +5844,14 @@ function renderMakCharts(assets, daysInMonth) {
   const avgActive = activeDays > 0 ? lineVals.reduce((a,b)=>a+b,0) / activeDays : 0;
 
   // 2) Statü donut
-  const statusTotals = {worked: 0, idle: 0, maintenance: 0, waiting: 0};
+  const statusTotals = {worked: 0, idle: 0, broken: 0, maintenance: 0, waiting: 0};
   assets.forEach(a => {
     Object.keys(statusTotals).forEach(k => {
       statusTotals[k] += (a.counts && a.counts[k]) || 0;
     });
   });
-  const statusColors = {worked: '#10b981', idle: '#ef4444', maintenance: '#f59e0b', waiting: '#a855f7'};
-  const statusLabels = {worked: 'Çalıştı', idle: 'Çalışmadı', maintenance: 'Bakım', waiting: 'Bekleme'};
+  const statusColors = {worked: '#10b981', idle: '#ef4444', broken: '#e11d48', maintenance: '#f59e0b', waiting: '#a855f7'};
+  const statusLabels = {worked: 'Çalıştı', idle: 'Çalışmadı', broken: 'Arızalı', maintenance: 'Bakım', waiting: 'Bekleme'};
 
   // 3) Günlük yakıt trendi
   const dailyFuel = {};
@@ -9109,6 +9207,7 @@ function openIrsaliyeModal() {
   document.getElementById('irsPlate').value   = '';
   document.getElementById('irsNote').value    = '';
   document.getElementById('irsCounter').textContent = '0 kalem girildi';
+  clearIrsSearch();
 
   // Kategoriye göre grupla (saha tipine göre sıra)
   const CAT_ORDER = bomCatOrder();
@@ -9133,11 +9232,14 @@ function openIrsaliyeModal() {
 
   let html = '';
   cats.forEach(cat => {
-    html += `<div class="irsaliye-cat-header">${CAT_ICONS[cat] || '<i class="ph ph-tag"></i>'} ${cat}</div>`;
+    html += `<div class="irsaliye-cat-header" data-cat="${escHtml(cat)}">${CAT_ICONS[cat] || '<i class="ph ph-tag"></i>'} ${cat}</div>`;
     catMap[cat].forEach(item => {
       const done = item.remaining <= 0;
+      // Arama hem malzeme adı hem ürün kodu üzerinden çalışsın
+      const hay = irsNorm(`${item.part_code || ''} ${item.material_name || ''}`);
       html += `
-        <div class="irsaliye-item ${done ? 'done' : ''}" id="irow_${item.id}">
+        <div class="irsaliye-item ${done ? 'done' : ''}" id="irow_${item.id}"
+             data-cat="${escHtml(cat)}" data-search="${escHtml(hay)}">
           <div class="irsaliye-item-name" title="${item.material_name}">
             ${item.part_code ? `<span class="irs-code">${item.part_code}</span>` : ''}
             <span class="irs-name-text">${item.material_name}</span>
@@ -9167,6 +9269,105 @@ function openIrsaliyeModal() {
 
   document.getElementById('irsItems').innerHTML = html;
   openModal('modalIrsaliye');
+  irsLoadMeta();   // öneriler arka planda gelsin, modal beklemesin
+}
+
+// ── İRSALİYE: ÖNCEKİ GİRİŞLERDEN ÖNERİ ───────────────────────────────
+// İrsaliye numaraları genelde ardışık ilerliyor (IRS…9453 → IRS…9454).
+// Son numaranın sonundaki sayı bloğunu bir artırarak öneri üretiyoruz;
+// baştaki sıfırlar korunur. Kalıp tutmuyorsa öneri üretilmez.
+function nextWaybillNo(prev) {
+  const m = String(prev || '').match(/^(.*?)([0-9]+)([^0-9]*)$/);
+  if (!m) return '';
+  const head = m[1], digits = m[2], tail = m[3];
+  let inc;
+  try { inc = (BigInt(digits) + 1n).toString(); } catch (e) { return ''; }
+  return head + inc.padStart(digits.length, '0') + tail;
+}
+
+let irsWaybillSuggested = '';
+
+function fillIrsDatalist(id, values) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  el.innerHTML = (values || []).map(v => `<option value="${escHtml(v)}"></option>`).join('');
+}
+
+async function irsLoadMeta() {
+  const hint = document.getElementById('irsWaybillHint');
+  const wbEl = document.getElementById('irsWaybill');
+  irsWaybillSuggested = '';
+  if (hint) hint.classList.remove('show');
+  let meta;
+  try {
+    meta = await api('GET', `/api/sites/${S.site.id}/shipments/meta`);
+  } catch (e) { return; }
+  fillIrsDatalist('irsWaybillList', meta.waybills);
+  fillIrsDatalist('irsPlateList',   meta.plates);
+  fillIrsDatalist('irsNoteList',    meta.notes);
+  const sug = nextWaybillNo(meta.last_waybill);
+  // Kullanıcı bu arada yazmaya başladıysa üzerine yazma
+  if (sug && wbEl && !wbEl.value) {
+    wbEl.value = sug;
+    irsWaybillSuggested = sug;
+    if (hint) {
+      hint.innerHTML = `<i class="ph ph-warning-circle"></i> Önceki irsaliyeden (${escHtml(meta.last_waybill)}) türetildi — kontrol edin`;
+      hint.classList.add('show');
+    }
+  }
+}
+
+// Öneriye dokunulduğunda uyarı kalksın
+function onIrsWaybillEdit() {
+  const el = document.getElementById('irsWaybill');
+  const hint = document.getElementById('irsWaybillHint');
+  if (hint && el && el.value !== irsWaybillSuggested) hint.classList.remove('show');
+}
+
+// ── İRSALİYE: KALEM ARAMA ────────────────────────────────────────────
+// Türkçe karakterleri ASCII'ye indirger; "gövde" ile "govde" aynı sonucu verir.
+function irsNorm(v) {
+  return String(v || '').toLocaleLowerCase('tr-TR')
+    .replace(/[çÇ]/g, 'c').replace(/[ğĞ]/g, 'g').replace(/[ıİ]/g, 'i')
+    .replace(/[öÖ]/g, 'o').replace(/[şŞ]/g, 's').replace(/[üÜ]/g, 'u')
+    .replace(/\u0307/g, '')
+    .replace(/\s+/g, ' ').trim();
+}
+
+function onIrsSearch() {
+  const inp   = document.getElementById('irsSearch');
+  const raw   = inp ? inp.value : '';
+  const terms = irsNorm(raw).split(' ').filter(Boolean);
+  const clr   = document.getElementById('irsSearchClear');
+  if (clr) clr.classList.toggle('show', !!raw);
+
+  const items = document.querySelectorAll('#irsItems .irsaliye-item');
+  const visibleCats = new Set();
+  let shown = 0, hiddenWithEntry = 0;
+  items.forEach(el => {
+    const hay = el.dataset.search || '';
+    const ok  = terms.every(t => hay.includes(t));
+    el.classList.toggle('irs-hidden', !ok);
+    if (ok) { shown++; visibleCats.add(el.dataset.cat); }
+    else if (el.classList.contains('irs-has-entry')) hiddenWithEntry++;
+  });
+  // Boşalan kategori başlıklarını gizle
+  document.querySelectorAll('#irsItems .irsaliye-cat-header').forEach(h => {
+    h.classList.toggle('irs-hidden', !visibleCats.has(h.dataset.cat));
+  });
+
+  const cnt = document.getElementById('irsSearchCount');
+  if (cnt) {
+    if (!terms.length) cnt.textContent = '';
+    else cnt.textContent = `${shown} / ${items.length}` +
+      (hiddenWithEntry ? ` · ${hiddenWithEntry} girili gizli` : '');
+  }
+}
+
+function clearIrsSearch() {
+  const inp = document.getElementById('irsSearch');
+  if (inp) inp.value = '';
+  onIrsSearch();
 }
 
 let irsView = 'adet'; // 'adet' | 'ton'
@@ -9200,6 +9401,9 @@ function onIrsQtyInput(el) {
   const ids = new Set();
   document.querySelectorAll('.irsaliye-qty-input.has-val, .irsaliye-ton-input.has-val').forEach(e => ids.add(e.dataset.id));
   document.getElementById('irsCounter').textContent = `${ids.size} kalem girildi`;
+  // Satırı işaretle: arama filtresi altında gizlenen dolu kalemleri sayabilmek için
+  const row = document.getElementById(`irow_${el.dataset.id}`);
+  if (row) row.classList.toggle('irs-has-entry', ids.has(el.dataset.id));
 }
 
 async function submitIrsaliye() {
@@ -9527,8 +9731,11 @@ function toggleReportWorkState() {
 
 // ── TAB: SAHA FOTOĞRAFLARI ────────────────────────────────────────────
 function escHtml(s) {
+  // Tırnaklar da kaçırılır: değer attribute içine konabilsin
+  // (BOM adlarında 2" gibi inç işaretleri geçebiliyor)
   return String(s == null ? '' : s)
-    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 }
 
 function renderFotografTab() {
@@ -9974,10 +10181,12 @@ function openSiteModal(siteId) {
       document.getElementById('siteStart').value   = s.start_date  || '';
       document.getElementById('siteLoc').value     = s.location    || '';
       document.getElementById('siteCompany').value = s.company     || '';
+      document.getElementById('siteManager').value = s.site_manager || '';
       sysType = s.system_type || 'fixed';
     }
   } else {
-    ['siteName','siteCap','siteStart','siteLoc','siteCompany'].forEach(id => document.getElementById(id).value = '');
+    ['siteName','siteCap','siteStart','siteLoc','siteCompany','siteManager']
+      .forEach(id => document.getElementById(id).value = '');
   }
   document.querySelectorAll('input[name="siteSystemType"]').forEach(r => r.checked = (r.value === sysType));
   openModal('modalSite');
@@ -9989,11 +10198,13 @@ async function submitSite() {
   const start   = document.getElementById('siteStart').value;
   const loc     = document.getElementById('siteLoc').value.trim();
   const company = document.getElementById('siteCompany').value.trim();
+  const manager = document.getElementById('siteManager').value.trim();
   const editId  = document.getElementById('siteEditId').value;
   const sysEl   = document.querySelector('input[name="siteSystemType"]:checked');
   const systemType = sysEl ? sysEl.value : 'fixed';
   if (!name) { toast('Saha adı zorunlu', 'error'); return; }
-  const data = { name, capacity_mw: cap, start_date: start, location: loc, company, system_type: systemType };
+  const data = { name, capacity_mw: cap, start_date: start, location: loc, company,
+                 system_type: systemType, site_manager: manager };
   if (editId) {
     await api('PUT', `/api/sites/${editId}`, data);
     toast('Saha güncellendi');

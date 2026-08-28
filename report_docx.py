@@ -516,7 +516,8 @@ PUAN_ST = {'worked': 'Çalıştı', 'paid_leave': 'Ücretli İzin', 'annual_leav
            'unpaid_leave': 'Ücretsiz İzin', 'sick': 'Raporlu', 'absent': 'Gelmedi',
            'holiday_worked': 'Resmi Tatil Çalıştı',
            'weekend_worked': 'Haftasonu - Çalıştı', 'weekend_off': 'Haftasonu - Çalışmadı'}
-MAK_ST = {'worked': 'Çalıştı', 'idle': 'Çalışmadı', 'maintenance': 'Bakım', 'waiting': 'Bekleme'}
+MAK_ST = {'worked': 'Çalıştı', 'idle': 'Çalışmadı', 'broken': 'Arızalı',
+          'maintenance': 'Bakım', 'waiting': 'Bekleme'}
 PRESENT = ('worked', 'holiday_worked', 'weekend_worked')
 
 
@@ -1105,6 +1106,10 @@ def build_report_docx(conn, sid, date, module_summaries, get_weather_icon_path_f
         _para(doc, title, size=12, bold=True, color=C_DARKTX, space_after=10)
 
     # Meta tablo (hava durumu burada DEĞİL — aşağıda ayrı şık satırda)
+    try:
+        _mgr = (site['site_manager'] or '').strip()
+    except (KeyError, IndexError):
+        _mgr = ''
     meta_rows = [
         ('Konum', site['location'] or '—'),
         ('Firma', site['company'] or '—'),
@@ -1113,6 +1118,8 @@ def build_report_docx(conn, sid, date, module_summaries, get_weather_icon_path_f
         ('Çalışma Durumu', 'Çalışma Var' if worked else ('Çalışma Yok' if report else 'Rapor girilmemiş')),
         ('Çalışma Saatleri', saat),
     ]
+    if _mgr:
+        meta_rows.insert(2, ('Şantiye Şefi', _mgr))
     if not worked and report and report['no_work_reason']:
         meta_rows.append(('Sebep', report['no_work_reason']))
     _meta_table(doc, meta_rows)
