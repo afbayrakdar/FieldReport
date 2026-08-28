@@ -32,3 +32,7 @@ desktop.ini
 
 # Logs
 *.log
+
+# Referans/çalışma dosyaları (uygulama kullanmıyor, imaja girmesin)
+AE_ICME_*.pdf
+FieldReport_logo_*.png
