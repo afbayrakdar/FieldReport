@@ -3726,7 +3726,7 @@ function renderTasksTab() {
                       ${!isMobile ? `<span style="font-size:0.62rem;color:var(--muted);margin-left:3px">[${unit}]</span>` : ''}
                     </div>
                     <input class="task-day-input" type="number" min="0" step="0.5" placeholder="0"
-                           data-wid="${it.id}" value="${dayQty}"
+                           data-wid="${it.id}" value="${dayQty}" data-loaded="${dayQty}"
                            style="width:100%;text-align:center" title="${dayColLabel} yapılan">
                     <div style="text-align:center;font-weight:700;color:var(--primary);font-size:0.9rem;padding:5px 0">${fmt(actual,0)}</div>
                     ${!isMobile ? `
@@ -3854,18 +3854,23 @@ async function renderTasksMonthlyChart() {
 async function saveTasksDayProduction() {
   const sid = S.site.id;
   const date = S.tasksDate || new Date().toISOString().slice(0,10);
-  const entries = [];
+  // Dolu kutular yazılır; SADECE kullanıcının fiilen boşalttığı kutular
+  // silinmek üzere gönderilir. Hiç dokunulmamış boş kutular listede yer
+  // almaz — böylece aynı güne başka birinin girdiği kalemler silinmez.
+  const entries = [], cleared = [];
   document.querySelectorAll('.task-day-input').forEach(inp => {
     const wid = parseInt(inp.dataset.wid);
     const qty = parseFloat(inp.value);
     if (!isNaN(qty) && qty > 0) {
       entries.push({ work_item_id: wid, quantity: qty });
+    } else if ((inp.dataset.loaded || '') !== '') {
+      cleared.push(wid);            // yüklendiğinde doluydu, kullanıcı sildi
     }
   });
   // Planlanan kutularina yazilip kaydedilmemis degerler varsa once onlari
   // yaz; aksi halde asagidaki yeniden cizim onlari silerdi.
   const planCount = await flushPlannedQty();
-  await api('POST', `/api/sites/${sid}/production/save`, { date, entries });
+  await api('POST', `/api/sites/${sid}/production/merge`, { date, entries, cleared });
   // Yenile
   [S.workItems, S.production] = await Promise.all([
     api('GET', `/api/sites/${sid}/work-items`),
@@ -3874,9 +3879,10 @@ async function saveTasksDayProduction() {
   S.site = await api('GET', `/api/sites/${sid}`);
   renderTasksTab();
   if (typeof renderDetailHero === 'function') renderDetailHero();
-  toast(planCount
-    ? `${entries.length} kalem kaydedildi · ${planCount} planlanan güncellendi`
-    : `${entries.length} kalem kaydedildi`);
+  const parcalar = [`${entries.length} kalem kaydedildi`];
+  if (cleared.length) parcalar.push(`${cleared.length} kalem silindi`);
+  if (planCount)      parcalar.push(`${planCount} planlanan güncellendi`);
+  toast(parcalar.join(' · '));
 }
 
 function renderTodayEntriesPanel() {

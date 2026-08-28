@@ -1087,6 +1087,14 @@ def migrate_db():
     if 'site_manager' not in site_cols:
         conn.execute("ALTER TABLE sites ADD COLUMN site_manager TEXT DEFAULT ''")
 
+    # Günlük imalat kaydında kimin yazdığı ve (offline için) istemci kimliği
+    pl_cols = [r[1] for r in conn.execute("PRAGMA table_info(production_log)").fetchall()]
+    if pl_cols:
+        if 'user_id' not in pl_cols:
+            conn.execute("ALTER TABLE production_log ADD COLUMN user_id INTEGER")
+        if 'client_id' not in pl_cols:
+            conn.execute("ALTER TABLE production_log ADD COLUMN client_id TEXT DEFAULT ''")
+
     # Fotoğraf sıkıştırma durumu
     photo_cols = [r[1] for r in conn.execute("PRAGMA table_info(site_photos)").fetchall()]
     if photo_cols:
@@ -5420,7 +5428,12 @@ def get_production_day(sid):
 
 @app.route('/api/sites/<int:sid>/production/save', methods=['POST'])
 def save_production_day(sid):
-    """Bir gün için kalem bazlı üretim kayıtları (toplu)."""
+    """ESKİ UÇ — günün tamamını silip yeniden yazar.
+
+    Aynı güne iki kişi kaydederse ikincisi birincisinin verisini siler.
+    Arayüz artık /production/merge kullanıyor; bu uç yalnızca geriye dönük
+    uyumluluk için duruyor, yeni çağrı eklenmemeli.
+    """
     d = request.json or {}
     date = d.get('date')
     entries = d.get('entries', [])
@@ -5454,6 +5467,73 @@ def save_production_day(sid):
     conn.commit()
     conn.close()
     return jsonify({'ok': True, 'count': inserted})
+
+@app.route('/api/sites/<int:sid>/production/merge', methods=['POST'])
+def merge_production_day(sid):
+    """Günlük imalatı kalem bazında birleştirir — günü topluca silmez.
+
+    Payload:
+      date    : 'YYYY-MM-DD'
+      entries : [{work_item_id, quantity, notes?}]  → yazılır/güncellenir
+      cleared : [work_item_id]                      → silinir
+
+    Yalnızca payload'da açıkça geçen kalemlere dokunulur. Ekranında o kalem
+    hiç dolu olmayan bir kullanıcının kaydı, başka birinin aynı güne girdiği
+    kalemleri silmez. `cleared` listesini arayüz, kullanıcının fiilen
+    boşalttığı (yüklendiğinde dolu olup şimdi boş olan) kutulardan üretir.
+    """
+    d       = request.json or {}
+    date    = d.get('date')
+    entries = d.get('entries', [])
+    cleared = d.get('cleared', [])
+    notes   = d.get('notes', '')
+    if not date:
+        return jsonify({'error': 'date required'}), 400
+
+    u   = current_user()
+    uid = u['id'] if u else None
+    cid = (d.get('client_id') or '').strip()
+
+    conn = get_db()
+    yazilan = silinen = 0
+    for e in entries:
+        try:
+            wid = int(e['work_item_id'])
+            qty = float(e.get('quantity') or 0)
+        except (KeyError, TypeError, ValueError):
+            continue
+        if qty <= 0:
+            continue
+        # Kalem+gün için tek satır tutuluyor: önce o kalemin o günkü satırını
+        # temizle, sonra yaz. Kapsam tek kaleme sınırlı — başka kalemler durur.
+        conn.execute('DELETE FROM production_log WHERE site_id=? AND work_item_id=? AND date=?',
+                     (sid, wid, date))
+        conn.execute(
+            """INSERT INTO production_log (site_id, work_item_id, date, quantity, notes, user_id, client_id)
+               VALUES (?,?,?,?,?,?,?)""",
+            (sid, wid, date, qty, e.get('notes', notes), uid, cid))
+        yazilan += 1
+
+    for wid in cleared:
+        try:
+            wid = int(wid)
+        except (TypeError, ValueError):
+            continue
+        c = conn.execute('DELETE FROM production_log WHERE site_id=? AND work_item_id=? AND date=?',
+                         (sid, wid, date))
+        silinen += c.rowcount or 0
+
+    # actual_qty log toplamından yeniden hesaplanır (checkbox kalemleri hariç —
+    # onlar saveWorkItemCheckbox ile yönetiliyor, buraya girerse sıfırlanırlar)
+    conn.execute(
+        """UPDATE work_items SET actual_qty = COALESCE(
+              (SELECT SUM(quantity) FROM production_log WHERE work_item_id = work_items.id), 0
+           ) WHERE site_id=? AND item_type != 'checkbox' """,
+        (sid,))
+    conn.commit()
+    conn.close()
+    return jsonify({'ok': True, 'saved': yazilan, 'removed': silinen})
+
 
 @app.route('/api/sites/<int:sid>/production/monthly', methods=['GET'])
 def get_production_monthly(sid):
