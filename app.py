@@ -143,7 +143,144 @@ def _backup_loop():
                       + (f', {n} eski yedek silindi' if n else ''), flush=True)
         except Exception as e:
             print(f'[BACKUP] hata: {e}', flush=True)
+        # Fotoğraf sıkıştırma — yedekten SONRA, böylece işlem öncesi hal
+        # her zaman bir yedekte duruyor olur. Günde bir kez.
+        try:
+            _photo_compact_daily()
+        except Exception as e:
+            print(f'[FOTO] hata: {e}', flush=True)
         time.sleep(3600)
+
+
+def _photo_compact_daily():
+    """Günde bir kez fotoğraf sıkıştırma geçişi yapar.
+
+    Son çalışma tarihi app_settings'te tutulur; sunucu gün içinde defalarca
+    yeniden başlasa da iş bir kez çalışır.
+    """
+    bugun = datetime.now().strftime('%Y-%m-%d')
+    conn = get_db()
+    row = conn.execute("SELECT value FROM app_settings WHERE key='photo_compact_last'").fetchone()
+    conn.close()
+    if row and row['value'] == bugun:
+        return
+    islenen, kazanc = compact_photos()
+    conn = get_db()
+    conn.execute("INSERT OR REPLACE INTO app_settings (key,value) VALUES ('photo_compact_last',?)", (bugun,))
+    conn.commit()
+    conn.close()
+    if islenen:
+        print(f'[FOTO] {islenen} fotograf sikistirildi, {kazanc/1024/1024:.1f} MB kazanildi', flush=True)
+        # BLOB küçülse de SQLite dosyası kendiliğinden küçülmez; boş alanı
+        # ancak VACUUM geri verir. Kayda değer kazanç varsa bir kez çalıştır.
+        if kazanc > 5 * 1024 * 1024:
+            try:
+                c = get_db(); c.execute('VACUUM'); c.close()
+                print('[FOTO] VACUUM tamam', flush=True)
+            except Exception as e:
+                print(f'[FOTO] VACUUM hatasi: {e}', flush=True)
+
+
+# ─── FOTOĞRAF SIKIŞTIRMA ───────────────────────────────────────────────
+# Telefondan gelen kareler 4000x3000 / 6 MB olabiliyor ve veritabanının
+# neredeyse tamamını fotoğraflar kaplıyor. İki kademe uygulanıyor:
+#   1) Yükleme anında  → 1920px / q85  (~9 kat küçülme, belge değeri korunur)
+#   2) 30 gün sonra    → 1280px / q70  (~3.5 kat daha, arşiv kalitesi)
+PHOTO_UPLOAD_MAX_PX      = 1920
+PHOTO_UPLOAD_QUALITY     = 85
+PHOTO_ARCHIVE_MAX_PX     = 1280
+PHOTO_ARCHIVE_QUALITY    = 70
+PHOTO_ARCHIVE_AFTER_DAYS = 30
+PHOTO_LEVELS = {
+    'upload':  (PHOTO_UPLOAD_MAX_PX,  PHOTO_UPLOAD_QUALITY),
+    'archive': (PHOTO_ARCHIVE_MAX_PX, PHOTO_ARCHIVE_QUALITY),
+}
+
+
+def compress_image(data, max_px, quality):
+    """Görseli küçültüp JPEG olarak kodlar. (yeni_bytes, mime) döner.
+
+    İşlenemeyen ya da küçültmenin dosyayı büyüttüğü durumlarda (None, None)
+    döner — çağıran taraf orijinali olduğu gibi saklar. Kayıpsız bir işlem
+    değil, bu yüzden asla "daha kötü"ye gidilmesine izin verilmiyor.
+    """
+    if not data:
+        return None, None
+    try:
+        from PIL import Image, ImageOps
+    except ImportError:
+        return None, None
+    try:
+        im = Image.open(io.BytesIO(data))
+        im.load()
+        # Telefon fotoğrafları yönü EXIF'te taşır; yeniden kodlarken EXIF
+        # düşeceği için önce fiilen döndürülmeli, yoksa yan yatar.
+        im = ImageOps.exif_transpose(im)
+        if im.mode not in ('RGB', 'L'):
+            im = im.convert('RGB')
+        im.thumbnail((max_px, max_px), Image.LANCZOS)   # yalnızca küçültür
+        buf = io.BytesIO()
+        im.save(buf, 'JPEG', quality=quality, optimize=True, progressive=True)
+        out = buf.getvalue()
+    except Exception:
+        return None, None
+    if not out or len(out) >= len(data):
+        return None, None          # kazanç yoksa dokunma
+    return out, 'image/jpeg'
+
+
+def _photo_target_level(date_str):
+    """Bir fotoğrafın tarihine göre olması gereken sıkıştırma kademesi."""
+    try:
+        d = datetime.strptime((date_str or '')[:10], '%Y-%m-%d')
+    except ValueError:
+        return 'upload'
+    yas = (datetime.now() - d).days
+    return 'archive' if yas >= PHOTO_ARCHIVE_AFTER_DAYS else 'upload'
+
+
+def compact_photos(limit=500):
+    """Sıkıştırılması gereken fotoğrafları işler; (adet, kazanılan_bayt) döner.
+
+    Hem geriye dönük tamamlama hem günlük arşivleme bu tek geçişle yapılır:
+    her fotoğrafın olması gereken kademesi tarihinden hesaplanır, zaten o
+    kademede olan atlanır. Böylece iş tekrar tekrar çalışsa da kalite
+    sürekli düşmez.
+    """
+    conn = get_db()
+    rows = conn.execute(
+        """SELECT id, date, LENGTH(photo) sz, compress_level
+           FROM site_photos
+           WHERE photo IS NOT NULL AND COALESCE(compress_level,'') != 'archive'
+           ORDER BY LENGTH(photo) DESC LIMIT ?""", (limit,)
+    ).fetchall()
+    islenen = kazanc = 0
+    for r in rows:
+        hedef = _photo_target_level(r['date'])
+        if (r['compress_level'] or '') == hedef:
+            continue
+        blob = conn.execute('SELECT photo FROM site_photos WHERE id=?', (r['id'],)).fetchone()
+        if not blob or not blob['photo']:
+            continue
+        mx, q = PHOTO_LEVELS[hedef]
+        yeni, mime = compress_image(blob['photo'], mx, q)
+        if yeni is None:
+            # Küçültülemedi (ör. zaten küçük) — tekrar denenmesin diye işaretle
+            conn.execute('UPDATE site_photos SET compress_level=? WHERE id=?', (hedef, r['id']))
+            continue
+        eski_sz = len(blob['photo'])
+        conn.execute(
+            """UPDATE site_photos
+               SET photo=?, mime=?, compress_level=?,
+                   orig_size=CASE WHEN COALESCE(orig_size,0)=0 THEN ? ELSE orig_size END
+               WHERE id=?""",
+            (yeni, mime, hedef, eski_sz, r['id']))
+        islenen += 1
+        kazanc  += eski_sz - len(yeni)
+    if islenen:
+        conn.commit()
+    conn.close()
+    return islenen, kazanc
 
 
 AVAILABLE_MODULES = ['puantaj', 'muhasebe', 'beton', 'makine', 'depo', 'tutanak', 'extra_works', 'issues', 'meetings', 'fotograf']
@@ -949,6 +1086,14 @@ def migrate_db():
         conn.execute("ALTER TABLE sites ADD COLUMN elektrik_seeded INTEGER DEFAULT 0")
     if 'site_manager' not in site_cols:
         conn.execute("ALTER TABLE sites ADD COLUMN site_manager TEXT DEFAULT ''")
+
+    # Fotoğraf sıkıştırma durumu
+    photo_cols = [r[1] for r in conn.execute("PRAGMA table_info(site_photos)").fetchall()]
+    if photo_cols:
+        if 'compress_level' not in photo_cols:
+            conn.execute("ALTER TABLE site_photos ADD COLUMN compress_level TEXT DEFAULT ''")
+        if 'orig_size' not in photo_cols:
+            conn.execute("ALTER TABLE site_photos ADD COLUMN orig_size INTEGER DEFAULT 0")
     for site_row in conn.execute('SELECT id FROM sites WHERE COALESCE(elektrik_seeded,0)=0').fetchall():
         sid = site_row[0]
         for (code, name, unit) in DEFAULT_BOM_ELEKTRIK:
@@ -5663,7 +5808,10 @@ def save_daily_summary(sid):
 
 # ─── SAHA FOTOĞRAFLARI ─────────────────────────────────────────────────
 
-MAX_PHOTO_BYTES = 8 * 1024 * 1024   # tek fotoğraf üst sınırı
+# Tek fotoğraf için YÜKLEME üst sınırı. Saklanan boyut bu değil: gelen görsel
+# 1920px/q85'e indirildiği için 25 MB'lık bir kare bile ~700 KB olarak yazılır.
+# Sınır yüksek tutuluyor ki sahadaki kişinin 48MP telefon fotoğrafı reddedilmesin.
+MAX_PHOTO_BYTES = 25 * 1024 * 1024
 
 
 @app.route('/api/sites/<int:sid>/photos', methods=['GET'])
@@ -5705,15 +5853,21 @@ def add_site_photos(sid):
             continue
         if len(data) > MAX_PHOTO_BYTES:
             conn.close()
-            return jsonify({'error': f'"{f.filename}" çok büyük (en fazla 8 MB)'}), 400
+            return jsonify({'error': f'"{f.filename}" çok büyük (en fazla 25 MB)'}), 400
         mime = f.mimetype or 'image/jpeg'
         if not mime.startswith('image/'):
             continue
         added += 1
+        # Yükleme kademesinde sıkıştır; başarısız olursa orijinal saklanır
+        orig_sz = len(data)
+        kucuk, yeni_mime = compress_image(data, PHOTO_UPLOAD_MAX_PX, PHOTO_UPLOAD_QUALITY)
+        if kucuk is not None:
+            data, mime = kucuk, yeni_mime
         conn.execute(
-            '''INSERT INTO site_photos (site_id, date, caption, filename, photo, mime, sort_order)
-               VALUES (?,?,?,?,?,?,?)''',
-            (sid, date, caption, f.filename, data, mime, base + added))
+            '''INSERT INTO site_photos (site_id, date, caption, filename, photo, mime, sort_order,
+                                        compress_level, orig_size)
+               VALUES (?,?,?,?,?,?,?,?,?)''',
+            (sid, date, caption, f.filename, data, mime, base + added, 'upload', orig_sz))
     conn.commit()
     conn.close()
     if not added:
@@ -5775,6 +5929,25 @@ def download_backup():
                          download_name=f'fieldreport-{stamp}.db')
     except Exception as e:
         return jsonify({'error': f'Yedek alınamadı: {e}'}), 500
+
+
+@app.route('/api/admin/photo-stats', methods=['GET'])
+def get_photo_stats():
+    """Fotoğrafların kapladığı yer ve sıkıştırmadan kazanılan alan."""
+    try:
+        conn = get_db()
+        r = conn.execute(
+            """SELECT COUNT(*) n,
+                      COALESCE(SUM(LENGTH(photo)),0) toplam,
+                      COALESCE(SUM(CASE WHEN COALESCE(orig_size,0)>0
+                                        THEN orig_size - LENGTH(photo) ELSE 0 END),0) kazanc,
+                      COALESCE(SUM(CASE WHEN COALESCE(compress_level,'')='' THEN 1 ELSE 0 END),0) bekleyen
+               FROM site_photos WHERE photo IS NOT NULL""").fetchone()
+        conn.close()
+        return jsonify({'count': r['n'], 'total': r['toplam'],
+                        'saved': r['kazanc'], 'pending': r['bekleyen']})
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
 
 
 @app.route('/api/admin/backups', methods=['GET'])

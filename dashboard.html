@@ -1458,6 +1458,7 @@ input:-webkit-autofill,input:-webkit-autofill:hover,input:-webkit-autofill:focus
         Sunucu her gün otomatik yedek alır ve son <b id="bkKeepDays">30</b> günü saklar.
         Yukarıdaki düğme o anki halin kopyasını bilgisayarınıza indirir.
       </div>
+      <div id="photoStats" style="margin-bottom:10px"></div>
       <div id="backupList"><div class="loader">Yükleniyor…</div></div>
     </div>
   </div>
@@ -9775,7 +9776,7 @@ function renderFotografTab() {
       <input type="file" id="photoInput" accept="image/*" multiple style="display:none" onchange="uploadPhotos(this.files);this.value=''">
       <div class="photo-drop-icon"><i class="ph ph-image"></i></div>
       <div class="photo-drop-text">Fotoğrafları buraya sürükleyip bırakın</div>
-      <div class="photo-drop-hint">veya tıklayıp dosyalardan seçin · JPG/PNG · en fazla 8 MB · çoklu seçim</div>
+      <div class="photo-drop-hint">veya tıklayıp dosyalardan seçin · JPG/PNG · en fazla 25 MB · çoklu seçim</div>
       <div class="photo-status" id="photoUploadStatus"></div>
     </div>` : ''}
     <div class="photo-grid">
@@ -10049,6 +10050,7 @@ async function loadAdmin() {
     S.allUsers = await api('GET', '/api/users');
     renderUsersList();
     renderBackupList();
+    renderPhotoStats();
   }
 }
 
@@ -10176,6 +10178,24 @@ function fmtBytes(n) {
   let i = 0, v = n;
   while (v >= 1024 && i < u.length - 1) { v /= 1024; i++; }
   return `${v.toFixed(i === 0 ? 0 : 1)} ${u[i]}`;
+}
+
+// Fotoğraf depolama durumu — veritabanının büyük kısmını fotoğraflar tutuyor
+async function renderPhotoStats() {
+  const el = document.getElementById('photoStats');
+  if (!el) return;
+  const r = await api('GET', '/api/admin/photo-stats');
+  if (!r || r.error) { el.innerHTML = ''; return; }
+  const bekleyen = r.pending
+    ? ` · <span style="color:var(--warning,#f59e0b)">${r.pending} sırada</span>` : '';
+  el.innerHTML = `
+    <div style="display:flex;align-items:center;gap:8px;font-size:0.75rem;padding:8px 10px;
+                background:var(--surface2);border:1px solid var(--border);border-radius:var(--radius-sm)">
+      <i class="ph ph-image" style="color:var(--muted)"></i>
+      <span><b>${r.count}</b> fotoğraf · <b>${fmtBytes(r.total)}</b></span>
+      ${r.saved > 0 ? `<span style="color:var(--success)">sıkıştırmayla ${fmtBytes(r.saved)} kazanıldı</span>` : ''}
+      <span style="color:var(--muted);margin-left:auto">Yüklemede 1920px · 30 gün sonra 1280px${bekleyen}</span>
+    </div>`;
 }
 
 async function renderBackupList() {
