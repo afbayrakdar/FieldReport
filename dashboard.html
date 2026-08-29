@@ -325,6 +325,14 @@ button{cursor:pointer;font-family:inherit}
 .task-day-input{width:104px;background:var(--surface2);border:1px solid var(--border);color:var(--sky);padding:7px 10px;border-radius:6px;font-size:0.9rem;font-weight:700;text-align:center;outline:none;transition:border 0.15s}
 .task-day-input:focus{border-color:var(--sky);background:rgba(14,165,233,0.05)}
 .task-day-input:not(:placeholder-shown){background:rgba(14,165,233,0.08);border-color:rgba(14,165,233,0.4)}
+/* Sahada eldivenli parmakla giriliyor: mobilde dokunma hedefi büyütülür.
+   Seçicilerde eleman adı var çünkü global input[type=...] kuralı
+   .task-day-input'tan daha özgül; sınıf tek başına eziliyor. */
+@media (max-width:640px){
+  input[type="number"].task-day-input{padding:12px 8px;font-size:1rem}
+  input[type="number"].task-pct-input{padding:11px 8px}
+  select.puan-status-sel,select.mak-stat-sel{padding:9px 6px}
+}
 .wi-rem-cell{display:flex;align-items:center;gap:6px}
 .wi-rem-num{font-size:0.86rem;font-weight:700;color:var(--text);min-width:56px;text-align:right}
 .wi-rem-bar{flex:1;height:6px;background:var(--surface2);border-radius:3px;overflow:hidden;min-width:24px}
@@ -412,6 +420,17 @@ tr:hover td{background:rgba(59,130,246,0.04)}
   font-size:0.95rem;line-height:1;flex-shrink:0}
 .bk-sil:hover{color:#ef4444}
 .bk-bos{text-align:center;color:var(--muted);font-size:0.85rem;padding:26px 0}
+/* Henüz sunucuya gitmemiş kayıtların işareti */
+.bekliyor-rozet{display:inline-flex;align-items:center;gap:4px;padding:1px 7px;border-radius:999px;
+  font-size:0.64rem;font-weight:700;color:#f59e0b;background:rgba(245,158,11,0.13);
+  border:1px solid rgba(245,158,11,0.38);white-space:nowrap;vertical-align:middle}
+.task-day-input.bekliyor{border-color:rgba(245,158,11,0.65);background:rgba(245,158,11,0.09)}
+tr.bekliyor-satir{background:rgba(245,158,11,0.055)}
+.photo-card.bekliyor{border-color:rgba(245,158,11,0.45)}
+/* Çevrimdışı açılamayan ekran */
+.offline-bos{text-align:center;color:var(--muted);font-size:0.85rem;padding:34px 18px;
+  border:1px dashed var(--border);border-radius:var(--radius);line-height:1.55}
+.offline-bos i{font-size:1.9rem;opacity:0.45;display:block;margin-bottom:10px}
 .irs-group-del:hover{color:var(--danger,#ef4444)}
 .irs-group-count{font-size:0.7rem;color:var(--muted);background:var(--surface2);padding:2px 8px;border-radius:100px;white-space:nowrap}
 .irs-group-chevron{color:var(--muted);font-size:0.75rem;transition:transform 0.2s;flex-shrink:0}
@@ -3136,9 +3155,14 @@ function dbIslem(depo, kip, fn) {
   return dbAc().then(db => new Promise((coz, red) => {
     const t = db.transaction(depo, kip);
     const s = t.objectStore(depo);
-    let sonuc;
-    try { sonuc = fn(s); } catch (e) { red(e); return; }
-    t.oncomplete = () => coz(sonuc && sonuc.result !== undefined ? sonuc.result : sonuc);
+    let istek;
+    try { istek = fn(s); } catch (e) { red(e); return; }
+    // IDBRequest'in sonucunu açıkça çöz. 'result in istek' kullanılıyor çünkü
+    // kayıt bulunamadığında result === undefined olur; değeri kontrol etmek
+    // isteğin KENDİSİNİ döndürmeye yol açıyordu (kayıt yokken 'veri var'
+    // sanılıyor, çağıran undefined alıyordu).
+    t.oncomplete = () => coz(istek && typeof istek === 'object' && 'result' in istek
+                             ? istek.result : undefined);
     t.onerror    = () => red(t.error);
   }));
 }
@@ -3152,7 +3176,7 @@ async function onbellegeYaz(path, veri) {
 async function onbellektenOku(path) {
   try {
     const kayit = await dbIslem('cache', 'readonly', s => s.get(path));
-    return kayit ? kayit.veri : null;
+    return (kayit && kayit.veri !== undefined) ? kayit.veri : null;
   } catch (e) { return null; }
 }
 
@@ -3212,6 +3236,108 @@ async function kuyrukSayisi() {
 // onları kuyruğa almak hatayı gizler ve kullanıcı yanlış bilgilenir.
 function agHatasiMi(e) {
   return e instanceof TypeError || !navigator.onLine;
+}
+
+// ══ YEREL UYGULAMA ════════════════════════════════════════════════════
+// Kuyruğa alınan bir kayıt önbelleğe de işlenir. Aksi halde kullanıcı
+// kaydettikten sonra ekran önbellekteki ESKİ haliyle yeniden çizilir ve
+// girdiği veri gözden kaybolur — sahadaki kişi kaydın gitmediğini sanıp
+// aynı şeyi tekrar girer.
+//
+// Bu kayıtlar `_bekliyor` ile işaretlenir; arayüz onları "gönderilmedi"
+// rozetiyle gösterir.
+
+// Bir GET yanıtı "çevrimdışı ve önbellekte yok" mu?
+function cevrimdisiVeriYok(x) { return !!(x && x._offline); }
+
+// Bu ekran çevrimdışı açılamıyor mesajı
+function offlineBosEkran(baslik) {
+  return `<div class="offline-bos">
+    <i class="ph ph-cloud-slash"></i>
+    <b>${escHtml(baslik)} çevrimdışı açılamıyor</b><br>
+    Bu ekran daha önce internetli açılmadığı için telefonunuzda kayıtlı veri yok.
+    İnternet geldiğinde açıp bir kez görüntülemeniz yeterli — sonrasında çevrimdışı da çalışır.
+  </div>`;
+}
+
+function _sidCikar(path) {
+  const m = path.match(/^\/api\/sites\/(\d+)\//);
+  return m ? m[1] : null;
+}
+
+async function yerelUygula(path, body) {
+  const sid = _sidCikar(path);
+  if (!sid) return;
+  const yol = path.split('?')[0];
+  try {
+    // ── Günlük imalat ──
+    if (/\/production\/merge$/.test(yol)) {
+      const hedef = `/api/sites/${sid}/production?date=${body.date}`;
+      const c = await onbellektenOku(hedef);
+      if (c && Array.isArray(c.items)) {
+        const yeni = {};
+        (body.entries || []).forEach(e => { yeni[e.work_item_id] = e.quantity; });
+        const silinen = new Set(body.cleared || []);
+        c.items = c.items.map(i =>
+          yeni[i.id] !== undefined ? { ...i, today_qty: yeni[i.id], _bekliyor: true }
+          : silinen.has(i.id)      ? { ...i, today_qty: 0 }
+          : i);
+        await onbellegeYaz(hedef, c);
+      }
+    }
+    // ── Arıza / konu ──
+    else if (/\/issues$/.test(yol)) {
+      const hedef = `/api/sites/${sid}/issues`;
+      const c = await onbellektenOku(hedef);
+      if (c && Array.isArray(c.entries)) {
+        c.entries.unshift({
+          id: -Date.now(),          // negatif: gerçek kayıtla karışmasın
+          title: body.title || '', priority: body.priority || 'normal',
+          status: body.status || 'open', description: body.description || '',
+          assignee: body.assignee || '',
+          opened_date: body.opened_date || new Date().toISOString().slice(0, 10),
+          target_date: body.target_date || '', closed_date: '',
+          note_count: 0, _bekliyor: true,
+        });
+        await onbellegeYaz(hedef, c);
+      }
+    }
+    // ── Günün özeti ──
+    else if (/\/daily-summary$/.test(yol)) {
+      const hedef = `/api/sites/${sid}/daily-summary?date=${body.date}`;
+      const c = (await onbellektenOku(hedef)) || { date: body.date };
+      await onbellegeYaz(hedef, { ...c, summary: body.summary || '', _bekliyor: true });
+    }
+    // ── Beton ──
+    else if (/\/beton\/entries$/.test(yol)) {
+      const ay = (body.date || '').slice(0, 7);
+      const hedef = `/api/sites/${sid}/beton/monthly?month=${ay}`;
+      const c = await onbellektenOku(hedef);
+      if (c && Array.isArray(c.entries)) {
+        c.entries.unshift({ id: -Date.now(), ...body, _bekliyor: true });
+        await onbellegeYaz(hedef, c);
+      }
+    }
+  } catch (e) { /* önbellek yazılamazsa kuyruk yine de sağlam */ }
+}
+
+// Fotoğraflar ayrı: dosyanın kendisi kuyrukta, önizleme için yerel URL
+async function yerelFotoUygula(path, form) {
+  const sid = _sidCikar(path);
+  if (!sid) return;
+  const tarih = (form.alanlar.find(([k]) => k === 'date') || [])[1];
+  const aciklama = (form.alanlar.find(([k]) => k === 'caption') || [])[1] || '';
+  if (!tarih) return;
+  const hedef = `/api/sites/${sid}/photos?date=${tarih}`;
+  try {
+    const c = (await onbellektenOku(hedef)) || [];
+    if (!Array.isArray(c)) return;
+    form.dosyalar.forEach(d => {
+      c.push({ id: -Date.now() - Math.random(), date: tarih, caption: aciklama,
+               filename: d.ad, mime: d.tip, _bekliyor: true, _yerelBlob: d.blob });
+    });
+    await onbellegeYaz(hedef, c);
+  } catch (e) {}
 }
 
 // ══ BAĞLANTI DURUMU GÖSTERGESİ ════════════════════════════════════════
@@ -3503,6 +3629,7 @@ async function api(method, path, body) {
     }
     await kuyrugaEkle({ kind: 'json', method, path, body,
                         etiket: kuyrukEtiketi(kural, method, body) });
+    if (method === 'POST') await yerelUygula(path, body || {});
     cevrimdisiIsaretle();
     return { ok: true, _queued: true };
   }
@@ -3525,6 +3652,7 @@ async function apiUpload(path, formData) {
     const adet = form.dosyalar.length;
     await kuyrugaEkle({ kind: 'form', method: 'POST', path, form,
                         etiket: `${kural.etiket}${adet ? ' · ' + adet + ' dosya' : ''}` });
+    await yerelFotoUygula(path, form);
     cevrimdisiIsaretle();
     return { ok: true, count: adet, _queued: true };
   }
@@ -4155,13 +4283,18 @@ async function saveSumNote() {
 function renderTasksTab() {
   const wi  = S.workItems;
   const sid = S.site.id;
+  if (cevrimdisiVeriYok(wi) || cevrimdisiVeriYok(S.production)) {
+    document.getElementById('tabContent').innerHTML = offlineBosEkran('Montaj');
+    return;
+  }
   if (!wi) { document.getElementById('tabContent').innerHTML = '<div class="loader">Yükleniyor…</div>'; return; }
 
   const date = S.tasksDate || new Date().toISOString().slice(0,10);
   // Production gün verisinden item_id -> bugünkü qty map'i
-  const dayMap = {};
+  const dayMap = {}, bekleyenMap = {};
   (S.production?.items || []).forEach(it => {
     if (it.today_qty > 0) dayMap[it.id] = it.today_qty;
+    if (it._bekliyor) bekleyenMap[it.id] = true;   // kuyrukta, sunucuya gitmedi
   });
 
   const MONTHS = ['Ocak','Şubat','Mart','Nisan','Mayıs','Haziran',
@@ -4257,9 +4390,11 @@ function renderTasksTab() {
                     <div class="task-item-name">${it.item_name}
                       ${!isMobile ? `<span style="font-size:0.62rem;color:var(--muted);margin-left:3px">[${unit}]</span>` : ''}
                     </div>
-                    <input class="task-day-input" type="number" min="0" step="0.5" placeholder="0"
+                    <input class="task-day-input ${bekleyenMap[it.id] ? 'bekliyor' : ''}"
+                           type="number" min="0" step="0.5" placeholder="0"
                            data-wid="${it.id}" value="${dayQty}" data-loaded="${dayQty}"
-                           style="width:100%;text-align:center" title="${dayColLabel} yapılan">
+                           style="width:100%;text-align:center"
+                           title="${bekleyenMap[it.id] ? 'Gönderilmeyi bekliyor' : dayColLabel + ' yapılan'}">
                     <div style="text-align:center;font-weight:700;color:var(--primary);font-size:0.9rem;padding:5px 0">${fmt(actual,0)}</div>
                     ${!isMobile ? `
                       <input class="task-pct-input" style="width:100%;text-align:center" type="number"
@@ -5522,6 +5657,10 @@ async function toggleModule(name) {
 // ── TAB: BETON ────────────────────────────────────────────────────────
 
 function renderBetonTab() {
+  if (cevrimdisiVeriYok(S.beton)) {
+    document.getElementById('tabContent').innerHTML = offlineBosEkran('Beton');
+    return;
+  }
   const B       = S.beton    || {};
   const month   = B.month    || new Date().toISOString().slice(0,7);
   const entries = B.entries  || [];
@@ -5580,8 +5719,9 @@ function renderBetonTab() {
                                                  : '<span style="color:var(--muted)">—</span>';
               const dDay = e.date.slice(-2);
               const dM = parseInt(e.date.split('-')[1]);
-              return `<tr onclick="openBetonEntry(${e.id})" style="cursor:pointer">
-                <td style="white-space:nowrap;font-weight:600">${dDay} ${MONTHS[dM-1].slice(0,3)}</td>
+              return `<tr ${e._bekliyor ? 'class="bekliyor-satir"' : `onclick="openBetonEntry(${e.id})" style="cursor:pointer"`}>
+                <td style="white-space:nowrap;font-weight:600">${dDay} ${MONTHS[dM-1].slice(0,3)}
+                  ${e._bekliyor ? '<span class="bekliyor-rozet" style="margin-left:4px"><i class="ph ph-cloud-arrow-up"></i></span>' : ''}</td>
                 <td>${e.concrete_class || '<span style="color:var(--muted)">—</span>'}</td>
                 <td style="text-align:right;color:var(--text2)">${e.ordered_m3 ? fmtM3(e.ordered_m3) : '—'}</td>
                 <td style="text-align:right;font-weight:700;color:var(--primary)">${fmtM3(e.m3)}</td>
@@ -6541,6 +6681,10 @@ const ISSUE_STATUS = {
 };
 
 function renderIssuesTab() {
+  if (cevrimdisiVeriYok(S.issues)) {
+    document.getElementById('tabContent').innerHTML = offlineBosEkran('Konu takibi');
+    return;
+  }
   const data = S.issues || {};
   const all = data.entries || [];
   const filtered = all.filter(i => {
@@ -6589,10 +6733,12 @@ function renderIssuesTab() {
           const pri = ISSUE_PRIORITY[i.priority] || ISSUE_PRIORITY.normal;
           const sta = ISSUE_STATUS[i.status] || ISSUE_STATUS.open;
           const overdue = i.target_date && i.status !== 'closed' && i.target_date < new Date().toISOString().slice(0,10);
-          return `<div class="issue-card" onclick="openIssue(${i.id})" style="border-left-color:${pri.color}">
+          // Kuyruktaki kayıtların sunucuda id'si yok — açılamazlar
+          return `<div class="issue-card" ${i._bekliyor ? '' : `onclick="openIssue(${i.id})"`} style="border-left-color:${pri.color}${i._bekliyor ? ';cursor:default' : ''}">
             <div class="issue-card-head">
               <span class="issue-pri" style="color:${pri.color}"><i class="ph ${pri.icon}"></i> ${pri.label}</span>
               <span class="issue-status" style="background:${sta.color}22;color:${sta.color}">${sta.label}</span>
+              ${i._bekliyor ? '<span class="bekliyor-rozet"><i class="ph ph-cloud-arrow-up"></i> Gönderilmedi</span>' : ''}
               ${i.note_count > 0 ? `<span class="issue-note-badge"><i class="ph ph-chat-circle-text"></i> ${i.note_count}</span>` : ''}
               ${overdue ? `<span class="issue-overdue"><i class="ph ph-clock-countdown"></i> Gecikti</span>` : ''}
             </div>
@@ -10375,6 +10521,18 @@ function toggleReportWorkState() {
 }
 
 // ── TAB: SAHA FOTOĞRAFLARI ────────────────────────────────────────────
+// Kuyruktaki fotoğrafın önizlemesi: Blob'dan yerel URL.
+// Aynı kayıt için bir kez üretilip saklanır; her render'da yeniden
+// üretilseydi tarayıcıda URL sızıntısı olurdu.
+const _yerelFotoUrlCache = new Map();
+function yerelFotoUrl(p) {
+  if (!p || !p._yerelBlob) return '';
+  if (!_yerelFotoUrlCache.has(p.id)) {
+    _yerelFotoUrlCache.set(p.id, URL.createObjectURL(p._yerelBlob));
+  }
+  return _yerelFotoUrlCache.get(p.id);
+}
+
 function escHtml(s) {
   // Tırnaklar da kaçırılır: değer attribute içine konabilsin
   // (BOM adlarında 2" gibi inç işaretleri geçebiliyor)
@@ -10384,7 +10542,11 @@ function escHtml(s) {
 }
 
 function renderFotografTab() {
-  const photos  = S.fotograflar || [];
+  if (cevrimdisiVeriYok(S.fotograflar)) {
+    document.getElementById('tabContent').innerHTML = offlineBosEkran('Fotoğraflar');
+    return;
+  }
+  const photos  = Array.isArray(S.fotograflar) ? S.fotograflar : [];
   const date    = S.fotografDate || today();
   const canEdit = userCan('fotograf', 'edit');
   document.getElementById('tabContent').innerHTML = `
@@ -10407,15 +10569,16 @@ function renderFotografTab() {
       ${!photos.length
         ? `<div class="report-empty" style="grid-column:1/-1">Bu tarih için henüz fotoğraf eklenmedi.</div>`
         : photos.map((p, i) => `
-        <div class="photo-card">
-          <div class="photo-thumb" onclick="window.open('/api/sites/${S.site.id}/photos/${p.id}/image','_blank')" title="Büyütmek için tıkla">
-            <img src="/api/sites/${S.site.id}/photos/${p.id}/image" alt="Saha fotoğrafı ${i + 1}" loading="lazy">
+        <div class="photo-card ${p._bekliyor ? 'bekliyor' : ''}">
+          <div class="photo-thumb" ${p._bekliyor ? '' : `onclick="window.open('/api/sites/${S.site.id}/photos/${p.id}/image','_blank')" title="Büyütmek için tıkla"`}>
+            <img src="${p._bekliyor ? yerelFotoUrl(p) : `/api/sites/${S.site.id}/photos/${p.id}/image`}" alt="Saha fotoğrafı ${i + 1}" loading="lazy">
             <span class="photo-num">Şekil ${i + 1}</span>
           </div>
-          <textarea class="photo-caption" rows="2" ${canEdit ? '' : 'disabled'}
+          ${p._bekliyor ? '<span class="bekliyor-rozet"><i class="ph ph-cloud-arrow-up"></i> Gönderilmedi</span>' : ''}
+          <textarea class="photo-caption" rows="2" ${(canEdit && !p._bekliyor) ? '' : 'disabled'}
             placeholder="Açıklama yazın — rapora 'Şekil ${i + 1}: ...' olarak girer"
-            onblur="savePhotoCaption(${p.id}, this.value)">${escHtml(p.caption)}</textarea>
-          ${canEdit ? `<button class="photo-del" onclick="deletePhoto(${p.id})"><i class="ph ph-trash"></i> Sil</button>` : ''}
+            ${p._bekliyor ? '' : `onblur="savePhotoCaption(${p.id}, this.value)"`}>${escHtml(p.caption)}</textarea>
+          ${(canEdit && !p._bekliyor) ? `<button class="photo-del" onclick="deletePhoto(${p.id})"><i class="ph ph-trash"></i> Sil</button>` : ''}
         </div>`).join('')}
     </div>`;
   if (canEdit) initPhotoDrop();
