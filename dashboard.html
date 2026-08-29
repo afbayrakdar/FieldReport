@@ -394,6 +394,24 @@ tr:hover td{background:rgba(59,130,246,0.04)}
 .net-chip:hover{filter:brightness(1.18)}
 .net-chip .net-sayi{background:rgba(0,0,0,0.28);border-radius:999px;padding:1px 6px;font-variant-numeric:tabular-nums}
 @media (max-width:760px){.net-chip .net-etiket{display:none}.net-chip{padding:5px 9px}}
+/* Bekleyen kayıtlar paneli */
+.bekleyen-aciklama{font-size:0.78rem;color:var(--text2);line-height:1.5;margin-bottom:12px;
+  padding:10px 12px;border-radius:var(--radius-sm);background:var(--surface2);border:1px solid var(--border)}
+.bekleyen-aciklama.uyari{background:rgba(245,158,11,0.10);border-color:rgba(245,158,11,0.35);color:#f59e0b}
+.bekleyen-liste{display:flex;flex-direction:column;gap:6px;max-height:400px;overflow-y:auto;margin-bottom:4px}
+.bk-item{display:flex;align-items:flex-start;gap:10px;padding:10px 12px;border-radius:var(--radius-sm);
+  background:var(--surface2);border:1px solid var(--border)}
+.bk-item.hatali{border-color:rgba(239,68,68,0.45);background:rgba(239,68,68,0.07)}
+.bk-item > i{font-size:1.05rem;color:var(--primary);margin-top:1px;flex-shrink:0}
+.bk-item.hatali > i{color:#ef4444}
+.bk-govde{flex:1;min-width:0}
+.bk-etiket{font-size:0.84rem;font-weight:600;color:var(--text);word-break:break-word}
+.bk-meta{font-size:0.7rem;color:var(--muted);margin-top:2px}
+.bk-hata{font-size:0.72rem;color:#f87171;margin-top:4px;word-break:break-word;line-height:1.4}
+.bk-sil{background:none;border:none;color:var(--muted);cursor:pointer;padding:3px 5px;
+  font-size:0.95rem;line-height:1;flex-shrink:0}
+.bk-sil:hover{color:#ef4444}
+.bk-bos{text-align:center;color:var(--muted);font-size:0.85rem;padding:26px 0}
 .irs-group-del:hover{color:var(--danger,#ef4444)}
 .irs-group-count{font-size:0.7rem;color:var(--muted);background:var(--surface2);padding:2px 8px;border-radius:100px;white-space:nowrap}
 .irs-group-chevron{color:var(--muted);font-size:0.75rem;transition:transform 0.2s;flex-shrink:0}
@@ -1393,7 +1411,7 @@ input:-webkit-autofill,input:-webkit-autofill:hover,input:-webkit-autofill:focus
   <button class="nav-btn admin-only" id="navAdmin"   onclick="navigate('admin')" style="display:none">Yönetim</button>
   <button class="btn-primary header-new admin-only" onclick="openSiteModal()" style="display:none">+ Yeni Saha</button>
   <div style="display:flex;align-items:center;gap:8px;margin-left:auto">
-    <button class="net-chip" id="netChip" onclick="senkronEt()" style="display:none"></button>
+    <button class="net-chip" id="netChip" onclick="bekleyenPaneliAc()" style="display:none"></button>
     <span class="user-chip" id="userChip" onclick="openChangePassword()" title="Şifre değiştir" style="cursor:pointer"><i class="ph ph-user-circle"></i> <span id="userChipName">—</span></span>
     <button class="btn-ghost btn-sm" onclick="logout()" title="Çıkış"><i class="ph ph-sign-out"></i></button>
     <a class="brand-logo" href="https://www.vergo.com.tr/" target="_blank" rel="noopener noreferrer" title="vergo.com.tr — Vergo Enerji"><img src="/static/vergo_logo_dark.svg" alt="Vergo Enerji"></a>
@@ -1503,6 +1521,25 @@ input:-webkit-autofill,input:-webkit-autofill:hover,input:-webkit-autofill:focus
   </div>
 
 </main>
+
+<!-- ── MODAL: BEKLEYEN KAYITLAR ── -->
+<div class="modal-overlay" id="modalBekleyen">
+  <div class="modal modal-lg">
+    <div class="modal-title">
+      <i class="ph ph-cloud-arrow-up"></i> <span id="bekleyenBaslik">Bekleyen Kayıtlar</span>
+      <button class="modal-close" onclick="closeModal('modalBekleyen')"><i class="ph ph-x"></i></button>
+    </div>
+    <div id="bekleyenAciklama" class="bekleyen-aciklama"></div>
+    <div id="bekleyenListe" class="bekleyen-liste"></div>
+    <div class="modal-footer">
+      <div id="bekleyenDurum" style="font-size:0.76rem;color:var(--muted);margin-right:auto"></div>
+      <button class="btn-ghost" onclick="closeModal('modalBekleyen')">Kapat</button>
+      <button class="btn-primary" id="bekleyenGonderBtn" onclick="bekleyenGonder()">
+        <i class="ph ph-cloud-arrow-up"></i> Tümünü Gönder
+      </button>
+    </div>
+  </div>
+</div>
 
 <!-- PWA: yeni sürüm bildirimi / ana ekrana ekleme daveti -->
 <div class="pwa-bar" id="pwaBar">
@@ -3241,16 +3278,118 @@ function kimligiUnut() {
   try { localStorage.removeItem('frKimlik'); } catch (e) {}
 }
 
+// ══ BEKLEYEN KAYITLAR PANELİ ══════════════════════════════════════════
+// Kullanıcı cihazında ne beklediğini görebilmeli; görünmeyen kuyruk
+// kaybolmuş veri demektir.
+
+// Otomatik senkronda bu kadar denemeden sonra kayıt atlanır. Kalıcı olarak
+// reddedilen bir kayıt (ör. doğrulama hatası) her seferinde yeniden
+// denenip gürültü yapmasın; elle "Tümünü Gönder" yine de dener.
+const OTOMATIK_DENEME_SINIRI = 5;
+
+function zamanFarki(ts) {
+  const dk = Math.floor((Date.now() - ts) / 60000);
+  if (dk < 1)   return 'az önce';
+  if (dk < 60)  return `${dk} dakika önce`;
+  const sa = Math.floor(dk / 60);
+  if (sa < 24)  return `${sa} saat önce`;
+  return `${Math.floor(sa / 24)} gün önce`;
+}
+
+async function bekleyenPaneliAc() {
+  await bekleyenListesiniCiz();
+  openModal('modalBekleyen');
+}
+
+async function bekleyenListesiniCiz() {
+  const kuyruk = (await kuyrukListesi()).sort((a, b) => a.id - b.id);
+  const liste  = document.getElementById('bekleyenListe');
+  const aciklama = document.getElementById('bekleyenAciklama');
+  const durum  = document.getElementById('bekleyenDurum');
+  const gonder = document.getElementById('bekleyenGonderBtn');
+  document.getElementById('bekleyenBaslik').textContent =
+    kuyruk.length ? `Bekleyen Kayıtlar (${kuyruk.length})` : 'Bekleyen Kayıtlar';
+
+  const cevrimdisi = _cevrimdisi || !navigator.onLine;
+  const hataliSayi = kuyruk.filter(k => k.lastError).length;
+
+  if (!kuyruk.length) {
+    aciklama.className = 'bekleyen-aciklama';
+    aciklama.textContent = 'Tüm kayıtlar sunucuya gönderildi.';
+    liste.innerHTML = '<div class="bk-bos"><i class="ph ph-check-circle" style="font-size:1.6rem;opacity:0.5"></i><div style="margin-top:6px">Bekleyen kayıt yok</div></div>';
+    durum.textContent = '';
+    gonder.style.display = 'none';
+    return;
+  }
+
+  gonder.style.display = '';
+  gonder.disabled = cevrimdisi;
+  if (cevrimdisi) {
+    aciklama.className = 'bekleyen-aciklama uyari';
+    aciklama.innerHTML = '<b>İnternet yok.</b> Bu kayıtlar telefonunuzda güvenle duruyor. ' +
+      'Bağlantı gelince kendiliğinden gönderilecek — uygulamayı kapatabilirsiniz.';
+  } else if (hataliSayi) {
+    aciklama.className = 'bekleyen-aciklama uyari';
+    aciklama.innerHTML = `<b>${hataliSayi} kayıt sunucu tarafından kabul edilmedi.</b> ` +
+      'Sebebi aşağıda yazıyor. Düzeltilemiyorsa kaydı silebilirsiniz.';
+  } else {
+    aciklama.className = 'bekleyen-aciklama';
+    aciklama.textContent = 'Bu kayıtlar henüz sunucuya gönderilmedi. "Tümünü Gönder" ile gönderebilirsiniz.';
+  }
+
+  liste.innerHTML = kuyruk.map(k => `
+    <div class="bk-item ${k.lastError ? 'hatali' : ''}">
+      <i class="ph ${k.lastError ? 'ph-warning-circle' : (k.kind === 'form' ? 'ph-image' : 'ph-note-pencil')}"></i>
+      <div class="bk-govde">
+        <div class="bk-etiket">${escHtml(k.etiket || k.path)}</div>
+        <div class="bk-meta">${zamanFarki(k.ts)}${k.tries ? ` · ${k.tries} deneme` : ''}</div>
+        ${k.lastError ? `<div class="bk-hata">${escHtml(k.lastError)}</div>` : ''}
+      </div>
+      <button class="bk-sil" onclick="bekleyenSil(${k.id})" title="Bu kaydı sil"><i class="ph ph-trash"></i></button>
+    </div>`).join('');
+
+  durum.textContent = cevrimdisi
+    ? 'Çevrimdışı — gönderim bağlantı gelince'
+    : `${kuyruk.length} kayıt gönderilmeye hazır`;
+}
+
+async function bekleyenSil(id) {
+  const kuyruk = await kuyrukListesi();
+  const k = kuyruk.find(x => x.id === id);
+  if (!k) return;
+  if (!confirm(`"${k.etiket || k.path}" kaydı silinecek.\n\nBu kayıt sunucuya HİÇ gönderilmedi; silerseniz veri kaybolur.\n\nEmin misiniz?`)) return;
+  await kuyruktanSil(id);
+  await bekleyenListesiniCiz();
+  toast('Kayıt kuyruktan silindi');
+}
+
+async function bekleyenGonder() {
+  const btn = document.getElementById('bekleyenGonderBtn');
+  const eski = btn.innerHTML;
+  btn.disabled = true;
+  btn.innerHTML = '<i class="ph ph-arrows-clockwise"></i> Gönderiliyor…';
+  // Elle gönderimde deneme sınırı uygulanmaz — kullanıcı bilerek istiyor
+  await senkronEt({ sinirsiz: true });
+  btn.disabled = false;
+  btn.innerHTML = eski;
+  await bekleyenListesiniCiz();
+  if (!(await kuyrukSayisi())) setTimeout(() => closeModal('modalBekleyen'), 900);
+}
+
 // ══ SENKRON ═══════════════════════════════════════════════════════════
 let _senkronCalisiyor = false;
 
-async function senkronEt({ sessiz = false } = {}) {
+async function senkronEt({ sessiz = false, sinirsiz = false } = {}) {
   if (_senkronCalisiyor) return { gonderilen: 0, kalan: await kuyrukSayisi() };
-  const kuyruk = await kuyrukListesi();
+  let kuyruk = await kuyrukListesi();
   if (!kuyruk.length) {
     if (!sessiz) toast('Bekleyen kayıt yok');
     return { gonderilen: 0, kalan: 0 };
   }
+  // Kalıcı olarak reddedilen kayıtlar otomatik denemelerde atlanır;
+  // kuyruktan SİLİNMEZ, panelde hatasıyla görünmeye devam eder.
+  if (!sinirsiz) kuyruk = kuyruk.filter(k => (k.tries || 0) < OTOMATIK_DENEME_SINIRI);
+  if (!kuyruk.length) return { gonderilen: 0, kalan: await kuyrukSayisi() };
   _senkronCalisiyor = true;
   durumSeridiTazele();
   let gonderilen = 0, hata = null;
@@ -3293,6 +3432,8 @@ async function senkronEt({ sessiz = false } = {}) {
   }
   const kalan = await kuyrukSayisi();
   durumSeridiTazele();
+  const panel = document.getElementById('modalBekleyen');
+  if (panel && panel.classList.contains('open')) bekleyenListesiniCiz();
   if (!sessiz) {
     if (hata === 'oturum')        toast('Oturum süresi dolmuş — giriş yapın, kayıtlar korunuyor', 'error');
     else if (hata === 'baglanti') toast(`Bağlantı yok — ${kalan} kayıt bekliyor`, 'error');
