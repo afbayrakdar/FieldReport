@@ -79,11 +79,14 @@ def backup_db(dest_path=None):
     # Geçici ad her çağrıda benzersiz: aynı anda çalışan iki yedekleme
     # (arka plan döngüsü + elle indirme) birbirinin dosyasına dokunmasın
     tmp = f'{dest}.{os.getpid()}.{secrets.token_hex(4)}.part'
-    src = sqlite3.connect(DB_PATH)
+    src = sqlite3.connect(DB_PATH, timeout=20.0)
     try:
         dst = sqlite3.connect(tmp)
         try:
-            src.backup(dst)
+            # pages/sleep: yedek parça parça alınır ve aralarda kilit bırakılır.
+            # Tek seferde kopyalamak 19 MB'da saniyelerce kilit tutuyor ve o
+            # sırada gelen saha kayıtları hata alıyordu.
+            src.backup(dst, pages=256, sleep=0.01)
         finally:
             dst.close()
     finally:
@@ -171,14 +174,19 @@ def _photo_compact_daily():
     conn.close()
     if islenen:
         print(f'[FOTO] {islenen} fotograf sikistirildi, {kazanc/1024/1024:.1f} MB kazanildi', flush=True)
-        # BLOB küçülse de SQLite dosyası kendiliğinden küçülmez; boş alanı
-        # ancak VACUUM geri verir. Kayda değer kazanç varsa bir kez çalıştır.
+        # BLOB küçülse de SQLite dosyası kendiliğinden küçülmez. VACUUM boş
+        # alanı geri verir ama TÜM veritabanını kilitler; sahadan kayıt
+        # gelirken bu hata ürettiği için otomatik çalıştırılmıyor.
+        # Yerine artımlı boşaltma: kilit tutmadan, parça parça.
         if kazanc > 5 * 1024 * 1024:
             try:
-                c = get_db(); c.execute('VACUUM'); c.close()
-                print('[FOTO] VACUUM tamam', flush=True)
+                c = get_db()
+                c.execute('PRAGMA incremental_vacuum')
+                c.execute('PRAGMA wal_checkpoint(TRUNCATE)')
+                c.close()
+                print('[FOTO] alan geri verildi', flush=True)
             except Exception as e:
-                print(f'[FOTO] VACUUM hatasi: {e}', flush=True)
+                print(f'[FOTO] alan geri verme hatasi: {e}', flush=True)
 
 
 # ─── FOTOĞRAF SIKIŞTIRMA ───────────────────────────────────────────────
@@ -277,8 +285,11 @@ def compact_photos(limit=500):
             (yeni, mime, hedef, eski_sz, r['id']))
         islenen += 1
         kazanc  += eski_sz - len(yeni)
-    if islenen:
-        conn.commit()
+        # Küçük gruplar hâlinde yaz: tek büyük işlem, blob'lar yüzünden
+        # uzun sürüyor ve o sırada gelen saha kayıtlarını kilitliyordu.
+        if islenen % 5 == 0:
+            conn.commit()
+    conn.commit()
     conn.close()
     return islenen, kazanc
 
@@ -481,10 +492,34 @@ MONTAJ_BOM_MAP = {
 # ─── DB ────────────────────────────────────────────────────────────────
 
 def get_db():
-    conn = sqlite3.connect(DB_PATH)
+    # busy_timeout: yedekleme/VACUUM gibi uzun işler sürerken yazma isteği
+    # hemen hata vermek yerine bekler. Varsayılan 5 sn yetmiyordu; 19 MB'lık
+    # bir yedek alınırken gelen kayıtlar "database is locked" ile düşüyordu.
+    conn = sqlite3.connect(DB_PATH, timeout=20.0)
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA foreign_keys = ON")
+    conn.execute("PRAGMA busy_timeout = 20000")
     return conn
+
+
+def _wal_ac():
+    """Veritabanını WAL kipine alır (kalıcı ayardır, bir kez yeter).
+
+    Varsayılan 'delete' kipinde okuyan ve yazan birbirini kilitler; arka
+    plandaki yedekleme ve fotoğraf sıkıştırma işleri sürerken sahadan gelen
+    kayıtlar hata alıyordu. WAL'de okumalar yazmayı engellemez.
+    """
+    try:
+        conn = sqlite3.connect(DB_PATH, timeout=20.0)
+        kip = conn.execute("PRAGMA journal_mode = WAL").fetchone()[0]
+        conn.execute("PRAGMA synchronous = NORMAL")   # WAL ile güvenli ve hızlı
+        conn.close()
+        print(f'[DB] journal_mode = {kip}', flush=True)
+        return kip
+    except Exception as e:
+        # Bazı dosya sistemleri WAL desteklemez; uygulama yine çalışır
+        print(f'[DB] WAL acilamadi: {e}', flush=True)
+        return None
 
 def init_db():
     conn = get_db()
@@ -6402,6 +6437,7 @@ def get_backups():
 # ─── RUN ───────────────────────────────────────────────────────────────
 
 # DB her zaman başlatılsın (gunicorn dahil)
+_wal_ac()
 init_db()
 migrate_db()
 seed_admin()
