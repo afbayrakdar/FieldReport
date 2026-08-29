@@ -3235,6 +3235,9 @@ async function kuyrukSayisi() {
 // Ağ gerçekten erişilemez mi? HTTP 500/403 çevrimdışılık DEĞİLDİR —
 // onları kuyruğa almak hatayı gizler ve kullanıcı yanlış bilgilenir.
 function agHatasiMi(e) {
+  // AbortError = zaman aşımı: sinyal o kadar zayıf ki yanıt gelmedi.
+  // Bunu ağ yokluğu saymak, kaydın kuyruğa alınmasını sağlar.
+  if (e && (e.name === 'AbortError' || e.name === 'TimeoutError')) return true;
   return e instanceof TypeError || !navigator.onLine;
 }
 
@@ -3258,6 +3261,38 @@ function offlineBosEkran(baslik) {
     Bu ekran daha önce internetli açılmadığı için telefonunuzda kayıtlı veri yok.
     İnternet geldiğinde açıp bir kez görüntülemeniz yeterli — sonrasında çevrimdışı da çalışır.
   </div>`;
+}
+
+// ══ ZAMAN AŞIMI ═══════════════════════════════════════════════════════
+// Zayıf sinyalde fetch hata vermez, dakikalarca asılı kalır. Kullanıcı
+// "kaydet"e basar, hiçbir şey olmaz; sıkılıp uygulamayı kapatırsa kayıt
+// ne sunucuya gitmiş ne kuyruğa alınmış olur — gerçek veri kaybı.
+// Bu yüzden her isteğe süre sınırı konuyor; süre dolarsa "ağ yok" sayılıp
+// kayıt kuyruğa alınıyor.
+const ZAMAN_ASIMI_MS = {
+  get:    15000,
+  yazma:  12000,
+  yukleme: 60000,   // fotoğraf/Excel: büyük gövde, yavaş hatta zaman ister
+};
+
+async function fetchSureli(url, opts, ms) {
+  const kontrol = new AbortController();
+  const zaman = setTimeout(() => kontrol.abort(), ms);
+  try {
+    return await fetch(url, { ...opts, signal: kontrol.signal });
+  } finally {
+    clearTimeout(zaman);
+  }
+}
+
+// Her yazma isteğine benzersiz bir kimlik verilir ve İLK denemede de
+// gönderilir. İstek sunucuya ulaşıp yanıtı kaybolursa, kuyruktaki tekrar
+// gönderim aynı kimliği taşıdığı için sunucu ikinci kez eklemez.
+function yeniIstemciKimligi() {
+  try {
+    if (crypto && crypto.randomUUID) return crypto.randomUUID();
+  } catch (e) {}
+  return 'c' + Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
 }
 
 function _sidCikar(path) {
@@ -3526,12 +3561,14 @@ async function senkronEt({ sessiz = false, sinirsiz = false } = {}) {
       let yanit;
       try {
         yanit = kayit.kind === 'form'
-          ? await fetch(API + kayit.path, { method: kayit.method, body: formVerisiniKur(kayit.form) })
-          : await fetch(API + kayit.path, {
+          ? await fetchSureli(API + kayit.path,
+              { method: kayit.method, body: formVerisiniKur(kayit.form) },
+              ZAMAN_ASIMI_MS.yukleme)
+          : await fetchSureli(API + kayit.path, {
               method: kayit.method,
               headers: { 'Content-Type': 'application/json' },
               body: kayit.body ? JSON.stringify(kayit.body) : undefined,
-            });
+            }, ZAMAN_ASIMI_MS.yazma);
       } catch (e) {
         hata = 'baglanti';    // ağ yine yok — kuyruk dursun, sonra denenir
         break;
@@ -3593,10 +3630,17 @@ function formVerisiniKur(saklanan) {
 }
 
 async function api(method, path, body) {
+  // Kuyruğa alınabilir bir yazma ise gövdeye istemci kimliği eklenir.
+  // İlk denemede de gitmeli: tekrar gönderimde aynı kimlik kullanılacak.
+  const yazmaKurali = method === 'POST' ? offlineYazilabilirMi(path) : null;
+  if (yazmaKurali && body && !body.client_id) {
+    body = { ...body, client_id: yeniIstemciKimligi() };
+  }
   const opts = { method, headers: { 'Content-Type': 'application/json' } };
   if (body) opts.body = JSON.stringify(body);
   try {
-    const r = await fetch(API + path, opts);
+    const r = await fetchSureli(API + path, opts,
+      method === 'GET' ? ZAMAN_ASIMI_MS.get : ZAMAN_ASIMI_MS.yazma);
     if (r.status === 401) { showLogin(); return { error: 'auth_required', status: 401 }; }
     if (!r.ok) {
       const txt = await r.text();
@@ -3631,13 +3675,20 @@ async function api(method, path, body) {
                         etiket: kuyrukEtiketi(kural, method, body) });
     if (method === 'POST') await yerelUygula(path, body || {});
     cevrimdisiIsaretle();
+    if (e && e.name === 'AbortError') {
+      toast('Bağlantı çok yavaş — kayıt cihazınıza alındı, sonra gönderilecek');
+    }
     return { ok: true, _queued: true };
   }
 }
 
 async function apiUpload(path, formData) {
+  if (offlineYazilabilirMi(path) && !formData.get('client_id')) {
+    formData.append('client_id', yeniIstemciKimligi());
+  }
   try {
-    const r = await fetch(API + path, { method: 'POST', body: formData });
+    const r = await fetchSureli(API + path, { method: 'POST', body: formData },
+                                ZAMAN_ASIMI_MS.yukleme);
     if (r.status === 401) { showLogin(); return { error: 'auth_required', status: 401 }; }
     return await r.json();
   } catch (e) {

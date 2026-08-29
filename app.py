@@ -1095,6 +1095,22 @@ def migrate_db():
         if 'client_id' not in pl_cols:
             conn.execute("ALTER TABLE production_log ADD COLUMN client_id TEXT DEFAULT ''")
 
+    # Kopya koruması — kuyruktaki kayıt tekrar gönderilirse ikinci kez
+    # eklenmesin. İstek sunucuya ulaşıp işlendiği hâlde yanıtı yolda
+    # kaybolduğunda kayıt kuyrukta kalıp yeniden gönderiliyor; bu sütun
+    # olmadan arıza/beton/fotoğraf/depo kayıtları kopyalanırdı.
+    for _t in ('issues', 'beton_entries', 'site_photos', 'depo_transactions'):
+        _cols = [r[1] for r in conn.execute(f"PRAGMA table_info({_t})").fetchall()]
+        if not _cols:
+            continue
+        if 'client_id' not in _cols:
+            conn.execute(f"ALTER TABLE {_t} ADD COLUMN client_id TEXT DEFAULT ''")
+        # Kısmi benzersiz indeks: eş zamanlı iki istek yarışırsa da korur.
+        # client_id boş olan eski kayıtlar indeksin dışında kalır.
+        conn.execute(
+            f"CREATE UNIQUE INDEX IF NOT EXISTS ix_{_t}_client "
+            f"ON {_t}(site_id, client_id) WHERE client_id IS NOT NULL AND client_id != ''")
+
     # Fotoğraf sıkıştırma durumu
     photo_cols = [r[1] for r in conn.execute("PRAGMA table_info(site_photos)").fetchall()]
     if photo_cols:
@@ -3434,6 +3450,30 @@ def add_bulk_shipment(sid):
     conn.close()
     return jsonify({'ok': True, 'count': count})
 
+def _mevcut_client_kaydi(conn, tablo, sid, client_id):
+    """Bu istemci kimliğiyle kayıt zaten var mı? Varsa id'sini döner.
+
+    Kuyruktaki bir kayıt tekrar gönderildiğinde ikinci kez eklenmesini
+    önler; ilk gönderim sunucuya ulaşmış ama yanıtı kaybolmuş olabilir.
+    """
+    if not client_id:
+        return None
+    try:
+        r = conn.execute(f'SELECT id FROM {tablo} WHERE site_id=? AND client_id=?',
+                         (sid, client_id)).fetchone()
+    except sqlite3.OperationalError:
+        return None          # sütun henüz yoksa (migration öncesi) engel olma
+    return r['id'] if r else None
+
+
+def _client_id_al(kaynak):
+    """İstek gövdesinden ya da form verisinden istemci kimliğini alır."""
+    try:
+        return (kaynak.get('client_id') or '').strip()[:64]
+    except Exception:
+        return ''
+
+
 def _shipment_group_rows(conn, sid, shipment_no, match):
     """Bir irsaliyeye ait satırları bulur.
 
@@ -4680,14 +4720,19 @@ def _beton_body(d):
 def add_beton_entry(sid):
     b = _beton_body(request.json or {})
     conn = get_db()
+    cid = _client_id_al(request.json or {})
+    var = _mevcut_client_kaydi(conn, 'beton_entries', sid, cid)
+    if var:
+        conn.close()
+        return jsonify({'ok': True, 'id': var, 'duplicate': True})
     conn.execute(
         '''INSERT INTO beton_entries
            (site_id, date, m3, ordered_m3, concrete_class, plant, requested_by,
-            irsaliye_no, plaka, kullanim, slump_cm, slump_ok, sample_taken, notes)
-           VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)''',
+            irsaliye_no, plaka, kullanim, slump_cm, slump_ok, sample_taken, notes, client_id)
+           VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)''',
         (sid, b['date'], b['m3'], b['ordered_m3'], b['concrete_class'], b['plant'],
          b['requested_by'], b['irsaliye_no'], b['plaka'], b['kullanim'],
-         b['slump_cm'], b['slump_ok'], b['sample_taken'], b['notes'])
+         b['slump_cm'], b['slump_ok'], b['sample_taken'], b['notes'], cid)
     )
     conn.commit()
     conn.close()
@@ -5388,12 +5433,17 @@ def add_issue(sid):
     if not title:
         return jsonify({'error': 'title required'}), 400
     conn = get_db()
+    cid = _client_id_al(d)
+    var = _mevcut_client_kaydi(conn, 'issues', sid, cid)
+    if var:                       # aynı kayıt daha önce ulaşmış
+        conn.close()
+        return jsonify({'ok': True, 'id': var, 'duplicate': True})
     c = conn.cursor()
     c.execute(
         '''INSERT INTO issues
            (site_id, priority, status, title, description, assignee,
-            opened_date, target_date, closed_date, notes)
-           VALUES (?,?,?,?,?,?,?,?,?,?)''',
+            opened_date, target_date, closed_date, notes, client_id)
+           VALUES (?,?,?,?,?,?,?,?,?,?,?)''',
         (sid,
          d.get('priority', 'normal'),
          d.get('status', 'open'),
@@ -5403,7 +5453,8 @@ def add_issue(sid):
          d.get('opened_date') or datetime.now().strftime('%Y-%m-%d'),
          d.get('target_date', ''),
          d.get('closed_date', ''),
-         (d.get('notes') or '').strip())
+         (d.get('notes') or '').strip(),
+         cid)
     )
     iid = c.lastrowid
     conn.commit()
@@ -6110,11 +6161,16 @@ def add_depo_transaction(sid, iid):
         photo_mime = file.mimetype or 'application/octet-stream'
 
     conn = get_db()
+    cid = _client_id_al(request.form)
+    var = _mevcut_client_kaydi(conn, 'depo_transactions', sid, cid)
+    if var:                   # bu hareket daha önce işlenmiş — stok bozulmasın
+        conn.close()
+        return jsonify({'ok': True, 'id': var, 'duplicate': True})
     conn.execute(
         '''INSERT INTO depo_transactions
-           (site_id, item_id, quantity, notes, date, receipt_no, receipt_photo, receipt_mime)
-           VALUES (?,?,?,?,?,?,?,?)''',
-        (sid, iid, qty, notes, date, receipt_no, photo_data, photo_mime)
+           (site_id, item_id, quantity, notes, date, receipt_no, receipt_photo, receipt_mime, client_id)
+           VALUES (?,?,?,?,?,?,?,?,?)''',
+        (sid, iid, qty, notes, date, receipt_no, photo_data, photo_mime, cid)
     )
     conn.commit()
     conn.close()
@@ -6216,6 +6272,10 @@ def add_site_photos(sid):
     if not files:
         return jsonify({'error': 'Fotoğraf seçilmedi'}), 400
     conn = get_db()
+    cid = _client_id_al(request.form)
+    if _mevcut_client_kaydi(conn, 'site_photos', sid, cid):
+        conn.close()          # bu yükleme daha önce ulaşmış
+        return jsonify({'ok': True, 'count': 0, 'duplicate': True})
     base = conn.execute('SELECT COALESCE(MAX(sort_order),0) s FROM site_photos WHERE site_id=? AND date=?',
                         (sid, date)).fetchone()['s']
     added = 0
@@ -6237,11 +6297,14 @@ def add_site_photos(sid):
         kucuk, yeni_mime = compress_image(data, PHOTO_UPLOAD_MAX_PX, PHOTO_UPLOAD_QUALITY)
         if kucuk is not None:
             data, mime = kucuk, yeni_mime
+        # Aynı istekteki 2. ve sonraki dosyalar client_id taşımaz: benzersiz
+        # indeks tek kayda izin verir, tekrar gönderimde ilk dosya yakalanır
         conn.execute(
             '''INSERT INTO site_photos (site_id, date, caption, filename, photo, mime, sort_order,
-                                        compress_level, orig_size)
-               VALUES (?,?,?,?,?,?,?,?,?)''',
-            (sid, date, caption, f.filename, data, mime, base + added, 'upload', orig_sz))
+                                        compress_level, orig_size, client_id)
+               VALUES (?,?,?,?,?,?,?,?,?,?)''',
+            (sid, date, caption, f.filename, data, mime, base + added, 'upload', orig_sz,
+             cid if added == 1 else ''))
     conn.commit()
     conn.close()
     if not added:
