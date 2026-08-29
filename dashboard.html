@@ -347,7 +347,7 @@ button{cursor:pointer;font-family:inherit}
 
 /* ── BOM TAB ── */
 .bom-actions{display:flex;align-items:center;gap:10px;margin-bottom:16px;flex-wrap:wrap}
-.bom-table-wrap{background:var(--glass);border:1px solid rgba(255,255,255,0.08);border-radius:var(--radius);overflow:hidden;margin-bottom:20px;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);box-shadow:inset 0 1px 0 rgba(255,255,255,0.05)}
+.bom-table-wrap{background:var(--glass);border:1px solid rgba(255,255,255,0.08);border-radius:var(--radius);overflow-x:auto;overflow-y:hidden;-webkit-overflow-scrolling:touch;margin-bottom:20px;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);box-shadow:inset 0 1px 0 rgba(255,255,255,0.05)}
 table{width:100%;border-collapse:collapse}
 th{background:var(--surface2);color:var(--muted);font-size:0.68rem;font-weight:700;text-transform:uppercase;letter-spacing:0.06em;padding:10px 14px;text-align:left;border-bottom:1px solid var(--border)}
 td{padding:10px 14px;font-size:0.82rem;color:var(--text2);border-bottom:1px solid var(--border2)}
@@ -1228,6 +1228,54 @@ input:-webkit-autofill,input:-webkit-autofill:hover,input:-webkit-autofill:focus
   .finans-kpi-row{grid-template-columns:repeat(2,1fr)}
 }
 
+.header-right{display:flex;align-items:center;gap:8px;margin-left:auto;min-width:0}
+
+/* ── MOBİL EKRAN UYUMU ─────────────────────────────────────────────
+   Telefonda sayfanın ekrandan geniş olmaması esas. Yatay kayan bir sayfa
+   sahada tek elle kullanılamıyor: içerik sola kayıyor, düğmeler kenardan
+   taşıyor. Aşağıdaki kurallar taşmayı kaynağında kesiyor. */
+@media(max-width:640px){
+  /* Başlık: parçalar 390px'e sığmıyordu (129+85+69+197 = 480) */
+  .header{gap:6px}
+  .header-right{gap:5px}
+  #userChipName{display:none}          /* ikon kalır, şifre değiştirme erişilebilir */
+  .user-chip{padding:5px 7px}
+  .brand-logo{margin-left:4px;padding-left:7px}
+
+  /* Sekmeler: son satırda "Rapor" tüm genişliği kaplayıp "Modüller"i
+     dışarı itiyordu */
+  .tab{flex:1 1 calc(33.333% - 4px);min-width:0}
+  .tab-mod-btn{flex:1 1 auto;min-width:0}
+
+  /* BOM tablosu: 8 sütun 780px, ekran 370px. Sütunları sıkıştırmak
+     malzeme adını kelime kelime alt alta düşürüyordu; onun yerine tablo
+     kendi kartı içinde yatay kayıyor. */
+  .bom-table-wrap table{min-width:620px}
+  .bom-table-wrap th,.bom-table-wrap td{white-space:nowrap}
+  .bom-table-wrap th:nth-child(3),.bom-table-wrap td:nth-child(3){
+    white-space:normal;min-width:170px}   /* Parça Adı: normal sarma */
+
+  /* İrsaliye başlığı: düğmeler kenardan taşıyordu */
+  .irs-group-header{flex-wrap:wrap;gap:8px}
+  .irs-group-no{flex:1 1 100%;order:5}
+
+  /* Uzun kodlar/adlar satırı zorlamasın */
+  .irs-item-name,.bom-item-name{overflow-wrap:anywhere}
+
+  /* Araç çubukları: tarih gezinme + düğmeler tek satıra sığmıyordu */
+  .tasks-toolbar,.puan-header,.bom-actions{flex-wrap:wrap;gap:8px}
+  .tasks-toolbar > div,.puan-header > div{margin-left:0 !important}
+  .puan-date-nav{flex:1 1 100%}
+  .puan-date-display{flex:1;text-align:center}
+}
+
+/* Çok dar ekranlar (Android 360px ve altı) */
+@media(max-width:430px){
+  .logo-name{display:none}             /* uygulama ikonu zaten görünür */
+  .nav-btn{padding:5px 8px;font-size:0.72rem}
+  .brand-logo img{height:22px}
+}
+
 /* ── RESPONSIVE — MOBİL ── */
 @media(max-width:640px){
   /* Genel */
@@ -1429,7 +1477,7 @@ input:-webkit-autofill,input:-webkit-autofill:hover,input:-webkit-autofill:focus
   <button class="nav-btn active" id="navDash"    onclick="navigate('dashboard')">Dashboard</button>
   <button class="nav-btn admin-only" id="navAdmin"   onclick="navigate('admin')" style="display:none">Yönetim</button>
   <button class="btn-primary header-new admin-only" onclick="openSiteModal()" style="display:none">+ Yeni Saha</button>
-  <div style="display:flex;align-items:center;gap:8px;margin-left:auto">
+  <div class="header-right">
     <button class="net-chip" id="netChip" onclick="bekleyenPaneliAc()" style="display:none"></button>
     <span class="user-chip" id="userChip" onclick="openChangePassword()" title="Şifre değiştir" style="cursor:pointer"><i class="ph ph-user-circle"></i> <span id="userChipName">—</span></span>
     <button class="btn-ghost btn-sm" onclick="logout()" title="Çıkış"><i class="ph ph-sign-out"></i></button>
