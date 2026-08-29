@@ -357,6 +357,8 @@ tr:hover td{background:rgba(59,130,246,0.04)}
 .irs-group-date{font-size:0.78rem;font-weight:700;color:var(--text);min-width:90px}
 .irs-group-no{flex:1;font-size:0.8rem;color:var(--primary);font-weight:600}
 .irs-group-no.empty{color:var(--muted);font-style:italic;font-weight:400}
+.irs-group-btn{padding:3px 7px;flex-shrink:0}
+.irs-group-del:hover{color:var(--danger,#ef4444)}
 .irs-group-count{font-size:0.7rem;color:var(--muted);background:var(--surface2);padding:2px 8px;border-radius:100px;white-space:nowrap}
 .irs-group-chevron{color:var(--muted);font-size:0.75rem;transition:transform 0.2s;flex-shrink:0}
 .irs-group-chevron.open{transform:rotate(90deg)}
@@ -1525,7 +1527,7 @@ input:-webkit-autofill,input:-webkit-autofill:hover,input:-webkit-autofill:focus
 <div class="modal-overlay" id="modalIrsaliye">
   <div class="modal modal-lg">
     <div class="modal-title">
-      <i class="ph ph-truck"></i> İrsaliye Girişi
+      <i class="ph ph-truck"></i> <span id="irsModalTitle">İrsaliye Girişi</span>
       <button class="modal-close" onclick="closeModal('modalIrsaliye')"><i class="ph ph-x"></i></button>
     </div>
     <div class="form-row">
@@ -1572,7 +1574,7 @@ input:-webkit-autofill,input:-webkit-autofill:hover,input:-webkit-autofill:focus
     <div class="modal-footer">
       <div style="font-size:0.78rem;color:var(--muted)" id="irsCounter">0 kalem girildi</div>
       <button class="btn-ghost" onclick="closeModal('modalIrsaliye')">İptal</button>
-      <button class="btn-primary" onclick="submitIrsaliye()">Kaydet</button>
+      <button class="btn-primary" id="irsSaveBtn" onclick="submitIrsaliye()">Kaydet</button>
     </div>
   </div>
 </div>
@@ -9003,7 +9005,7 @@ function renderBomTab() {
     <div id="irsaliyeGroups">
       ${!ships.length
         ? `<div style="color:var(--muted);font-size:0.82rem;padding:8px 0">Henüz sevkiyat kaydı yok.</div>`
-        : groupShipments(ships).map((g, i) => {
+        : (S.shipGroups = groupShipments(ships)).map((g, i) => {
             const key = `g${i}`;
             const totalQty = g.items.reduce((a, s) => a + s.quantity, 0);
             return `
@@ -9015,6 +9017,15 @@ function renderBomTab() {
                     ${g.irsNo ? '<i class="ph ph-receipt"></i> ' + g.irsNo : 'İrsaliye no girilmemiş'}
                   </div>
                   <div class="irs-group-count">${g.items.length} kalem</div>
+                  ${userCan('sevkiyat', 'edit') ? `
+                    <button class="btn-ghost btn-xs irs-group-btn" title="İrsaliyeyi düzenle"
+                            onclick="event.stopPropagation();editIrsaliyeGroup(${i})">
+                      <i class="ph ph-pencil-simple"></i>
+                    </button>
+                    <button class="btn-ghost btn-xs irs-group-btn irs-group-del" title="İrsaliyeyi sil"
+                            onclick="event.stopPropagation();deleteIrsaliyeGroup(${i})">
+                      <i class="ph ph-trash"></i>
+                    </button>` : ''}
                   <div class="irs-group-chevron" id="sgc_${key}"><i class="ph ph-caret-right"></i></div>
                 </div>
                 <div class="irs-group-body" id="sgb_${key}">
@@ -9226,13 +9237,56 @@ function renderPartShipmentsHtml(itemId) {
   return `<div class="bom-ship-list">${rows}</div>`;
 }
 
-function openIrsaliyeModal() {
+// Düzenlenmekte olan irsaliye (null ise yeni kayıt)
+let irsEditing = null;
+
+// Mevcut bir irsaliyeyi düzenlemek için modalı açar
+function editIrsaliyeGroup(i) {
+  const g = (S.shipGroups || [])[i];
+  if (!g) { toast('İrsaliye bulunamadı', 'error'); return; }
+  openIrsaliyeModal(g);
+}
+
+async function deleteIrsaliyeGroup(i) {
+  const g = (S.shipGroups || [])[i];
+  if (!g) return;
+  const etiket = g.irsNo || fmtDate(g.date);
+  if (!confirm(`"${etiket}" irsaliyesi ve içindeki ${g.items.length} kalem silinecek. Emin misiniz?`)) return;
+  const res = await api('DELETE', `/api/sites/${S.site.id}/shipments/group`, {
+    shipment_no: g.shipment_no || null,
+    match: { date: g.date, waybill_no: g.irsNo, plate: g.plate, notes: g.note },
+  });
+  if (res && res.ok) {
+    await reloadBomAndShipments();
+    toast(`<i class="ph ph-check"></i> İrsaliye silindi (${res.removed} kalem)`);
+  } else {
+    toast((res && res.error) || 'Silme hatası', 'error');
+  }
+}
+
+// BOM + sevkiyat verisini tazeleyip sekmeyi yeniden çizer
+async function reloadBomAndShipments() {
+  const sid = S.site.id;
+  [S.bom, S.shipments] = await Promise.all([
+    api('GET', `/api/sites/${sid}/bom`),
+    api('GET', `/api/sites/${sid}/shipments`),
+  ]);
+  S.site = await api('GET', `/api/sites/${sid}`);
+  renderBomTab();
+  if (typeof renderDetailHero === 'function') renderDetailHero();
+}
+
+function openIrsaliyeModal(grup) {
   const bom = S.bom;
   irsView = 'adet';
-  document.getElementById('irsDate').value    = today();
-  document.getElementById('irsWaybill').value = '';
-  document.getElementById('irsPlate').value   = '';
-  document.getElementById('irsNote').value    = '';
+  irsEditing = grup || null;
+  const duzenle = !!grup;
+  document.getElementById('irsModalTitle').textContent = duzenle ? 'İrsaliye Düzenle' : 'İrsaliye Girişi';
+  document.getElementById('irsSaveBtn').textContent    = duzenle ? 'Güncelle' : 'Kaydet';
+  document.getElementById('irsDate').value    = duzenle ? grup.date  : today();
+  document.getElementById('irsWaybill').value = duzenle ? (grup.irsNo || '') : '';
+  document.getElementById('irsPlate').value   = duzenle ? (grup.plate || '') : '';
+  document.getElementById('irsNote').value    = duzenle ? (grup.note  || '') : '';
   document.getElementById('irsCounter').textContent = '0 kalem girildi';
   clearIrsSearch();
 
@@ -9295,8 +9349,31 @@ function openIrsaliyeModal() {
   });
 
   document.getElementById('irsItems').innerHTML = html;
+
+  if (duzenle) {
+    // Bu irsaliyedeki kalemlerin miktarlarını kutulara yaz
+    grup.items.forEach(sh => {
+      const a = document.getElementById(`irs_${sh.bom_item_id}`);
+      const t = document.getElementById(`irs_ton_${sh.bom_item_id}`);
+      if (a && sh.quantity > 0)      { a.value = sh.quantity;      onIrsQtyInput(a); }
+      if (t && sh.quantity_ton > 0)  { t.value = sh.quantity_ton;  onIrsQtyInput(t); }
+    });
+    // Dolu kalemler listenin başında olsun ki düzenlenen şey hemen görünsün.
+    // Sıra BOM'daki doğal sırayı izler (grup.items id'ye göre tersten geliyor).
+    const kap  = document.getElementById('irsItems');
+    const frag = document.createDocumentFragment();
+    grup.items.slice()
+      .sort((a, b) => a.bom_item_id - b.bom_item_id)
+      .forEach(sh => {
+        const row = document.getElementById(`irow_${sh.bom_item_id}`);
+        if (row) frag.appendChild(row);
+      });
+    kap.insertBefore(frag, kap.firstChild);
+  }
+
   openModal('modalIrsaliye');
-  irsLoadMeta();   // öneriler arka planda gelsin, modal beklemesin
+  // Numara önerisi yalnızca yeni kayıtta — düzenlemede mevcut no korunmalı
+  if (!duzenle) irsLoadMeta();
 }
 
 // ── İRSALİYE: ÖNCEKİ GİRİŞLERDEN ÖNERİ ───────────────────────────────
@@ -9463,21 +9540,32 @@ async function submitIrsaliye() {
   if (!items.length) { toast('En az bir kalem miktarı giriniz', 'error'); return; }
 
   // Kaydet butonunu devre dışı bırak (çift tık önle)
-  const btn = document.querySelector('#modalIrsaliye .btn-primary');
+  const btn = document.getElementById('irsSaveBtn');
+  const btnEski = btn ? btn.textContent : '';
   if (btn) { btn.disabled = true; btn.textContent = 'Kaydediliyor…'; }
 
-  const res = await api('POST', `/api/sites/${S.site.id}/shipments/bulk`,
-    { date, waybill_no: waybill, plate, notes, items });
+  const g = irsEditing;
+  const res = g
+    ? await api('PUT', `/api/sites/${S.site.id}/shipments/group`, {
+        shipment_no: g.shipment_no || null,
+        match: { date: g.date, waybill_no: g.irsNo, plate: g.plate, notes: g.note },
+        date, waybill_no: waybill, plate, notes, items })
+    : await api('POST', `/api/sites/${S.site.id}/shipments/bulk`,
+        { date, waybill_no: waybill, plate, notes, items });
 
-  if (btn) { btn.disabled = false; btn.textContent = 'Kaydet'; }
+  if (btn) { btn.disabled = false; btn.textContent = btnEski; }
 
   if (res && res.ok) {
     closeModal('modalIrsaliye');
-    // BOM + sevkiyat + özet yenile
-    await switchTab('bom');
-    // Özet sekmesi için de BOM'u güncelle (arka planda)
-    S.bom = await api('GET', `/api/sites/${S.site.id}/bom`);
-    toast(`<i class="ph ph-check"></i> ${res.count} kalem kaydedildi`);
+    irsEditing = null;
+    await reloadBomAndShipments();
+    if (g) {
+      const parcalar = [`${res.saved} kalem güncellendi`];
+      if (res.removed) parcalar.push(`${res.removed} kalem çıkarıldı`);
+      toast(`<i class="ph ph-check"></i> İrsaliye güncellendi · ${parcalar.join(' · ')}`);
+    } else {
+      toast(`<i class="ph ph-check"></i> ${res.count} kalem kaydedildi`);
+    }
   } else {
     const errMsg = res && res.error ? res.error : 'Sunucu hatası';
     toast(`Kayıt hatası: ${errMsg}`, 'error');

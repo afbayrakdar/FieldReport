@@ -3263,6 +3263,129 @@ def add_bulk_shipment(sid):
     conn.close()
     return jsonify({'ok': True, 'count': count})
 
+def _shipment_group_rows(conn, sid, shipment_no, match):
+    """Bir irsaliyeye ait satırları bulur.
+
+    Yeni kayıtlarda shipment_no (TIR no) grubu tanımlar. Eski kayıtlarda bu
+    alan yok; onlar tarih + irsaliye no + plaka + not dörtlüsüyle eşleşir —
+    arayüzdeki gruplama da aynı anahtarı kullanıyor.
+    """
+    if shipment_no:
+        return conn.execute(
+            'SELECT * FROM shipments WHERE site_id=? AND shipment_no=?',
+            (sid, shipment_no)).fetchall()
+    m = match or {}
+    return conn.execute(
+        """SELECT * FROM shipments
+           WHERE site_id=? AND date=?
+             AND COALESCE(waybill_no,'')=? AND COALESCE(plate,'')=?
+             AND COALESCE(notes,'')=? AND COALESCE(shipment_no,0)=0""",
+        (sid, m.get('date', ''), (m.get('waybill_no') or '').strip(),
+         (m.get('plate') or '').strip(), (m.get('notes') or '').strip())).fetchall()
+
+
+@app.route('/api/sites/<int:sid>/shipments/group', methods=['PUT'])
+def update_shipment_group(sid):
+    """Bir irsaliyenin başlığını ve kalemlerini birlikte günceller.
+
+    Payload:
+      shipment_no : grubu tanımlayan TIR no (eski kayıtlarda yok)
+      match       : shipment_no yoksa eski grubu bulmak için
+                    {date, waybill_no, plate, notes}
+      date/waybill_no/plate/notes : yeni başlık değerleri
+      items       : [{bom_item_id, quantity, quantity_ton}]
+
+    Kalemler grup içinde bom_item_id ile eşleştirilir: gelende olan yazılır,
+    gelende olmayan silinir. Yalnızca bu gruba ait satırlara dokunulur.
+    """
+    d = request.get_json(force=True, silent=True) or {}
+    shipment_no = d.get('shipment_no') or None
+    date        = (d.get('date') or '').strip()
+    waybill_no  = (d.get('waybill_no') or '').strip()
+    plate       = (d.get('plate') or '').strip().upper()
+    notes       = (d.get('notes') or '').strip()
+    if not date:
+        return jsonify({'ok': False, 'error': 'Tarih boş'}), 400
+
+    conn = get_db()
+    mevcut = _shipment_group_rows(conn, sid, shipment_no, d.get('match'))
+    if not mevcut:
+        conn.close()
+        return jsonify({'ok': False, 'error': 'İrsaliye bulunamadı'}), 404
+
+    # Eski kayıtlar için grup anahtarı başlık alanlarından türediğinden,
+    # başlık değişince satırları id ile hedeflemek şart.
+    mevcut_map = {r['bom_item_id']: r['id'] for r in mevcut}
+    grup_no    = shipment_no or (mevcut[0]['shipment_no'] or None)
+
+    gelen, yazilan = {}, 0
+    for it in d.get('items', []):
+        try:
+            bid = int(it['bom_item_id'])
+        except (KeyError, TypeError, ValueError):
+            continue
+        try:
+            qty = float(it.get('quantity', 0) or 0)
+        except (TypeError, ValueError):
+            qty = 0
+        try:
+            ton = float(it.get('quantity_ton', 0) or 0)
+        except (TypeError, ValueError):
+            ton = 0
+        if qty <= 0 and ton <= 0:
+            continue
+        gelen[bid] = (qty, ton)
+
+    if not gelen:
+        conn.close()
+        return jsonify({'ok': False, 'error': 'En az bir kalem miktarı giriniz'}), 400
+
+    try:
+        for bid, (qty, ton) in gelen.items():
+            if bid in mevcut_map:
+                conn.execute(
+                    """UPDATE shipments SET date=?, quantity=?, quantity_ton=?,
+                              waybill_no=?, plate=?, notes=? WHERE id=? AND site_id=?""",
+                    (date, qty, ton, waybill_no, plate, notes, mevcut_map[bid], sid))
+            else:
+                conn.execute(
+                    """INSERT INTO shipments
+                       (site_id, bom_item_id, date, quantity, quantity_ton,
+                        waybill_no, plate, notes, shipment_no)
+                       VALUES (?,?,?,?,?,?,?,?,?)""",
+                    (sid, bid, date, qty, ton, waybill_no, plate, notes, grup_no))
+            yazilan += 1
+
+        silinen = 0
+        for bid, rid in mevcut_map.items():
+            if bid not in gelen:
+                conn.execute('DELETE FROM shipments WHERE id=? AND site_id=?', (rid, sid))
+                silinen += 1
+        conn.commit()
+    except Exception as e:
+        conn.rollback()
+        conn.close()
+        return jsonify({'ok': False, 'error': str(e)}), 500
+    conn.close()
+    return jsonify({'ok': True, 'saved': yazilan, 'removed': silinen})
+
+
+@app.route('/api/sites/<int:sid>/shipments/group', methods=['DELETE'])
+def delete_shipment_group(sid):
+    """Bir irsaliyenin tamamını siler."""
+    d = request.get_json(force=True, silent=True) or {}
+    conn = get_db()
+    rows = _shipment_group_rows(conn, sid, d.get('shipment_no') or None, d.get('match'))
+    if not rows:
+        conn.close()
+        return jsonify({'ok': False, 'error': 'İrsaliye bulunamadı'}), 404
+    for r in rows:
+        conn.execute('DELETE FROM shipments WHERE id=? AND site_id=?', (r['id'], sid))
+    conn.commit()
+    conn.close()
+    return jsonify({'ok': True, 'removed': len(rows)})
+
+
 @app.route('/api/sites/<int:sid>/shipments/<int:ship_id>', methods=['DELETE'])
 def delete_shipment(sid, ship_id):
     conn = get_db()
