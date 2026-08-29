@@ -5,10 +5,22 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>FieldReport</title>
 <link rel="icon" type="image/png" href="/static/favicon.png">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@phosphor-icons/web@2.1.1/src/regular/style.css">
-<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+
+<!-- Fontlar, ikonlar ve three.js repoya gömülüdür (tools/fetch_vendor_assets.py).
+     Çevrimdışı çalışabilmek için CDN'e bağımlılık kaldırıldı; CDN erişilemez
+     olduğunda arayüzün ikonsuz kalması riski de böylece ortadan kalktı. -->
+<link rel="stylesheet" href="/static/vendor/fonts.css">
+<link rel="stylesheet" href="/static/vendor/phosphor.css">
+<script src="/static/vendor/three.min.js"></script>
+
+<!-- PWA -->
+<link rel="manifest" href="/manifest.webmanifest">
+<meta name="theme-color" content="#0E1B2C">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="FieldReport">
+<link rel="apple-touch-icon" href="/static/pwa/apple-touch-icon.png">
 <style>
 :root {
   --bg:          #0B1929;
@@ -358,6 +370,19 @@ tr:hover td{background:rgba(59,130,246,0.04)}
 .irs-group-no{flex:1;font-size:0.8rem;color:var(--primary);font-weight:600}
 .irs-group-no.empty{color:var(--muted);font-style:italic;font-weight:400}
 .irs-group-btn{padding:3px 7px;flex-shrink:0}
+/* PWA: yeni sürüm ve "ana ekrana ekle" şeridi */
+.pwa-bar{position:fixed;left:50%;transform:translateX(-50%);bottom:18px;z-index:4000;
+  display:none;align-items:center;gap:12px;max-width:calc(100vw - 32px);
+  padding:11px 16px;border-radius:12px;font-size:0.82rem;
+  background:var(--surface2);color:var(--text);border:1px solid var(--border);
+  box-shadow:0 10px 30px rgba(0,0,0,0.45)}
+.pwa-bar.show{display:flex}
+.pwa-bar i{font-size:1.1rem;color:var(--primary);flex-shrink:0}
+.pwa-bar .pwa-txt{flex:1;line-height:1.35}
+.pwa-bar button{white-space:nowrap}
+.pwa-bar .pwa-dismiss{background:none;border:none;color:var(--muted);cursor:pointer;
+  padding:2px 4px;font-size:0.95rem;line-height:1}
+.pwa-bar .pwa-dismiss:hover{color:var(--text)}
 .irs-group-del:hover{color:var(--danger,#ef4444)}
 .irs-group-count{font-size:0.7rem;color:var(--muted);background:var(--surface2);padding:2px 8px;border-radius:100px;white-space:nowrap}
 .irs-group-chevron{color:var(--muted);font-size:0.75rem;transition:transform 0.2s;flex-shrink:0}
@@ -1466,6 +1491,14 @@ input:-webkit-autofill,input:-webkit-autofill:hover,input:-webkit-autofill:focus
   </div>
 
 </main>
+
+<!-- PWA: yeni sürüm bildirimi / ana ekrana ekleme daveti -->
+<div class="pwa-bar" id="pwaBar">
+  <i class="ph" id="pwaIcon"></i>
+  <span class="pwa-txt" id="pwaText"></span>
+  <button class="btn-primary btn-sm" id="pwaAction"></button>
+  <button class="pwa-dismiss" onclick="pwaKapat()" title="Kapat"><i class="ph ph-x"></i></button>
+</div>
 
 <!-- ── MODAL: YENİ SAHA ── -->
 <div class="modal-overlay" id="modalSite">
@@ -10468,6 +10501,109 @@ function downloadTemplate() {
 
 // ── INIT ─────────────────────────────────────────────────────────────
 initApp();
+</script>
+<script>
+// ── PWA: SERVICE WORKER VE KURULUM ────────────────────────────────────
+// Uygulamayı telefona kurulabilir ve çevrimdışı açılabilir hale getirir.
+// Kabuk sürümü dashboard.html'in özetinden türediği için, yeni dağıtımda
+// tarayıcı güncellemeyi kendiliğinden fark eder.
+let pwaBekleyenSW = null;   // kurulmuş ama devreye girmemiş yeni sürüm
+let pwaKurulumOlayi = null; // Android'in "ana ekrana ekle" daveti
+
+function pwaSeritGoster({ icon, metin, dugme, eylem }) {
+  const bar = document.getElementById('pwaBar');
+  if (!bar) return;
+  document.getElementById('pwaIcon').className = 'ph ' + icon;
+  document.getElementById('pwaText').textContent = metin;
+  const btn = document.getElementById('pwaAction');
+  btn.textContent = dugme;
+  btn.onclick = eylem;
+  bar.classList.add('show');
+}
+
+function pwaKapat() {
+  const bar = document.getElementById('pwaBar');
+  if (bar) bar.classList.remove('show');
+}
+
+// Yeni sürüm hazır: kullanıcı hazır olduğunda yenilesin.
+// Zorla yenilemek, form doldururken veri kaybettirebilirdi.
+function pwaYeniSurumVar(sw) {
+  pwaBekleyenSW = sw;
+  pwaSeritGoster({
+    icon: 'ph-arrow-clockwise',
+    metin: 'Yeni sürüm hazır.',
+    dugme: 'Yenile',
+    eylem: () => {
+      if (pwaBekleyenSW) pwaBekleyenSW.postMessage({ type: 'SKIP_WAITING' });
+      pwaKapat();
+    },
+  });
+}
+
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', async () => {
+    try {
+      const kayit = await navigator.serviceWorker.register('/sw.js', { scope: '/' });
+
+      // Zaten bekleyen bir sürüm varsa (önceki sekmede indirilmiş olabilir)
+      if (kayit.waiting && navigator.serviceWorker.controller) pwaYeniSurumVar(kayit.waiting);
+
+      kayit.addEventListener('updatefound', () => {
+        const yeni = kayit.installing;
+        if (!yeni) return;
+        yeni.addEventListener('statechange', () => {
+          // controller yoksa bu ilk kurulumdur; "yeni sürüm" demek yanlış olur
+          if (yeni.state === 'installed' && navigator.serviceWorker.controller) {
+            pwaYeniSurumVar(yeni);
+          }
+        });
+      });
+
+      // Uygulama öne geldiğinde güncelleme var mı diye bak
+      document.addEventListener('visibilitychange', () => {
+        if (!document.hidden) kayit.update().catch(() => {});
+      });
+    } catch (e) {
+      console.warn('[PWA] service worker kaydedilemedi:', e);
+    }
+  });
+
+  // Yeni SW devreye girdi -> sayfayı bir kez tazele
+  let pwaYenilendi = false;
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (pwaYenilendi) return;
+    pwaYenilendi = true;
+    location.reload();
+  });
+}
+
+// Android: tarayıcı kurulum daveti verirse düğmeye bağla
+window.addEventListener('beforeinstallprompt', (e) => {
+  e.preventDefault();
+  pwaKurulumOlayi = e;
+  if (localStorage.getItem('pwaKurulumGizle') === '1') return;
+  pwaSeritGoster({
+    icon: 'ph-device-mobile',
+    metin: 'FieldReport\'u ana ekranınıza ekleyin — internet yokken de açılır.',
+    dugme: 'Ekle',
+    eylem: async () => {
+      pwaKapat();
+      if (!pwaKurulumOlayi) return;
+      pwaKurulumOlayi.prompt();
+      const { outcome } = await pwaKurulumOlayi.userChoice;
+      if (outcome === 'dismissed') {
+        try { localStorage.setItem('pwaKurulumGizle', '1'); } catch (e) {}
+      }
+      pwaKurulumOlayi = null;
+    },
+  });
+});
+
+window.addEventListener('appinstalled', () => {
+  pwaKurulumOlayi = null;
+  try { localStorage.setItem('pwaKurulumGizle', '1'); } catch (e) {}
+});
 </script>
 </body>
 </html>

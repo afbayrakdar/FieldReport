@@ -2273,6 +2273,174 @@ def safe_report_value(report, key, default=None):
 
 # ─── FRONTEND ──────────────────────────────────────────────────────────
 
+# ─── PWA ───────────────────────────────────────────────────────────────
+# Uygulama kabuğunun sürümü dashboard.html'in içeriğinden türetiliyor.
+# Dosya değişince sürüm değişir, service worker içeriği değişir, tarayıcı
+# yeni SW'yi indirir ve kullanıcıya "yeni sürüm var" denir. Elle sürüm
+# artırmayı unutma riski böylece ortadan kalkıyor.
+_SHELL_VERSION = None
+
+
+def shell_version():
+    global _SHELL_VERSION
+    if _SHELL_VERSION is None:
+        import hashlib
+        try:
+            with open('dashboard.html', 'rb') as f:
+                _SHELL_VERSION = hashlib.sha256(f.read()).hexdigest()[:12]
+        except OSError:
+            _SHELL_VERSION = 'dev'
+    return _SHELL_VERSION
+
+
+# Çevrimdışı açılış için önbelleğe alınacak dosyalar. Ağır olanlar
+# (hava ikonları) burada değil; ilk kullanıldıklarında önbelleğe düşerler.
+def _pwa_precache():
+    liste = [
+        '/',
+        '/static/pwa/icon-192.png',
+        '/static/pwa/icon-512.png',
+        '/static/pwa/apple-touch-icon.png',
+        '/static/logo.png',
+        '/static/favicon.png',
+        '/static/vergo_logo_dark.svg',
+        '/static/vendor/phosphor.css',
+        '/static/vendor/fonts.css',
+    ]
+    # Font dosyaları: ikonlar ve yazı tipi olmadan çevrimdışı arayüz
+    # kullanılamaz hale gelirdi. three.min.js kasıtlı olarak yok —
+    # 600 KB ve yalnızca 3D görüntüleyicide gerekiyor, ilk kullanımda
+    # önbelleğe düşer.
+    kok = os.path.dirname(os.path.abspath(__file__))
+    for alt in ('phosphor', 'fonts'):
+        d = os.path.join(kok, 'static', 'vendor', alt)
+        if os.path.isdir(d):
+            for f in sorted(os.listdir(d)):
+                if f.endswith('.woff2'):
+                    liste.append(f'/static/vendor/{alt}/{f}')
+    return liste
+
+
+PWA_PRECACHE = _pwa_precache()
+
+
+@app.route('/manifest.webmanifest')
+def pwa_manifest():
+    return jsonify({
+        'name':             'FieldReport',
+        'short_name':       'FieldReport',
+        'description':      'Saha yönetim ve raporlama',
+        'start_url':        '/',
+        'scope':            '/',
+        'display':          'standalone',
+        'orientation':      'any',
+        'background_color': '#070E18',
+        'theme_color':      '#0E1B2C',
+        'lang':             'tr',
+        'dir':              'ltr',
+        'icons': [
+            {'src': '/static/pwa/icon-192.png',     'sizes': '192x192', 'type': 'image/png', 'purpose': 'any'},
+            {'src': '/static/pwa/icon-512.png',     'sizes': '512x512', 'type': 'image/png', 'purpose': 'any'},
+            {'src': '/static/pwa/maskable-192.png', 'sizes': '192x192', 'type': 'image/png', 'purpose': 'maskable'},
+            {'src': '/static/pwa/maskable-512.png', 'sizes': '512x512', 'type': 'image/png', 'purpose': 'maskable'},
+        ],
+    })
+
+
+@app.route('/sw.js')
+def pwa_service_worker():
+    """Service worker — KÖK kapsamdan sunulmalı, aksi halde tüm uygulamayı
+    kapsamaz. Bu yüzden /static altında değil, ayrı bir route."""
+    from flask import Response
+    js = _SW_JS.replace('__VERSION__', shell_version()) \
+               .replace('__PRECACHE__', json.dumps(PWA_PRECACHE))
+    r = Response(js, mimetype='application/javascript')
+    # SW dosyası önbelleğe alınmamalı; yoksa yeni sürüm fark edilmez
+    r.headers['Cache-Control'] = 'no-cache, no-store, must-revalidate'
+    r.headers['Service-Worker-Allowed'] = '/'
+    return r
+
+
+_SW_JS = r"""
+// FieldReport service worker — Faz 2: uygulama kabuğu önbelleği.
+// Sürüm dashboard.html'in özetinden gelir; dosya değişince bu dosya da
+// değişir ve tarayıcı güncellemeyi kendiliğinden fark eder.
+const SURUM   = '__VERSION__';
+const CACHE   = 'fieldreport-shell-' + SURUM;
+const ONCACHE = __PRECACHE__;
+
+self.addEventListener('install', (e) => {
+  e.waitUntil((async () => {
+    const c = await caches.open(CACHE);
+    // Tek tek ekliyoruz: biri 404 olsa bile kurulum çökmesin
+    await Promise.all(ONCACHE.map(async (u) => {
+      try { await c.add(new Request(u, { cache: 'reload' })); }
+      catch (err) { console.warn('[SW] onbellege alinamadi:', u, err); }
+    }));
+  })());
+});
+
+self.addEventListener('activate', (e) => {
+  e.waitUntil((async () => {
+    // Eski sürümlerin önbelleklerini temizle
+    const adlar = await caches.keys();
+    await Promise.all(adlar
+      .filter(a => a.startsWith('fieldreport-shell-') && a !== CACHE)
+      .map(a => caches.delete(a)));
+    await self.clients.claim();
+  })());
+});
+
+// Sayfa "hemen devral" derse bekleyen SW devreye girer
+self.addEventListener('message', (e) => {
+  if (e.data && e.data.type === 'SKIP_WAITING') self.skipWaiting();
+  if (e.data && e.data.type === 'VERSION') {
+    e.source && e.source.postMessage({ type: 'VERSION', surum: SURUM });
+  }
+});
+
+self.addEventListener('fetch', (e) => {
+  const istek = e.request;
+  if (istek.method !== 'GET') return;
+  const url = new URL(istek.url);
+  if (url.origin !== self.location.origin) return;
+
+  // API: Faz 2'de dokunmuyoruz — offline veri katmanı Faz 3'te gelecek
+  if (url.pathname.startsWith('/api/')) return;
+
+  // HTML gezinmesi: önce ağ, olmazsa önbellek.
+  // Tersi olsaydı kullanıcı eski arayüzde takılı kalırdı.
+  if (istek.mode === 'navigate') {
+    e.respondWith((async () => {
+      try {
+        const yanit = await fetch(istek);
+        const c = await caches.open(CACHE);
+        c.put('/', yanit.clone());
+        return yanit;
+      } catch (err) {
+        const c = await caches.open(CACHE);
+        return (await c.match('/')) || Response.error();
+      }
+    })());
+    return;
+  }
+
+  // Statik varlıklar: önce önbellek, arka planda tazele
+  if (url.pathname.startsWith('/static/')) {
+    e.respondWith((async () => {
+      const c = await caches.open(CACHE);
+      const bulunan = await c.match(istek);
+      const agdan = fetch(istek).then(y => {
+        if (y && y.ok) c.put(istek, y.clone());
+        return y;
+      }).catch(() => null);
+      return bulunan || (await agdan) || Response.error();
+    })());
+  }
+});
+"""
+
+
 @app.route('/')
 def index():
     with open('dashboard.html', 'r', encoding='utf-8') as f:
@@ -2384,7 +2552,10 @@ def user_site_allowed(row, sid):
     return s == 'all' or sid in s
 
 
-PUBLIC_PATHS = {'/', '/health', '/api/auth/login'}
+# Giriş yapılmadan da erişilebilir yollar. sw.js ve manifest burada olmalı:
+# service worker giriş ekranındayken de kaydolur, uygulamanın çevrimdışı
+# açılabilmesi buna bağlı.
+PUBLIC_PATHS = {'/', '/health', '/api/auth/login', '/sw.js', '/manifest.webmanifest'}
 
 
 @app.before_request
