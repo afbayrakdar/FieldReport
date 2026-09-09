@@ -95,6 +95,18 @@ def backup_db(dest_path=None):
     return dest
 
 
+def disk_durumu():
+    """Yedek dizininin bulunduğu birimin doluluk durumu."""
+    import shutil
+    try:
+        hedef = BACKUP_DIR if os.path.isdir(BACKUP_DIR) else (os.path.dirname(os.path.abspath(DB_PATH)) or '.')
+        t, k, b = shutil.disk_usage(hedef)
+        return {'total': t, 'used': k, 'free': b,
+                'pct': round(k * 100.0 / t, 1) if t else 0}
+    except Exception:
+        return None
+
+
 def list_backups():
     """Mevcut yedekleri yeniden eskiye sıralı döner."""
     if not os.path.isdir(BACKUP_DIR):
@@ -6403,6 +6415,65 @@ def download_backup():
         return jsonify({'error': f'Yedek alınamadı: {e}'}), 500
 
 
+def _yedek_yolu(ad):
+    """Yedek dizini içindeki güvenli dosya yolu. Dizin dışına çıkılamaz."""
+    ad = os.path.basename(ad or '')
+    if not ad.startswith(BACKUP_PREFIX) or not ad.endswith('.db'):
+        return None
+    yol = os.path.join(BACKUP_DIR, ad)
+    if os.path.dirname(os.path.abspath(yol)) != os.path.abspath(BACKUP_DIR):
+        return None
+    return yol if os.path.exists(yol) else None
+
+
+@app.route('/api/admin/backup-file', methods=['GET'])
+def download_backup_file():
+    """MEVCUT bir yedek dosyasını indirir — yeni yedek ALMAZ.
+
+    /api/admin/backup yeni bir kopya oluşturuyor; disk doluyken bu mümkün
+    değil. Bu uç diskte hâlihazırda duran dosyayı olduğu gibi gönderir.
+    """
+    yol = _yedek_yolu(request.args.get('name'))
+    if not yol:
+        return jsonify({'error': 'Yedek bulunamadı'}), 404
+    return send_file(yol, mimetype='application/x-sqlite3',
+                     as_attachment=True, download_name=os.path.basename(yol))
+
+
+@app.route('/api/admin/backup-prune', methods=['POST'])
+def prune_backup_files():
+    """Eski yedekleri siler. En yeni `keep` adet korunur.
+
+    Disk dolduğunda yazma işlemleri tamamen durduğu için yer açmanın tek
+    yolu bu. Saha verisine dokunmaz — yalnızca veritabanının eski kopyaları.
+    """
+    d = request.get_json(force=True, silent=True) or {}
+    try:
+        keep = max(1, int(d.get('keep', 4)))     # en az 1 yedek daima kalır
+    except (TypeError, ValueError):
+        keep = 4
+    dosyalar = sorted(glob.glob(os.path.join(BACKUP_DIR, f'{BACKUP_PREFIX}*.db')), reverse=True)
+    silinen, kazanc = [], 0
+    for f in dosyalar[keep:]:
+        try:
+            b = os.path.getsize(f)
+            os.remove(f)
+            silinen.append(os.path.basename(f))
+            kazanc += b
+        except OSError as e:
+            print(f'[BACKUP] silinemedi {f}: {e}', flush=True)
+    # Yarım kalmış yedek artıkları da temizlensin
+    for f in glob.glob(os.path.join(BACKUP_DIR, '*.part')):
+        try:
+            kazanc += os.path.getsize(f)
+            os.remove(f)
+            silinen.append(os.path.basename(f))
+        except OSError:
+            pass
+    return jsonify({'ok': True, 'removed': silinen, 'freed': kazanc,
+                    'kept': keep, 'disk': disk_durumu()})
+
+
 @app.route('/api/admin/photo-stats', methods=['GET'])
 def get_photo_stats():
     """Fotoğrafların kapladığı yer ve sıkıştırmadan kazanılan alan."""
@@ -6429,7 +6500,8 @@ def get_backups():
         items = list_backups()
         db_size = os.path.getsize(DB_PATH) if os.path.exists(DB_PATH) else 0
         return jsonify({'backups': items, 'keep_days': BACKUP_KEEP_DAYS,
-                        'db_size': db_size, 'dir': BACKUP_DIR})
+                        'db_size': db_size, 'dir': BACKUP_DIR,
+                        'disk': disk_durumu()})
     except Exception as e:
         return jsonify({'error': str(e)}), 500
 
