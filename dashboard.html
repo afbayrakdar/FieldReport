@@ -603,6 +603,17 @@ input:-webkit-autofill,input:-webkit-autofill:hover,input:-webkit-autofill:focus
 .bk-row .bk-when{color:var(--muted);font-size:0.72rem}
 .bk-row .bk-size{margin-left:auto;color:var(--text2);font-variant-numeric:tabular-nums}
 .bk-latest{color:var(--success);font-weight:700}
+/* Disk doluluk göstergesi — dolduğunda yazma tamamen durur */
+.disk-durum{margin-bottom:10px}
+.disk-durum:empty{display:none}
+.disk-satir{display:flex;align-items:center;gap:8px;font-size:0.76rem;color:var(--text2);margin-bottom:5px}
+.disk-satir i{color:var(--muted)}
+.disk-durum.kritik .disk-satir,.disk-durum.kritik .disk-satir i{color:#f59e0b}
+.disk-yuzde{margin-left:auto;font-variant-numeric:tabular-nums;font-weight:700}
+.disk-bar{height:5px;border-radius:3px;background:var(--surface2);overflow:hidden}
+.disk-dolu{height:100%;background:var(--primary);transition:width 0.3s}
+.disk-durum.kritik .disk-dolu{background:#f59e0b}
+.disk-uyari{font-size:0.72rem;color:#f59e0b;margin-top:6px;line-height:1.45}
 
 /* ── MODALS ── */
 .modal-overlay{
@@ -1579,9 +1590,11 @@ input:-webkit-autofill,input:-webkit-autofill:hover,input:-webkit-autofill:focus
         </button>
       </div>
       <div style="font-size:0.75rem;color:var(--muted);margin-bottom:10px">
-        Sunucu her gün otomatik yedek alır ve son <b id="bkKeepDays">30</b> günü saklar.
+        Sunucu her gün otomatik yedek alır: son <b id="bkKeepDays">7</b> gün günlük,
+        öncesi haftalık. Toplam boyut disk bütçesiyle sınırlı.
         Yukarıdaki düğme o anki halin kopyasını bilgisayarınıza indirir.
       </div>
+      <div id="diskDurum" class="disk-durum"></div>
       <div id="photoStats" style="margin-bottom:10px"></div>
       <div id="backupList"><div class="loader">Yükleniyor…</div></div>
     </div>
@@ -3695,8 +3708,17 @@ async function api(method, path, body) {
       console.error(`API ${method} ${path} → HTTP ${r.status}`, txt.slice(0, 300));
       let msg = `HTTP ${r.status}`;
       try { const jp = JSON.parse(txt); if (jp.error) msg = jp.error; } catch (e) {}
-      // 403 sadece yazma işlemlerinde uyarı versin; arka plan GET'leri sessiz kalsın
-      if (r.status === 403 && method !== 'GET') toast(msg || 'Bu işlem için yetkiniz yok', 'error');
+      // BAŞARISIZ YAZMA ASLA SESSİZ KALMAMALI.
+      // 9 Eyl 2026: sunucu diski dolduğu için kayıtlar 500 ile reddediliyordu
+      // ama arayüz yine "kaydedildi" diyordu — çağrı yerlerinin hiçbiri api()
+      // sonucunu kontrol etmiyor. Hata günlerce fark edilmedi ve saha verisi
+      // kayboldu. Uyarıyı tek noktadan, tüm yazma işlemleri için veriyoruz.
+      if (method !== 'GET') {
+        const aciklama = r.status === 403 ? (msg || 'Bu işlem için yetkiniz yok')
+                       : r.status >= 500  ? `Sunucu kaydedemedi: ${msg}`
+                       :                    `Kaydedilemedi: ${msg}`;
+        toast(`<i class="ph ph-warning-circle"></i> ${aciklama}`, 'error');
+      }
       return { error: msg, status: r.status };
     }
     const veri = await r.json();
@@ -3757,7 +3779,17 @@ async function apiUpload(path, formData) {
   }
 }
 
+// Bir yazma isteğinin en son ne zaman başarısız olduğu.
+// Çağrı yerlerinin hiçbiri api() sonucunu kontrol etmediği için, hata
+// bildiriminin hemen ardından "kaydedildi" yazılıyordu. Başarı mesajı bir
+// hatanın üzerine YAZILMAMALI: kullanıcı kaydedilmeyen veriyi kaydedildi
+// sanıp sahadan ayrılıyor. (9 Eyl 2026 disk dolma olayının asıl bedeli buydu.)
+let _sonYazmaHatasi = 0;
+
 function toast(msg, type = 'success') {
+  // Az önce bir yazma hatası gösterildiyse başarı mesajını yut
+  if (type === 'success' && Date.now() - _sonYazmaHatasi < 2000) return;
+  if (type === 'error') _sonYazmaHatasi = Date.now();
   const el = document.getElementById('toast');
   el.innerHTML = msg;
   el.className = 'toast ' + type;
@@ -11093,7 +11125,24 @@ async function renderBackupList() {
     return;
   }
   const kd = document.getElementById('bkKeepDays');
-  if (kd) kd.textContent = res.keep_days || 30;
+  if (kd) kd.textContent = res.daily_days || 7;
+
+  // Disk doluluğu — dolarsa TÜM yazma işlemleri durur, önceden görülmeli
+  const dk = res.disk;
+  const dEl = document.getElementById('diskDurum');
+  if (dEl && dk) {
+    const kritik = dk.pct >= 85;
+    dEl.className = 'disk-durum' + (kritik ? ' kritik' : '');
+    dEl.innerHTML = `
+      <div class="disk-satir">
+        <i class="ph ${kritik ? 'ph-warning' : 'ph-hard-drives'}"></i>
+        <span>Disk: <b>${fmtBytes(dk.used)}</b> / ${fmtBytes(dk.total)}
+              · <b>${fmtBytes(dk.free)}</b> boş</span>
+        <span class="disk-yuzde">%${dk.pct}</span>
+      </div>
+      <div class="disk-bar"><div class="disk-dolu" style="width:${Math.min(100, dk.pct)}%"></div></div>
+      ${kritik ? '<div class="disk-uyari">Disk dolmak üzere. Dolduğunda sahadan gelen kayıtlar sunucuya yazılamaz — eski yedekler otomatik silinir ama yer açılmazsa müdahale gerekir.</div>' : ''}`;
+  } else if (dEl) { dEl.innerHTML = ''; }
   const list = res.backups || [];
   if (!list.length) {
     el.innerHTML = `<div style="color:var(--muted);font-size:0.78rem">

@@ -60,9 +60,19 @@ if _db_dir:
 # ─── YEDEKLEME ─────────────────────────────────────────────────────────
 # Veritabanı Railway volume'unda tek kopya duruyor. Günlük otomatik yedek +
 # admin'in istediği an indirebilmesi için aşağıdaki altyapı kullanılıyor.
-BACKUP_DIR       = os.path.join(_db_dir or '.', 'backups')
-BACKUP_KEEP_DAYS = 30
-BACKUP_PREFIX    = 'fieldreport-'
+BACKUP_DIR    = os.path.join(_db_dir or '.', 'backups')
+BACKUP_PREFIX = 'fieldreport-'
+
+# Yedekler için ayrılan azami yer. Railway'in varsayılan disk birimi 500 MB;
+# "son 30 kopya" politikası veritabanı büyüdükçe diski doldurup TÜM YAZMA
+# İŞLEMLERİNİ durdurmuştu (9 Eyl 2026). Artık adet değil, boyut sınırlıyor.
+BACKUP_BUDGET_BYTES = int(os.environ.get('BACKUP_BUDGET_MB', '200')) * 1024 * 1024
+# Kademeli saklama: son N gün her gün, öncesinde haftada bir örnek.
+BACKUP_DAILY_DAYS = 7
+BACKUP_WEEKLY_KEEP = 4
+# Diskte bu kadar boş yer kalmadıysa yedek ALINMAZ — yedek yüzünden
+# uygulamanın yazamaz hale gelmesi, yedeğin kendisinden daha kötü.
+BACKUP_MIN_FREE_BYTES = 80 * 1024 * 1024
 
 
 def backup_db(dest_path=None):
@@ -89,6 +99,14 @@ def backup_db(dest_path=None):
             src.backup(dst, pages=256, sleep=0.01)
         finally:
             dst.close()
+    except Exception:
+        # Yarım dosyayı bırakma: her başarısız deneme diskte çöp biriktirip
+        # sonunda diski dolduruyordu (9 Eyl 2026).
+        try:
+            os.remove(tmp)
+        except OSError:
+            pass
+        raise
     finally:
         src.close()
     os.replace(tmp, dest)
@@ -126,17 +144,81 @@ def list_backups():
     return out
 
 
-def prune_backups(keep_days=BACKUP_KEEP_DAYS):
-    """En yeni keep_days adet yedeği bırakır, gerisini siler."""
-    files = sorted(glob.glob(os.path.join(BACKUP_DIR, f'{BACKUP_PREFIX}*.db')), reverse=True)
-    removed = 0
-    for f in files[keep_days:]:
+def prune_backups():
+    """Kademeli + boyut bütçeli saklama.
+
+    Önce hangi yedeklerin tutulacağına karar verilir (son BACKUP_DAILY_DAYS
+    gün her gün + öncesinden haftada bir örnek), sonra toplam boyut bütçeyi
+    aşıyorsa en eskiden başlanarak kırpılır. En yeni yedek her hâlükârda
+    korunur.
+    """
+    dosyalar = sorted(glob.glob(os.path.join(BACKUP_DIR, f'{BACKUP_PREFIX}*.db')), reverse=True)
+    if not dosyalar:
+        return 0
+
+    def _tarih(yol):
+        ad = os.path.basename(yol)[len(BACKUP_PREFIX):-3]
+        try:
+            return datetime.strptime(ad[:10], '%Y-%m-%d')
+        except ValueError:
+            return None
+
+    bugun = datetime.now()
+    tutulacak, haftalik = [], set()
+    for f in dosyalar:
+        t = _tarih(f)
+        if t is None:
+            continue
+        yas = (bugun - t).days
+        if yas <= BACKUP_DAILY_DAYS:
+            tutulacak.append(f)
+        else:
+            # Her ISO haftasından yalnızca bir örnek
+            anahtar = t.isocalendar()[:2]
+            if anahtar not in haftalik and len(haftalik) < BACKUP_WEEKLY_KEEP:
+                haftalik.add(anahtar)
+                tutulacak.append(f)
+
+    if dosyalar[0] not in tutulacak:      # en yeni daima kalır
+        tutulacak.insert(0, dosyalar[0])
+
+    # Bütçe: en yeniden başlayarak ekle, sığmayanı ele
+    butce, sonKume = 0, []
+    for f in tutulacak:
+        try:
+            b = os.path.getsize(f)
+        except OSError:
+            continue
+        if sonKume and butce + b > BACKUP_BUDGET_BYTES:
+            continue
+        butce += b
+        sonKume.append(f)
+
+    silinen = 0
+    for f in dosyalar:
+        if f in sonKume:
+            continue
         try:
             os.remove(f)
-            removed += 1
+            silinen += 1
         except OSError:
             pass
-    return removed
+    return silinen
+
+
+def _part_temizle():
+    """Yarım kalmış yedek artıklarını siler.
+
+    Yedekleme başarısız olduğunda .part dosyası diskte kalıyordu; saatlik
+    döngü her denemede bir tane daha bırakıp diski dolduruyordu.
+    """
+    n = 0
+    for f in glob.glob(os.path.join(BACKUP_DIR, '*.part')):
+        try:
+            os.remove(f); n += 1
+        except OSError:
+            pass
+    return n
 
 
 def _backup_loop():
@@ -152,12 +234,21 @@ def _backup_loop():
             today = os.path.join(
                 BACKUP_DIR, f"{BACKUP_PREFIX}{datetime.now().strftime('%Y-%m-%d')}.db")
             if not os.path.exists(today):
-                backup_db(today)
-                n = prune_backups()
-                print(f'[BACKUP] {os.path.basename(today)} alindi'
-                      + (f', {n} eski yedek silindi' if n else ''), flush=True)
+                _part_temizle()          # önceki başarısız denemelerin artıkları
+                prune_backups()          # yer aç, sonra al
+                d = disk_durumu()
+                if d and d['free'] < BACKUP_MIN_FREE_BYTES:
+                    # Yedek almak uğruna uygulamayı yazamaz hale getirme
+                    print(f'[BACKUP] ATLANDI — diskte yer yok '
+                          f'({d["free"]/1024/1024:.0f} MB bos)', flush=True)
+                else:
+                    backup_db(today)
+                    n = prune_backups()
+                    print(f'[BACKUP] {os.path.basename(today)} alindi'
+                          + (f', {n} eski yedek silindi' if n else ''), flush=True)
         except Exception as e:
             print(f'[BACKUP] hata: {e}', flush=True)
+            _part_temizle()
         # Fotoğraf sıkıştırma — yedekten SONRA, böylece işlem öncesi hal
         # her zaman bir yedekte duruyor olur. Günde bir kez.
         try:
@@ -6499,8 +6590,8 @@ def get_backups():
     try:
         items = list_backups()
         db_size = os.path.getsize(DB_PATH) if os.path.exists(DB_PATH) else 0
-        return jsonify({'backups': items, 'keep_days': BACKUP_KEEP_DAYS,
-                        'db_size': db_size, 'dir': BACKUP_DIR,
+        return jsonify({'backups': items, 'db_size': db_size, 'dir': BACKUP_DIR,
+                        'budget': BACKUP_BUDGET_BYTES, 'daily_days': BACKUP_DAILY_DAYS,
                         'disk': disk_durumu()})
     except Exception as e:
         return jsonify({'error': str(e)}), 500
