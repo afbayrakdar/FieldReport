@@ -951,65 +951,80 @@ def migrate_db():
                 created_at TEXT    DEFAULT (datetime('now','localtime')),
                 FOREIGN KEY (site_id) REFERENCES sites(id) ON DELETE CASCADE
             )''')
-    # ── Kolon Takip (deneme modülü) ─────────────────────────────────
-    # Sahada tanımlanan yapı: Blok → Tracker → Kolon. Mevcut tablolara dokunmaz.
-    if 'kolon_bloklar' not in tables:
+    # ── Kolon Takibi v2: saha haritası (deneme modülü) ───────────────
+    # Kareli ızgara: sütun = tracker yeri, satır = kolon sırası; trackerlar dikey.
+    # Kolon konumu türetilir (gx, gy + sira) → tracker taşınınca kolonun kimliği
+    # ve durumu korunur. Mevcut tablolara dokunmaz.
+    if 'harita_tipleri' not in tables:
         conn.execute("""
-            CREATE TABLE kolon_bloklar (
-                id         INTEGER PRIMARY KEY AUTOINCREMENT,
-                site_id    INTEGER NOT NULL,
-                ad         TEXT    NOT NULL,
-                sira       INTEGER DEFAULT 0,
-                created_at TEXT    DEFAULT (datetime('now','localtime')),
-                FOREIGN KEY (site_id) REFERENCES sites(id) ON DELETE CASCADE
-            )""")
-    if 'kolon_trackerlar' not in tables:
-        conn.execute("""
-            CREATE TABLE kolon_trackerlar (
-                id           INTEGER PRIMARY KEY AUTOINCREMENT,
-                site_id      INTEGER NOT NULL,
-                blok_id      INTEGER NOT NULL,
-                ad           TEXT    NOT NULL,
-                sira         INTEGER DEFAULT 0,
-                kolon_sayisi INTEGER DEFAULT 0,
-                FOREIGN KEY (site_id) REFERENCES sites(id) ON DELETE CASCADE,
-                FOREIGN KEY (blok_id) REFERENCES kolon_bloklar(id) ON DELETE CASCADE
-            )""")
-    if 'kolonlar' not in tables:
-        conn.execute("""
-            CREATE TABLE kolonlar (
+            CREATE TABLE harita_tipleri (
                 id          INTEGER PRIMARY KEY AUTOINCREMENT,
                 site_id     INTEGER NOT NULL,
-                tracker_id  INTEGER NOT NULL,
-                sira        INTEGER NOT NULL,
-                durum       TEXT    DEFAULT 'bekliyor',
-                revize      INTEGER DEFAULT 0,
-                revize_notu TEXT    DEFAULT '',
-                updated_at  TEXT,
-                updated_by  INTEGER,
-                FOREIGN KEY (site_id) REFERENCES sites(id) ON DELETE CASCADE,
-                FOREIGN KEY (tracker_id) REFERENCES kolon_trackerlar(id) ON DELETE CASCADE
+                ad          TEXT    NOT NULL,
+                ayak_sayisi INTEGER NOT NULL,
+                renk        TEXT    DEFAULT '',
+                sira        INTEGER DEFAULT 0,
+                FOREIGN KEY (site_id) REFERENCES sites(id) ON DELETE CASCADE
             )""")
-        conn.execute("CREATE INDEX IF NOT EXISTS ix_kolonlar_tracker ON kolonlar(site_id, tracker_id)")
-        conn.execute("CREATE INDEX IF NOT EXISTS ix_kolonlar_durum ON kolonlar(site_id, durum)")
-    if 'kolon_log' not in tables:
+    if 'harita_bolgeleri' not in tables:
         conn.execute("""
-            CREATE TABLE kolon_log (
+            CREATE TABLE harita_bolgeleri (
+                id               INTEGER PRIMARY KEY AUTOINCREMENT,
+                site_id          INTEGER NOT NULL,
+                tur              TEXT    NOT NULL DEFAULT 'section',
+                ad               TEXT    NOT NULL,
+                x INTEGER NOT NULL, y INTEGER NOT NULL,
+                w INTEGER NOT NULL, h INTEGER NOT NULL,
+                satir_etiketleri TEXT    DEFAULT '',
+                FOREIGN KEY (site_id) REFERENCES sites(id) ON DELETE CASCADE
+            )""")
+    if 'harita_trackerlari' not in tables:
+        conn.execute("""
+            CREATE TABLE harita_trackerlari (
+                id      INTEGER PRIMARY KEY AUTOINCREMENT,
+                site_id INTEGER NOT NULL,
+                tip_id  INTEGER NOT NULL,
+                no      TEXT    DEFAULT '',
+                gx INTEGER NOT NULL, gy INTEGER NOT NULL,
+                FOREIGN KEY (site_id) REFERENCES sites(id) ON DELETE CASCADE,
+                FOREIGN KEY (tip_id) REFERENCES harita_tipleri(id)
+            )""")
+        conn.execute("CREATE INDEX IF NOT EXISTS ix_harita_trackerlari_site ON harita_trackerlari(site_id)")
+    if 'harita_kolonlari' not in tables:
+        conn.execute("""
+            CREATE TABLE harita_kolonlari (
+                id            INTEGER PRIMARY KEY AUTOINCREMENT,
+                site_id       INTEGER NOT NULL,
+                tracker_id    INTEGER NOT NULL,
+                sira          INTEGER NOT NULL,
+                durum         TEXT    DEFAULT 'bekliyor',
+                revize_sayisi INTEGER DEFAULT 0,
+                revize_notu   TEXT    DEFAULT '',
+                updated_at    TEXT,
+                updated_by    INTEGER,
+                FOREIGN KEY (site_id) REFERENCES sites(id) ON DELETE CASCADE,
+                FOREIGN KEY (tracker_id) REFERENCES harita_trackerlari(id) ON DELETE CASCADE
+            )""")
+        conn.execute("CREATE INDEX IF NOT EXISTS ix_harita_kolonlari_tracker ON harita_kolonlari(site_id, tracker_id)")
+    if 'harita_islemleri' not in tables:
+        conn.execute("""
+            CREATE TABLE harita_islemleri (
                 id          INTEGER PRIMARY KEY AUTOINCREMENT,
                 site_id     INTEGER NOT NULL,
                 client_id   TEXT    DEFAULT '',
                 durum       TEXT,
-                revize      INTEGER,
                 kolon_ids   TEXT,
                 onceki      TEXT,
+                revize_notu TEXT    DEFAULT '',
+                zaman       TEXT,
                 geri_alindi INTEGER DEFAULT 0,
                 user_id     INTEGER,
                 created_at  TEXT    DEFAULT (datetime('now','localtime')),
                 FOREIGN KEY (site_id) REFERENCES sites(id) ON DELETE CASCADE
             )""")
         # Offline kuyruktan tekrar gönderimde aynı işlem iki kez günlüğe girmesin
-        conn.execute("CREATE UNIQUE INDEX IF NOT EXISTS ix_kolon_log_client "
-                     "ON kolon_log(site_id, client_id) WHERE client_id IS NOT NULL AND client_id != ''")
+        conn.execute("CREATE UNIQUE INDEX IF NOT EXISTS ix_harita_islemleri_client "
+                     "ON harita_islemleri(site_id, client_id) WHERE client_id IS NOT NULL AND client_id != ''")
     if 'makine_categories' not in tables:
         conn.execute('''
             CREATE TABLE makine_categories (
@@ -2712,7 +2727,7 @@ SEGMENT_MODULE = {
     'parameters': 'parametreler', 'issues': 'issues', 'meetings': 'meetings',
     'extra-works': 'extra_works', 'tutanak': 'tutanak', 'depo': 'depo',
     'photos': 'fotograf',
-    'kolon': 'kolon',
+    'harita': 'kolon',
     'daily-summary': 'rapor',
 }
 
@@ -6551,53 +6566,55 @@ def get_site_photo_image(sid, pid):
         return jsonify({'error': 'Fotoğraf bulunamadı'}), 404
     return send_file(io.BytesIO(row['photo']), mimetype=row['mime'] or 'image/jpeg')
 
-# ─── KOLON TAKİP (deneme modülü) ───────────────────────────────────────
-# Her kolonun saha durumu: bekliyor → delindi → hazır → betonlandı; revize
-# her aşamada yan işaret. Montaj modülünden BAĞIMSIZ: work_items /
+# ─── KOLON TAKİBİ v2: SAHA HARİTASI (deneme modülü) ───────────────────
+# Kareli defter: sütun = tracker yeri, satır = kolon sırası. Düzen yönetim
+# sayfasında (yalnız admin) çizilir; saha ekibi aynı harita üzerinde durum
+# işaretler. Durumlar: bekliyor → işaretlendi → delindi → hazır → betonlandı;
+# revize gerçek bir durumdur (yeniden delinip betonlanır) ve her girişte
+# kolonun revize_sayisi artar. Montaj modülünden bağımsız: work_items /
 # production_log'a yazılmaz, yalnızca karşılaştırma için okunur.
-KOLON_DURUMLAR = ('bekliyor', 'delindi', 'hazir', 'betonlandi')
-KOLON_MAX_TRACKER = 500
-KOLON_MAX_KOLON = 60
+HARITA_DURUMLAR = ('bekliyor', 'isaretlendi', 'delindi', 'hazir', 'betonlandi', 'revize')
+HARITA_MAX_AYAK = 60
+HARITA_MAX_KOORD = 2000
+HARITA_MAX_TRACKER = 8000
 
 
-def _kolon_tracker_adi(blok_ad, no, genislik):
-    return f'{blok_ad}-{str(no).zfill(genislik)}'
+class _HaritaHata(Exception):
+    def __init__(self, kod, mesaj, ek=None):
+        super().__init__(mesaj)
+        self.kod, self.mesaj, self.ek = kod, mesaj, (ek or {})
 
 
-def _kolon_ilerleme_sayisi(conn, sid, where, params):
-    """Koşula uyan kolonlardan kaçında ilerleme var (bekliyor dışı ya da revize).
-
-    İlerleme verisi olan yapı silinmesin/küçültülmesin diye kullanılır.
-    """
-    return conn.execute(
-        f"SELECT COUNT(*) c FROM kolonlar WHERE site_id=? AND {where} "
-        f"AND (durum != 'bekliyor' OR revize = 1)", (sid, *params)).fetchone()['c']
+def _harita_ilerleme_var(durum, revize_sayisi):
+    """Kolonda silinmesi veri kaybı olacak bir iz var mı."""
+    return durum != 'bekliyor' or (revize_sayisi or 0) > 0
 
 
-@app.route('/api/sites/<int:sid>/kolon', methods=['GET'])
-def get_kolon(sid):
-    conn = get_db()
-    bloklar = conn.execute(
-        'SELECT id, ad FROM kolon_bloklar WHERE site_id=? ORDER BY sira, id', (sid,)).fetchall()
-    trackerlar = conn.execute(
-        'SELECT id, blok_id, ad FROM kolon_trackerlar WHERE site_id=? ORDER BY sira, id',
-        (sid,)).fetchall()
-    # Kompakt biçim: [id, sıra, durum, revize, revize_notu] — 4000+ kolon için
-    # nesne yerine dizi, yanıt boyutu yarıya iniyor.
+def _harita_oku(conn, sid):
+    tipler = [{'id': r['id'], 'ad': r['ad'], 'ayak': r['ayak_sayisi'], 'renk': r['renk'] or ''}
+              for r in conn.execute('SELECT * FROM harita_tipleri WHERE site_id=? ORDER BY sira, id', (sid,))]
+    bolgeler = [{'id': r['id'], 'tur': r['tur'], 'ad': r['ad'], 'x': r['x'], 'y': r['y'],
+                 'w': r['w'], 'h': r['h'], 'etiketler': r['satir_etiketleri'] or ''}
+                for r in conn.execute('SELECT * FROM harita_bolgeleri WHERE site_id=? ORDER BY id', (sid,))]
+    # Kompakt kolon: [id, sıra, durum, revize_sayisi, revize_notu]
     kmap = {}
-    for k in conn.execute(
-            'SELECT id, tracker_id, sira, durum, revize, revize_notu FROM kolonlar '
-            'WHERE site_id=? ORDER BY tracker_id, sira', (sid,)):
+    for k in conn.execute('SELECT id, tracker_id, sira, durum, revize_sayisi, revize_notu '
+                          'FROM harita_kolonlari WHERE site_id=? ORDER BY tracker_id, sira', (sid,)):
         kmap.setdefault(k['tracker_id'], []).append(
-            [k['id'], k['sira'], k['durum'], k['revize'] or 0, k['revize_notu'] or ''])
-    tmap = {}
-    for t in trackerlar:
-        tmap.setdefault(t['blok_id'], []).append(
-            {'id': t['id'], 'ad': t['ad'], 'kolonlar': kmap.get(t['id'], [])})
+            [k['id'], k['sira'], k['durum'], k['revize_sayisi'] or 0, k['revize_notu'] or ''])
+    trackerlar = [{'id': r['id'], 'tip_id': r['tip_id'], 'no': r['no'] or '',
+                   'gx': r['gx'], 'gy': r['gy'], 'kolonlar': kmap.get(r['id'], [])}
+                  for r in conn.execute('SELECT * FROM harita_trackerlari WHERE site_id=? ORDER BY gx, gy', (sid,))]
+    return tipler, bolgeler, trackerlar
+
+
+@app.route('/api/sites/<int:sid>/harita', methods=['GET'])
+def get_harita(sid):
+    conn = get_db()
+    tipler, bolgeler, trackerlar = _harita_oku(conn, sid)
     bom = conn.execute(
         "SELECT COALESCE(SUM(planned_qty),0) s FROM bom_items WHERE site_id=? AND category='Piers'",
         (sid,)).fetchone()['s']
-    # Montaj karşılaştırması — salt okuma
     montaj = {}
     for w in conn.execute('SELECT item_name, planned_qty, actual_qty FROM work_items WHERE site_id=?', (sid,)):
         anahtar = norm_tr(w['item_name'] or '')
@@ -6605,7 +6622,7 @@ def get_kolon(sid):
             montaj[anahtar] = {'ad': w['item_name'], 'planlanan': w['planned_qty'] or 0,
                                'yapilan': w['actual_qty'] or 0}
     son = conn.execute(
-        'SELECT id, durum, revize, kolon_ids, created_at FROM kolon_log '
+        'SELECT id, durum, kolon_ids, zaman, created_at FROM harita_islemleri '
         'WHERE site_id=? AND geri_alindi=0 ORDER BY id DESC LIMIT 1', (sid,)).fetchone()
     conn.close()
     son_islem = None
@@ -6614,150 +6631,158 @@ def get_kolon(sid):
             adet = len(json.loads(son['kolon_ids'] or '[]'))
         except ValueError:
             adet = 0
-        son_islem = {'id': son['id'], 'durum': son['durum'], 'revize': son['revize'],
-                     'adet': adet, 'zaman': son['created_at']}
-    return jsonify({
-        'bloklar': [{'id': b['id'], 'ad': b['ad'], 'trackerlar': tmap.get(b['id'], [])} for b in bloklar],
-        'bom_kolon': int(bom or 0),
-        'montaj': montaj,
-        'son_islem': son_islem,
-    })
+        son_islem = {'id': son['id'], 'durum': son['durum'], 'adet': adet,
+                     'zaman': son['zaman'] or son['created_at']}
+    return jsonify({'tipler': tipler, 'bolgeler': bolgeler, 'trackerlar': trackerlar,
+                    'bom_kolon': int(bom or 0), 'montaj': montaj, 'son_islem': son_islem})
 
 
-@app.route('/api/sites/<int:sid>/kolon/blok', methods=['POST'])
-def add_kolon_blok(sid):
-    """Bir blok ve içindeki tracker/kolonları tek işlemde üretir."""
+@app.route('/api/sites/<int:sid>/harita', methods=['PUT'])
+def save_harita(sid):
+    """Editörün tüm düzenini kaydeder — yalnız admin.
+
+    Mevcut trackerlar id ile eşleşir (taşıma kolon durumunu korur), yeni
+    olanlar kolonlarıyla oluşur, düzende olmayanlar silinir. Hepsi tek işlem:
+    herhangi bir doğrulama başarısızsa hiçbir şey değişmez.
+    """
+    u = current_user()
+    if not u or not u['is_admin']:
+        return jsonify({'error': 'Harita düzenini yalnızca yönetici değiştirebilir'}), 403
     d = request.get_json(force=True, silent=True) or {}
-    ad = (d.get('ad') or '').strip()[:20]
-    try:
-        ts = int(d.get('tracker_sayisi') or 0)
-        ks = int(d.get('kolon_sayisi') or 0)
-        bas = int(d.get('baslangic_no') or 1)
-    except (TypeError, ValueError):
-        return jsonify({'error': 'Sayılar geçersiz'}), 400
-    if not ad:
-        return jsonify({'error': 'Blok adı gerekli'}), 400
-    if not (1 <= ts <= KOLON_MAX_TRACKER):
-        return jsonify({'error': f'Tracker sayısı 1–{KOLON_MAX_TRACKER} arası olmalı'}), 400
-    if not (1 <= ks <= KOLON_MAX_KOLON):
-        return jsonify({'error': f'Tracker başına kolon 1–{KOLON_MAX_KOLON} arası olmalı'}), 400
-    if bas < 0:
-        return jsonify({'error': 'Başlangıç numarası geçersiz'}), 400
-    conn = get_db()
-    if conn.execute('SELECT id FROM kolon_bloklar WHERE site_id=? AND ad=?', (sid, ad)).fetchone():
-        conn.close()
-        return jsonify({'error': f'"{ad}" adında bir blok zaten var'}), 409
-    try:
-        sira = conn.execute('SELECT COALESCE(MAX(sira),0)+1 FROM kolon_bloklar WHERE site_id=?',
-                            (sid,)).fetchone()[0]
-        bid = conn.execute('INSERT INTO kolon_bloklar (site_id, ad, sira) VALUES (?,?,?)',
-                           (sid, ad, sira)).lastrowid
-        genislik = max(2, len(str(bas + ts - 1)))
-        for i in range(ts):
-            tid = conn.execute(
-                'INSERT INTO kolon_trackerlar (site_id, blok_id, ad, sira, kolon_sayisi) VALUES (?,?,?,?,?)',
-                (sid, bid, _kolon_tracker_adi(ad, bas + i, genislik), i + 1, ks)).lastrowid
-            conn.executemany('INSERT INTO kolonlar (site_id, tracker_id, sira) VALUES (?,?,?)',
-                             [(sid, tid, k + 1) for k in range(ks)])
-        conn.commit()
-    except Exception as e:
-        conn.rollback()
-        conn.close()
-        return jsonify({'error': f'Blok oluşturulamadı: {e}'}), 500
-    conn.close()
-    return jsonify({'ok': True, 'blok_id': bid, 'tracker': ts, 'kolon': ts * ks})
+    tipler_in = d.get('tipler') or []
+    bolgeler_in = d.get('bolgeler') or []
+    trackerlar_in = d.get('trackerlar') or []
+    if len(trackerlar_in) > HARITA_MAX_TRACKER:
+        return jsonify({'error': f'En fazla {HARITA_MAX_TRACKER} tracker'}), 400
 
+    def tam(v, alt=0, ust=HARITA_MAX_KOORD):
+        v = int(v)
+        if v < alt or v > ust:
+            raise ValueError(v)
+        return v
 
-@app.route('/api/sites/<int:sid>/kolon/tracker/<int:tid>', methods=['PUT'])
-def update_kolon_tracker(sid, tid):
-    """Tracker adı / kolon sayısı. İlerlemesi olan kolon silinmez (409)."""
-    d = request.get_json(force=True, silent=True) or {}
     conn = get_db()
-    if not conn.execute('SELECT id FROM kolon_trackerlar WHERE id=? AND site_id=?', (tid, sid)).fetchone():
-        conn.close()
-        return jsonify({'error': 'Tracker bulunamadı'}), 404
+    silinecek = []
+    eklenen = guncellenen = 0
     try:
-        if 'ad' in d:
-            ad = (d.get('ad') or '').strip()[:30]
+        # ── 1) Tipler ─────────────────────────────────────────────
+        mevcut_tip = {r['id'] for r in conn.execute('SELECT id FROM harita_tipleri WHERE site_id=?', (sid,))}
+        tip_idmap, tip_ayak = {}, {}
+        for sira, t in enumerate(tipler_in):
+            ad = (t.get('ad') or '').strip()[:30]
             if not ad:
-                conn.close()
-                return jsonify({'error': 'Tracker adı boş olamaz'}), 400
-            conn.execute('UPDATE kolon_trackerlar SET ad=? WHERE id=?', (ad, tid))
-        if 'kolon_sayisi' in d:
-            try:
-                yeni = int(d.get('kolon_sayisi'))
-            except (TypeError, ValueError):
-                conn.close()
-                return jsonify({'error': 'Kolon sayısı geçersiz'}), 400
-            if not (1 <= yeni <= KOLON_MAX_KOLON):
-                conn.close()
-                return jsonify({'error': f'Kolon sayısı 1–{KOLON_MAX_KOLON} arası olmalı'}), 400
-            mevcut = conn.execute('SELECT COALESCE(MAX(sira),0) m FROM kolonlar WHERE tracker_id=?',
-                                  (tid,)).fetchone()['m']
-            if yeni > mevcut:
-                conn.executemany('INSERT INTO kolonlar (site_id, tracker_id, sira) VALUES (?,?,?)',
-                                 [(sid, tid, k) for k in range(mevcut + 1, yeni + 1)])
-            elif yeni < mevcut:
-                n = _kolon_ilerleme_sayisi(conn, sid, 'tracker_id=? AND sira>?', (tid, yeni))
-                if n:
-                    conn.rollback()
-                    conn.close()
-                    return jsonify({'error': f'Silinecek kolonlardan {n} tanesinde ilerleme var; '
-                                             f'önce bunları "Bekliyor"a alın'}), 409
-                conn.execute('DELETE FROM kolonlar WHERE tracker_id=? AND sira>?', (tid, yeni))
-            conn.execute('UPDATE kolon_trackerlar SET kolon_sayisi=? WHERE id=?', (yeni, tid))
+                raise _HaritaHata(400, 'Tracker tipinin adı boş olamaz')
+            ayak = tam(t.get('ayak'), 1, HARITA_MAX_AYAK)
+            renk = str(t.get('renk') or '')[:20]
+            tid = t.get('id')
+            if isinstance(tid, int) and tid in mevcut_tip:
+                conn.execute('UPDATE harita_tipleri SET ad=?, ayak_sayisi=?, renk=?, sira=? WHERE id=? AND site_id=?',
+                             (ad, ayak, renk, sira, tid, sid))
+                gid = tid
+            else:
+                gid = conn.execute('INSERT INTO harita_tipleri (site_id, ad, ayak_sayisi, renk, sira) VALUES (?,?,?,?,?)',
+                                   (sid, ad, ayak, renk, sira)).lastrowid
+            tip_idmap[str(tid)] = gid
+            tip_ayak[gid] = ayak
+
+        # ── 2) Trackerları doğrula, hücre çakışması ───────────────
+        giris, dolu, cakisma = [], {}, []
+        for tr in trackerlar_in:
+            anahtar = str(tr.get('tip_id'))
+            if anahtar not in tip_idmap:
+                raise _HaritaHata(400, 'Tanımsız bir tipe bağlı tracker var')
+            gid = tip_idmap[anahtar]
+            gx, gy = tam(tr.get('gx')), tam(tr.get('gy'))
+            ayak = tip_ayak[gid]
+            if gy + ayak - 1 > HARITA_MAX_KOORD:
+                raise _HaritaHata(400, 'Tracker harita sınırının dışına taşıyor')
+            no = str(tr.get('no') or '').strip()[:12]
+            giris.append({'id': tr.get('id'), 'tip_id': gid, 'gx': gx, 'gy': gy, 'no': no, 'ayak': ayak})
+            for yy in range(gy, gy + ayak):
+                if (gx, yy) in dolu:
+                    cakisma.append({'gx': gx, 'gy': yy, 'no': no, 'diger': dolu[(gx, yy)]})
+                else:
+                    dolu[(gx, yy)] = no or '?'
+        if cakisma:
+            raise _HaritaHata(409, f'{len(cakisma)} karede trackerlar üst üste geliyor',
+                              {'cakisma': cakisma[:50]})
+
+        # ── 3) Mevcut trackerlarla fark ───────────────────────────
+        mevcut = {r['id']: r for r in conn.execute('SELECT * FROM harita_trackerlari WHERE site_id=?', (sid,))}
+        ilerleme_son = {}      # tracker_id -> ilerlemesi olan en büyük sıra
+        for k in conn.execute('SELECT tracker_id, sira, durum, revize_sayisi FROM harita_kolonlari WHERE site_id=?', (sid,)):
+            if _harita_ilerleme_var(k['durum'], k['revize_sayisi']):
+                ilerleme_son[k['tracker_id']] = max(ilerleme_son.get(k['tracker_id'], -1), k['sira'])
+        kalan = {tr['id'] for tr in giris if isinstance(tr['id'], int) and tr['id'] in mevcut}
+        silinecek = [tid for tid in mevcut if tid not in kalan]
+        engelli = [(mevcut[tid]['no'] or f'#{tid}') for tid in silinecek if tid in ilerleme_son]
+        if engelli:
+            raise _HaritaHata(409, f'İşaretlenmiş kolonu olan {len(engelli)} tracker silinemez: '
+                                   f'{", ".join(engelli[:10])}')
+        for tid in silinecek:
+            conn.execute('DELETE FROM harita_kolonlari WHERE tracker_id=? AND site_id=?', (tid, sid))
+            conn.execute('DELETE FROM harita_trackerlari WHERE id=? AND site_id=?', (tid, sid))
+
+        for tr in giris:
+            if isinstance(tr['id'], int) and tr['id'] in mevcut:
+                tid = tr['id']
+                n_mevcut = conn.execute('SELECT COALESCE(MAX(sira),-1)+1 n FROM harita_kolonlari WHERE tracker_id=?',
+                                        (tid,)).fetchone()['n']
+                if tr['ayak'] < n_mevcut:
+                    if ilerleme_son.get(tid, -1) >= tr['ayak']:
+                        raise _HaritaHata(409, f'Tracker {tr["no"] or tid}: işaretlenmiş kolonlar kaldırılamaz, '
+                                               f'ayak sayısı azaltılamaz')
+                    conn.execute('DELETE FROM harita_kolonlari WHERE tracker_id=? AND sira>=?', (tid, tr['ayak']))
+                elif tr['ayak'] > n_mevcut:
+                    conn.executemany('INSERT INTO harita_kolonlari (site_id, tracker_id, sira) VALUES (?,?,?)',
+                                     [(sid, tid, k) for k in range(n_mevcut, tr['ayak'])])
+                conn.execute('UPDATE harita_trackerlari SET tip_id=?, no=?, gx=?, gy=? WHERE id=? AND site_id=?',
+                             (tr['tip_id'], tr['no'], tr['gx'], tr['gy'], tid, sid))
+                guncellenen += 1
+            else:
+                tid = conn.execute('INSERT INTO harita_trackerlari (site_id, tip_id, no, gx, gy) VALUES (?,?,?,?,?)',
+                                   (sid, tr['tip_id'], tr['no'], tr['gx'], tr['gy'])).lastrowid
+                conn.executemany('INSERT INTO harita_kolonlari (site_id, tracker_id, sira) VALUES (?,?,?)',
+                                 [(sid, tid, k) for k in range(tr['ayak'])])
+                eklenen += 1
+
+        # ── 4) Düzende olmayan tipler ─────────────────────────────
+        kullanilan = set(tip_idmap.values())
+        for eski in mevcut_tip - kullanilan:
+            if conn.execute('SELECT 1 FROM harita_trackerlari WHERE tip_id=? LIMIT 1', (eski,)).fetchone():
+                raise _HaritaHata(400, 'Kullanılan bir tracker tipi silinemez')
+            conn.execute('DELETE FROM harita_tipleri WHERE id=? AND site_id=?', (eski, sid))
+
+        # ── 5) Bölgeler (durum verisi yok, baştan yazılır) ────────
+        conn.execute('DELETE FROM harita_bolgeleri WHERE site_id=?', (sid,))
+        for b in bolgeler_in:
+            tur = b.get('tur') if b.get('tur') in ('blok', 'section') else 'section'
+            ad = (b.get('ad') or '').strip()[:40] or ('Blok' if tur == 'blok' else 'Section')
+            conn.execute(
+                'INSERT INTO harita_bolgeleri (site_id, tur, ad, x, y, w, h, satir_etiketleri) VALUES (?,?,?,?,?,?,?,?)',
+                (sid, tur, ad, tam(b.get('x')), tam(b.get('y')), tam(b.get('w'), 1), tam(b.get('h'), 1),
+                 str(b.get('etiketler') or '').strip()[:600]))
         conn.commit()
-    except Exception as e:
+    except _HaritaHata as e:
         conn.rollback()
         conn.close()
-        return jsonify({'error': str(e)}), 500
+        return jsonify({'error': e.mesaj, **e.ek}), e.kod
+    except (TypeError, ValueError):
+        conn.rollback()
+        conn.close()
+        return jsonify({'error': f'Harita verisi geçersiz (koordinatlar 0–{HARITA_MAX_KOORD}, '
+                                 f'ayak 1–{HARITA_MAX_AYAK} arası tam sayı olmalı)'}), 400
     conn.close()
-    return jsonify({'ok': True})
+    return jsonify({'ok': True, 'eklenen': eklenen, 'guncellenen': guncellenen, 'silinen': len(silinecek)})
 
 
-@app.route('/api/sites/<int:sid>/kolon/tracker/<int:tid>', methods=['DELETE'])
-def delete_kolon_tracker(sid, tid):
-    conn = get_db()
-    if not conn.execute('SELECT id FROM kolon_trackerlar WHERE id=? AND site_id=?', (tid, sid)).fetchone():
-        conn.close()
-        return jsonify({'error': 'Tracker bulunamadı'}), 404
-    n = _kolon_ilerleme_sayisi(conn, sid, 'tracker_id=?', (tid,))
-    if n:
-        conn.close()
-        return jsonify({'error': f"Bu tracker'da {n} kolonda ilerleme var; silinemez"}), 409
-    conn.execute('DELETE FROM kolonlar WHERE tracker_id=? AND site_id=?', (tid, sid))
-    conn.execute('DELETE FROM kolon_trackerlar WHERE id=? AND site_id=?', (tid, sid))
-    conn.commit()
-    conn.close()
-    return jsonify({'ok': True})
+@app.route('/api/sites/<int:sid>/harita/durum', methods=['POST'])
+def set_harita_durum(sid):
+    """Seçili kolonlara toplu durum atar.
 
-
-@app.route('/api/sites/<int:sid>/kolon/blok/<int:bid>', methods=['DELETE'])
-def delete_kolon_blok(sid, bid):
-    conn = get_db()
-    if not conn.execute('SELECT id FROM kolon_bloklar WHERE id=? AND site_id=?', (bid, sid)).fetchone():
-        conn.close()
-        return jsonify({'error': 'Blok bulunamadı'}), 404
-    alt = 'tracker_id IN (SELECT id FROM kolon_trackerlar WHERE blok_id=?)'
-    n = _kolon_ilerleme_sayisi(conn, sid, alt, (bid,))
-    if n:
-        conn.close()
-        return jsonify({'error': f'Bu blokta {n} kolonda ilerleme var; silinemez'}), 409
-    conn.execute(f'DELETE FROM kolonlar WHERE site_id=? AND {alt}', (sid, bid))
-    conn.execute('DELETE FROM kolon_trackerlar WHERE blok_id=? AND site_id=?', (bid, sid))
-    conn.execute('DELETE FROM kolon_bloklar WHERE id=? AND site_id=?', (bid, sid))
-    conn.commit()
-    conn.close()
-    return jsonify({'ok': True})
-
-
-@app.route('/api/sites/<int:sid>/kolon/durum', methods=['POST'])
-def set_kolon_durum(sid):
-    """Seçili kolonlara toplu durum ve/veya revize atar.
-
-    Atama doğası gereği idempotent; günlük satırı client_id ile çiftlenmez
-    (offline kuyruktan tekrar gönderim). Önceki değerler günlükte saklanır,
-    geri alma bunları kullanır.
+    Revizeye giren (önceden revizede olmayan) kolonun revize_sayisi artar;
+    zaten revizedeki kolonu tekrar işaretlemek sayacı şişirmez. Önceki
+    değerler günlüğe yazılır (geri al + ileride revize/delgi raporu).
     """
     d = request.get_json(force=True, silent=True) or {}
     try:
@@ -6769,24 +6794,17 @@ def set_kolon_durum(sid):
     if len(ids) > 10000:
         return jsonify({'error': 'Tek seferde en fazla 10.000 kolon işaretlenebilir'}), 400
     durum = d.get('durum')
-    revize = d.get('revize')
-    if durum is not None and durum not in KOLON_DURUMLAR:
+    if durum not in HARITA_DURUMLAR:
         return jsonify({'error': 'Geçersiz durum'}), 400
-    if revize is not None:
-        try:
-            revize = 1 if int(revize) else 0
-        except (TypeError, ValueError):
-            return jsonify({'error': 'Geçersiz revize değeri'}), 400
-    if durum is None and revize is None:
-        return jsonify({'error': 'Değişiklik belirtilmedi'}), 400
     notu = (d.get('revize_notu') or '').strip()[:300]
+    zaman = str(d.get('zaman') or '').strip()[:32] or datetime.now().strftime('%Y-%m-%d %H:%M:%S')
     cid = _client_id_al(d)
     u = current_user()
     uid = u['id'] if u else None
 
     conn = get_db()
     if cid:
-        var = conn.execute('SELECT id FROM kolon_log WHERE site_id=? AND client_id=?', (sid, cid)).fetchone()
+        var = conn.execute('SELECT id FROM harita_islemleri WHERE site_id=? AND client_id=?', (sid, cid)).fetchone()
         if var:
             conn.close()
             return jsonify({'ok': True, 'duplicate': True, 'log_id': var['id']})
@@ -6796,53 +6814,50 @@ def set_kolon_durum(sid):
         parca = ids[i:i + 500]
         q = ','.join('?' * len(parca))
         mevcut += conn.execute(
-            f'SELECT id, durum, revize, revize_notu FROM kolonlar WHERE site_id=? AND id IN ({q})',
+            f'SELECT id, durum, revize_sayisi, revize_notu FROM harita_kolonlari WHERE site_id=? AND id IN ({q})',
             (sid, *parca)).fetchall()
     if not mevcut:
         conn.close()
         return jsonify({'error': 'Kolon bulunamadı'}), 404
 
-    onceki = {str(k['id']): [k['durum'], k['revize'] or 0, k['revize_notu'] or ''] for k in mevcut}
+    onceki = {str(k['id']): [k['durum'], k['revize_sayisi'] or 0, k['revize_notu'] or ''] for k in mevcut}
     gecerli = [k['id'] for k in mevcut]
     simdi = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
     try:
         for i in range(0, len(gecerli), 500):
             parca = gecerli[i:i + 500]
             q = ','.join('?' * len(parca))
-            if durum is not None:
-                conn.execute(f'UPDATE kolonlar SET durum=?, updated_at=?, updated_by=? '
+            if durum == 'revize':
+                # SET ifadeleri eski satır değerleriyle hesaplanır
+                conn.execute(
+                    f"UPDATE harita_kolonlari SET "
+                    f"revize_sayisi = revize_sayisi + CASE WHEN durum='revize' THEN 0 ELSE 1 END, "
+                    f"revize_notu = CASE WHEN ?<>'' THEN ? ELSE revize_notu END, "
+                    f"durum='revize', updated_at=?, updated_by=? WHERE site_id=? AND id IN ({q})",
+                    (notu, notu, simdi, uid, sid, *parca))
+            else:
+                conn.execute(f'UPDATE harita_kolonlari SET durum=?, updated_at=?, updated_by=? '
                              f'WHERE site_id=? AND id IN ({q})', (durum, simdi, uid, sid, *parca))
-            if revize == 1:
-                # Yeni not boşsa mevcut not korunur
-                conn.execute(f"UPDATE kolonlar SET revize=1, "
-                             f"revize_notu=CASE WHEN ?<>'' THEN ? ELSE revize_notu END, "
-                             f"updated_at=?, updated_by=? WHERE site_id=? AND id IN ({q})",
-                             (notu, notu, simdi, uid, sid, *parca))
-            elif revize == 0:
-                conn.execute(f"UPDATE kolonlar SET revize=0, revize_notu='', updated_at=?, updated_by=? "
-                             f"WHERE site_id=? AND id IN ({q})", (simdi, uid, sid, *parca))
         log_id = conn.execute(
-            'INSERT INTO kolon_log (site_id, client_id, durum, revize, kolon_ids, onceki, user_id) '
-            'VALUES (?,?,?,?,?,?,?)',
-            (sid, cid, durum, revize, json.dumps(gecerli), json.dumps(onceki), uid)).lastrowid
+            'INSERT INTO harita_islemleri (site_id, client_id, durum, kolon_ids, onceki, revize_notu, zaman, user_id) '
+            'VALUES (?,?,?,?,?,?,?,?)',
+            (sid, cid, durum, json.dumps(gecerli), json.dumps(onceki), notu, zaman, uid)).lastrowid
         conn.commit()
     except sqlite3.IntegrityError:
-        # Aynı client_id ile eşzamanlı ikinci istek — ilki kazandı
         conn.rollback()
-        var = conn.execute('SELECT id FROM kolon_log WHERE site_id=? AND client_id=?', (sid, cid)).fetchone()
+        var = conn.execute('SELECT id FROM harita_islemleri WHERE site_id=? AND client_id=?', (sid, cid)).fetchone()
         conn.close()
         return jsonify({'ok': True, 'duplicate': True, 'log_id': var['id'] if var else None})
     conn.close()
     return jsonify({'ok': True, 'guncellenen': len(gecerli), 'log_id': log_id})
 
 
-@app.route('/api/sites/<int:sid>/kolon/geri-al', methods=['POST'])
-def undo_kolon_durum(sid):
-    """Bir toplu işlemi önceki değerlerle geri alır.
+@app.route('/api/sites/<int:sid>/harita/geri-al', methods=['POST'])
+def undo_harita_durum(sid):
+    """Bir toplu işlemi önceki değerlerle (durum, revize sayısı, not) geri alır.
 
-    Belirli bir log_id hedeflenir ('son işlem' değil): istek tekrarlanırsa
-    başka bir işlem geri alınmasın. O kolonlarda sonradan başka değişiklik
-    yapıldıysa reddedilir — daha yeni işi ezmemek için.
+    Belirli log_id hedeflenir; istek tekrarlanırsa başka işlem geri alınmaz.
+    Sonrasında aynı kolonlarda başka işlem yapıldıysa reddedilir.
     """
     d = request.get_json(force=True, silent=True) or {}
     try:
@@ -6852,7 +6867,7 @@ def undo_kolon_durum(sid):
     u = current_user()
     uid = u['id'] if u else None
     conn = get_db()
-    log = conn.execute('SELECT * FROM kolon_log WHERE id=? AND site_id=?', (log_id, sid)).fetchone()
+    log = conn.execute('SELECT * FROM harita_islemleri WHERE id=? AND site_id=?', (log_id, sid)).fetchone()
     if not log:
         conn.close()
         return jsonify({'error': 'İşlem bulunamadı'}), 404
@@ -6865,7 +6880,7 @@ def undo_kolon_durum(sid):
     except ValueError:
         conn.close()
         return jsonify({'error': 'İşlem kaydı okunamadı'}), 500
-    for sonraki in conn.execute('SELECT kolon_ids FROM kolon_log WHERE site_id=? AND id>? AND geri_alindi=0',
+    for sonraki in conn.execute('SELECT kolon_ids FROM harita_islemleri WHERE site_id=? AND id>? AND geri_alindi=0',
                                 (sid, log_id)).fetchall():
         try:
             cakisma = ids & set(json.loads(sonraki['kolon_ids'] or '[]'))
@@ -6878,10 +6893,10 @@ def undo_kolon_durum(sid):
     simdi = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
     try:
         for kid, deger in onceki.items():
-            dur, rev, notu = (list(deger) + ['bekliyor', 0, ''])[:3]
-            conn.execute('UPDATE kolonlar SET durum=?, revize=?, revize_notu=?, updated_at=?, updated_by=? '
-                         'WHERE id=? AND site_id=?', (dur, rev, notu, simdi, uid, int(kid), sid))
-        conn.execute('UPDATE kolon_log SET geri_alindi=1 WHERE id=?', (log_id,))
+            dur, rsay, notu = (list(deger) + ['bekliyor', 0, ''])[:3]
+            conn.execute('UPDATE harita_kolonlari SET durum=?, revize_sayisi=?, revize_notu=?, updated_at=?, '
+                         'updated_by=? WHERE id=? AND site_id=?', (dur, rsay, notu, simdi, uid, int(kid), sid))
+        conn.execute('UPDATE harita_islemleri SET geri_alindi=1 WHERE id=?', (log_id,))
         conn.commit()
     except Exception as e:
         conn.rollback()

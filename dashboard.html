@@ -615,60 +615,27 @@ input:-webkit-autofill,input:-webkit-autofill:hover,input:-webkit-autofill:focus
 .disk-durum.kritik .disk-dolu{background:#f59e0b}
 .disk-uyari{font-size:0.72rem;color:#f59e0b;margin-top:6px;line-height:1.45}
 
-/* ── KOLON TAKİBİ (deneme) ─────────────────────────────────────────── */
-.kln-ust{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;margin-bottom:12px}
+/* ── KOLON TAKİBİ: SAHA HARİTASI (deneme) ────────────────────────── */
+.kln-ust{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px;margin-bottom:12px}
 .kln-kart{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-sm);padding:10px 12px;min-width:0}
+.kln-kart.vurgu{border-color:rgba(59,130,246,0.55);background:linear-gradient(180deg,rgba(59,130,246,0.14),var(--surface))}
 .kln-kart-et{font-size:0.68rem;color:var(--muted);display:flex;align-items:center;gap:5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.kln-kart-deger{font-family:'Space Grotesk',sans-serif;font-size:1.25rem;font-weight:700;color:var(--text);margin-top:2px;font-variant-numeric:tabular-nums}
-.kln-kart-alt{font-size:0.72rem;color:var(--muted);font-weight:500}
-.kln-mini-bar{height:4px;border-radius:2px;background:var(--surface2);margin-top:6px;overflow:hidden}
-.kln-mini-bar > div{height:100%;background:var(--primary)}
-.kln-nokta{display:inline-block;width:9px;height:9px;border-radius:2px;flex-shrink:0}
-.kln-nokta-rev{background:transparent;box-shadow:inset 0 0 0 2px #ef4444}
-.kln-vurgu{display:flex;align-items:center;gap:10px;padding:10px 14px;margin-bottom:10px;border-radius:var(--radius-sm);background:rgba(245,158,11,0.10);border:1px solid rgba(245,158,11,0.35);color:#fbbf24;font-size:0.84rem;flex-wrap:wrap}
-.kln-vurgu > span{flex:1;color:var(--text);min-width:160px}
-.kln-vurgu > i{font-size:1.1rem}
+.kln-kart-deger{font-family:'Space Grotesk',sans-serif;font-size:1.25rem;font-weight:700;color:var(--text);margin-top:2px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.kln-kart-alt{font-size:0.68rem;color:var(--muted);font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kln-nokta{display:inline-block;width:9px;height:9px;border-radius:2px;flex-shrink:0;font-style:normal}
+.kln-nokta-rev{background:transparent;box-shadow:inset 0 0 0 2px #ef4444;border-radius:50%}
 .kln-karsilastir{display:flex;gap:10px;padding:10px 14px;margin-bottom:12px;border-radius:var(--radius-sm);background:var(--surface);border:1px dashed var(--border);font-size:0.78rem;color:var(--text2)}
 .kln-karsilastir > i{font-size:1.1rem;color:var(--muted);margin-top:1px;flex-shrink:0}
 .kln-kar-bas{font-weight:700;color:var(--text);margin-bottom:3px;font-size:0.8rem}
 .kln-kar-satir{line-height:1.6}
 .kln-kar-not{font-size:0.7rem;color:var(--muted);margin-top:3px}
-.kln-arac{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px}
-.kln-arac select{min-width:130px;max-width:100%}
-.kln-filtre{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
+.kln-arac{display:flex;align-items:flex-start;gap:8px;flex-wrap:wrap;margin-bottom:8px}
+.kln-arac-sag{display:flex;gap:6px;flex-wrap:wrap;margin-left:auto}
+.kln-filtre{display:flex;gap:6px;flex-wrap:wrap;flex:1;min-width:0}
 .kln-chip{display:inline-flex;align-items:center;gap:6px;padding:6px 10px;border-radius:999px;border:1px solid var(--border);background:var(--surface);color:var(--text2);font-size:0.75rem;font-family:inherit;cursor:pointer}
 .kln-chip span{color:var(--muted);font-variant-numeric:tabular-nums}
 .kln-chip.aktif{border-color:var(--primary);background:rgba(59,130,246,0.14);color:var(--text)}
 .kln-q-uyari{font-size:0.75rem;color:#fbbf24;margin-bottom:8px;display:flex;gap:6px;align-items:center}
-.kln-harita{display:flex;flex-direction:column;gap:8px}
-.kln-blok{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-sm);overflow:hidden}
-.kln-blok-bas{display:flex;align-items:center;gap:10px;padding:10px 12px;cursor:pointer;user-select:none;flex-wrap:wrap}
-.kln-blok-bas:hover{background:var(--surface2)}
-.kln-blok-ad{font-weight:700;color:var(--text);font-size:0.9rem}
-.kln-blok-bilgi{font-size:0.72rem;color:var(--muted)}
-.kln-blok-yigin{flex:1;min-width:80px;height:6px;border-radius:3px;background:#334155;display:flex;overflow:hidden}
-.kln-blok-yigin i{display:block;height:100%}
-.kln-blok-pct{font-size:0.72rem;color:var(--text2);font-variant-numeric:tabular-nums;white-space:nowrap}
-.kln-blok-btn{background:none;border:1px solid var(--border);color:var(--text2);border-radius:6px;padding:4px 9px;font-size:0.72rem;cursor:pointer;font-family:inherit}
-.kln-blok-btn:hover{color:var(--text);border-color:var(--primary)}
-.kln-blok-govde{padding:6px 12px 12px;display:flex;flex-direction:column;gap:5px;border-top:1px solid var(--border2)}
-.kln-tr{display:flex;align-items:center;gap:8px;min-width:0}
-.kln-tr-ad{flex:0 0 64px;text-align:left;background:none;border:none;color:var(--text2);font-family:'Space Grotesk',monospace;font-size:0.74rem;font-weight:600;padding:6px 2px;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.kln-tr-ad:hover:not(:disabled){color:var(--primary)}
-.kln-tr-ad:disabled{cursor:default}
-.kln-cells{flex:1;display:flex;flex-wrap:wrap;gap:3px;min-width:0}
-.kln-c{display:block;width:18px;height:18px;border-radius:4px;cursor:pointer;transition:transform .08s,opacity .15s;box-sizing:border-box;font-style:normal}
-.kln-c:hover{transform:scale(1.15)}
-.kln-bekliyor{background:#334155}
-.kln-delindi{background:#f59e0b}
-.kln-hazir{background:#3b82f6}
-.kln-betonlandi{background:#10b981}
-.kln-c.kln-rev{box-shadow:inset 0 0 0 2px #ef4444}
-.kln-c.kln-sonuk{opacity:.16}
-.kln-c.kln-sec{outline:2px solid #fff;outline-offset:1px}
-.kln-c.kln-q{background-image:repeating-linear-gradient(45deg,rgba(0,0,0,.28) 0 3px,transparent 3px 6px)}
-.kln-tr-men{background:none;border:none;color:var(--muted);cursor:pointer;padding:4px;font-size:1rem;flex-shrink:0}
-.kln-tr-men:hover{color:var(--text)}
 .kln-ipucu{font-size:0.72rem;color:var(--muted);margin-top:10px;line-height:1.5}
 .kln-bar{position:sticky;bottom:10px;z-index:30;margin-top:12px;display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 12px;border-radius:12px;background:var(--surface2);border:1px solid var(--primary);box-shadow:0 10px 30px rgba(0,0,0,.5)}
 .kln-bar[hidden]{display:none}
@@ -681,18 +648,77 @@ input:-webkit-autofill,input:-webkit-autofill:hover,input:-webkit-autofill:focus
 .kln-bos > i{font-size:2.2rem;opacity:.4;display:block;margin-bottom:10px}
 .kln-bos-bas{font-weight:700;color:var(--text);font-size:1rem;margin-bottom:6px}
 .kln-bos-acik{font-size:0.82rem;color:var(--muted);line-height:1.6;margin-bottom:16px;max-width:460px;margin-left:auto;margin-right:auto}
-.kln-onizle{font-size:0.8rem;color:var(--text2);background:var(--surface2);border:1px solid var(--border);border-radius:var(--radius-sm);padding:9px 12px;margin:4px 0 8px;line-height:1.6}
-.kln-onizle:empty{display:none}
-@media(max-width:900px){.kln-ust{grid-template-columns:repeat(3,1fr)}}
+.kln-tablo-kap{overflow-x:auto;margin-top:12px;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--surface)}
+.kln-tablo{width:100%;border-collapse:collapse;font-size:0.76rem;min-width:640px}
+.kln-tablo th{text-align:left;font-weight:600;color:var(--muted);padding:8px 10px;border-bottom:1px solid var(--border);white-space:nowrap;font-size:0.7rem}
+.kln-tablo td{padding:8px 10px;border-bottom:1px solid var(--border2);color:var(--text);white-space:nowrap}
+.kln-tablo tbody tr{cursor:pointer}
+.kln-tablo tbody tr:hover{background:var(--surface2)}
+.kln-tablo tbody tr:last-child td{border-bottom:none}
+.kln-tablo .num{text-align:right;font-variant-numeric:tabular-nums}
+.kln-tablo td.alt{padding-left:26px;color:var(--text2)}
+.kln-sifir{color:var(--muted)}
+/* Harita tuvali (saha + düzen kipleri ortak) */
+.hrt-kutu{position:relative;border:1px solid var(--border);border-radius:var(--radius-sm);background:#0a1624;overflow:hidden}
+.hrt-tuval{position:relative;height:min(62vh,640px);min-height:300px;touch-action:none;overflow:hidden}
+.hrt-cv{display:block;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.hrt-arac{position:absolute;top:8px;right:8px;z-index:2;display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;max-width:calc(100% - 16px)}
+.hrt-dugme{min-width:36px;height:36px;padding:0 10px;display:inline-flex;align-items:center;justify-content:center;gap:5px;border-radius:8px;border:1px solid var(--border);background:rgba(19,32,51,0.94);color:var(--text);font-family:inherit;font-size:0.78rem;font-weight:600;cursor:pointer;white-space:nowrap}
+.hrt-dugme:hover{border-color:var(--primary)}
+.hrt-dugme.aktif{background:var(--primary);border-color:var(--primary);color:#fff}
+.hrt-dugme i{font-size:1rem}
+.hrt-grup{display:inline-flex;border-radius:8px;overflow:hidden;border:1px solid var(--border)}
+.hrt-grup .hrt-dugme{border:none;border-radius:0}
+.hrt-bilgi{padding:8px 12px;font-size:0.76rem;color:var(--text2);border-top:1px solid var(--border2);min-height:36px;line-height:1.55;background:var(--surface)}
+.hrt-bilgi b{color:var(--text)}
+/* Harita düzen editörü (Yönetim · admin) */
+body.hed-acik{overflow:hidden}
+.hed{position:fixed;inset:0;z-index:150;background:var(--bg);display:flex;flex-direction:column}
+.hed[hidden]{display:none}
+.hed-ust{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 12px;border-bottom:1px solid var(--border);background:var(--surface)}
+.hed-baslik{font-family:'Space Grotesk',sans-serif;font-weight:700;color:var(--text);font-size:0.92rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:280px;display:flex;align-items:center;gap:6px}
+.hed-araclar{display:flex;gap:4px;flex-wrap:wrap}
+.hed-sag{margin-left:auto;display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.hed-kirli{font-size:0.72rem;color:#fbbf24;white-space:nowrap}
+.hed-govde{flex:1;display:flex;min-height:0}
+.hed-panel{width:300px;flex-shrink:0;overflow-y:auto;border-right:1px solid var(--border);background:var(--surface);padding:12px;display:flex;flex-direction:column;gap:16px}
+.hed-tuval{flex:1;position:relative;min-width:0;min-height:0;background:#0a1624;touch-action:none;overflow:hidden}
+.hed-alt{padding:6px 12px;font-size:0.72rem;color:var(--text2);border-top:1px solid var(--border);background:var(--surface);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hed-bolum{display:flex;flex-direction:column;gap:6px}
+.hed-bolum-bas{font-size:0.68rem;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.06em}
+.hed-tip{display:grid;grid-template-columns:14px minmax(0,1fr) 54px auto auto;gap:6px;align-items:center;padding:5px 6px;border-radius:8px;border:1px solid transparent;cursor:pointer}
+.hed-tip:hover{background:var(--surface2)}
+.hed-tip.aktif{border-color:var(--primary);background:var(--primary-dim)}
+.hed-panel input[type=text],.hed-panel input[type=number],.hed-panel select{padding:6px 8px;font-size:0.8rem}
+.hed-renk{width:14px;height:14px;border-radius:3px}
+.hed-tip-n{font-size:0.7rem;color:var(--muted);white-space:nowrap}
+.hed-sil{background:none;border:none;color:var(--muted);cursor:pointer;padding:4px;font-size:0.95rem}
+.hed-sil:hover{color:var(--danger)}
+.hed-satir{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.hed-satir label{margin:0}
+.hed-not{font-size:0.72rem;color:var(--muted);line-height:1.5}
+.hed-ozet{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.hed-ozet > div{background:var(--surface2);border-radius:6px;padding:6px 8px;display:flex;flex-direction:column}
+.hed-ozet span{font-size:0.66rem;color:var(--muted)}
+.hed-ozet b{font-family:'Space Grotesk',sans-serif;font-size:0.95rem;color:var(--text);font-variant-numeric:tabular-nums}
+@media(max-width:1100px){.kln-ust{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media(max-width:760px){
+  .hed-govde{flex-direction:column-reverse}
+  .hed-panel{width:auto;max-height:38vh;border-right:none;border-top:1px solid var(--border)}
+  .hed-baslik{max-width:100%;flex-basis:100%}
+  .hed-araclar .hrt-dugme span{display:none}
+  .hed-sag{margin-left:0}
+}
 @media(max-width:640px){
-  .kln-kart{padding:8px 10px}
-  .kln-kart-deger{font-size:1.05rem}
-  .kln-tr-ad{flex-basis:52px;font-size:0.7rem}
-  .kln-c{width:20px;height:20px}
+  .kln-ust{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+  .kln-kart{padding:8px 9px}
+  .kln-kart-deger{font-size:1.02rem}
   .kln-bar{bottom:6px}
   .kln-bar-btns{margin-left:0;width:100%}
   .kln-btn{flex:1 1 30%;padding:11px 6px}
   .kln-karsilastir{font-size:0.74rem}
+  .kln-arac-sag{margin-left:0}
+  .hrt-tuval{height:58vh}
 }
 
 /* ── MODALS ── */
@@ -1653,6 +1679,22 @@ input:-webkit-autofill,input:-webkit-autofill:hover,input:-webkit-autofill:focus
     </div>
 
     <div class="form-card" style="margin-top:18px">
+      <div class="form-title" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+        <span><i class="ph ph-map-trifold"></i> Saha Haritası</span>
+        <span style="font-size:0.66rem;color:#f59e0b;font-weight:700">DENEME</span>
+      </div>
+      <div style="font-size:0.78rem;color:var(--muted);margin-bottom:12px;line-height:1.55">
+        Kolon Takibi için sahanın kareli haritası: tracker tiplerini (ör. 15 / 12 / 8 ayaklı) tanımlayın,
+        yerleştirin, blok ve section dikdörtgenlerini çizin. Saha ekibi kolon durumlarını bu harita üzerinde işaretler.
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+        <select id="haritaSahaSec" style="width:auto;min-width:180px;max-width:100%" onchange="haritaAdminOzet()"></select>
+        <button class="btn-primary btn-sm" onclick="haritaEditorAc()"><i class="ph ph-pencil-simple"></i> Haritayı düzenle</button>
+      </div>
+      <div id="haritaSahaOzet" style="font-size:0.76rem;color:var(--text2);margin-top:10px"></div>
+    </div>
+
+    <div class="form-card" style="margin-top:18px">
       <div class="form-title" style="display:flex;align-items:center;justify-content:space-between">
         <span><i class="ph ph-users-three"></i> Kullanıcılar &amp; Yetkiler</span>
         <button class="btn-primary btn-sm" onclick="openUserModal()"><i class="ph ph-user-plus"></i> Kullanıcı Ekle</button>
@@ -1682,67 +1724,63 @@ input:-webkit-autofill,input:-webkit-autofill:hover,input:-webkit-autofill:focus
 
 </main>
 
-<!-- ── MODAL: KOLON TAKİBİ — BLOK EKLE ── -->
-<div class="modal-overlay" id="modalKolonBlok">
+<!-- ── MODAL: HARİTA — BLOK / SECTION ── -->
+<div class="modal-overlay" id="modalHaritaBolge">
   <div class="modal">
     <div class="modal-title">
-      <i class="ph ph-squares-four"></i> Blok Ekle
-      <button class="modal-close" onclick="closeModal('modalKolonBlok')"><i class="ph ph-x"></i></button>
+      <i class="ph ph-selection"></i> <span id="hbBaslik">Bölge</span>
+      <button class="modal-close" onclick="closeModal('modalHaritaBolge')"><i class="ph ph-x"></i></button>
     </div>
+    <input type="hidden" id="hbId">
     <div class="form-row">
       <div class="form-group">
-        <label>Blok adı *</label>
-        <input type="text" id="klnBlokAd" placeholder="A" maxlength="20" oninput="kolonBlokOnizle()">
+        <label>Tür</label>
+        <select id="hbTur"><option value="blok">Blok</option><option value="section">Section</option></select>
       </div>
       <div class="form-group">
-        <label>Tracker no başlangıcı</label>
-        <input type="number" id="klnBaslangic" value="1" min="0" oninput="kolonBlokOnizle()">
+        <label>Ad</label>
+        <input type="text" id="hbAd" maxlength="40" placeholder="Block 1/1">
       </div>
     </div>
-    <div class="form-row">
-      <div class="form-group">
-        <label>Tracker sayısı *</label>
-        <input type="number" id="klnTrackerSay" min="1" max="500" placeholder="40" oninput="kolonBlokOnizle()">
-      </div>
-      <div class="form-group">
-        <label>Tracker başına kolon *</label>
-        <input type="number" id="klnKolonSay" min="1" max="60" placeholder="13" oninput="kolonBlokOnizle()">
-      </div>
+    <div class="form-group">
+      <label>Satır etiketleri <span style="font-weight:400;color:var(--muted)">(isteğe bağlı)</span></label>
+      <input type="text" id="hbEtiket" maxlength="600" placeholder="Boş bırakılırsa A, B, C…">
+      <div class="hed-not" style="margin-top:5px">Kolon harfleri bölgenin üst satırından başlar. Çizimdeki sıra farklıysa virgülle yazın, örn. <b>A,B,C,D,E,F,G,H,A,J,K,L,M,N</b></div>
     </div>
-    <div class="kln-onizle" id="klnOnizle"></div>
-    <div style="font-size:0.72rem;color:var(--muted)">Kolon sayısı farklı olan tracker'ları sonradan tek tek düzenleyebilirsiniz.</div>
+    <div id="hbBilgi" class="hed-not" style="margin-bottom:8px"></div>
     <div class="modal-footer">
-      <button class="btn-ghost" onclick="closeModal('modalKolonBlok')">İptal</button>
-      <button class="btn-primary" id="klnBlokKaydet" onclick="kolonBlokKaydet()">Oluştur</button>
+      <button class="btn-danger btn-sm" id="hbSil" style="margin-right:auto" onclick="hedBolgeModalSil()">Sil</button>
+      <button class="btn-ghost" onclick="closeModal('modalHaritaBolge')">İptal</button>
+      <button class="btn-primary" onclick="hedBolgeModalKaydet()">Kaydet</button>
     </div>
   </div>
 </div>
 
-<!-- ── MODAL: KOLON TAKİBİ — TRACKER DÜZENLE ── -->
-<div class="modal-overlay" id="modalKolonTracker">
-  <div class="modal">
-    <div class="modal-title">
-      <i class="ph ph-rows"></i> Tracker Düzenle
-      <button class="modal-close" onclick="closeModal('modalKolonTracker')"><i class="ph ph-x"></i></button>
+<!-- ── KOLON TAKİBİ: HARİTA DÜZEN EDİTÖRÜ (yalnız admin) ── -->
+<div id="haritaEditor" class="hed" hidden>
+  <div class="hed-ust">
+    <div class="hed-baslik"><i class="ph ph-map-trifold"></i> <span id="hedSahaAd">—</span></div>
+    <div class="hed-araclar">
+      <button class="hrt-dugme" data-arac="sec" onclick="hedAracSec('sec')" title="Seç / taşı — sürükle: taşı ya da alan seç"><i class="ph ph-cursor"></i><span>Seç</span></button>
+      <button class="hrt-dugme" data-arac="tracker" onclick="hedAracSec('tracker')" title="Tracker yerleştir — yatay sürükle: yan yana sıra"><i class="ph ph-columns"></i><span>Tracker</span></button>
+      <button class="hrt-dugme" data-arac="bolge" onclick="hedAracSec('bolge')" title="Blok / Section çiz"><i class="ph ph-selection"></i><span>Bölge</span></button>
+      <button class="hrt-dugme" data-arac="sil" onclick="hedAracSec('sil')" title="Sil — sürükle: alandakileri sil"><i class="ph ph-eraser"></i><span>Sil</span></button>
+      <button class="hrt-dugme" data-arac="kaydir" onclick="hedAracSec('kaydir')" title="Kaydır"><i class="ph ph-hand"></i><span>Kaydır</span></button>
     </div>
-    <input type="hidden" id="klnTrId">
-    <div class="form-row">
-      <div class="form-group">
-        <label>Tracker adı</label>
-        <input type="text" id="klnTrAd" maxlength="30">
-      </div>
-      <div class="form-group">
-        <label>Kolon sayısı</label>
-        <input type="number" id="klnTrKolon" min="1" max="60">
-      </div>
-    </div>
-    <div id="klnTrBilgi" style="font-size:0.74rem;color:var(--muted);margin-bottom:8px"></div>
-    <div class="modal-footer">
-      <button class="btn-danger btn-sm" style="margin-right:auto" onclick="kolonTrackerSil()">Sil</button>
-      <button class="btn-ghost" onclick="closeModal('modalKolonTracker')">İptal</button>
-      <button class="btn-primary" onclick="kolonTrackerKaydet()">Kaydet</button>
+    <div class="hed-sag">
+      <span class="hed-kirli" id="hedKirli"></span>
+      <button class="hrt-dugme" onclick="hedGeriAl()" title="Geri al (Ctrl+Z)"><i class="ph ph-arrow-counter-clockwise"></i></button>
+      <button class="hrt-dugme" onclick="hedYinele()" title="Yinele (Ctrl+Y)"><i class="ph ph-arrow-clockwise"></i></button>
+      <button class="hrt-dugme" onclick="hedSigdir()" title="Haritayı sığdır"><i class="ph ph-corners-out"></i></button>
+      <button class="btn-primary btn-sm" id="hedKaydetBtn" onclick="hedKaydet()"><i class="ph ph-floppy-disk"></i> Kaydet</button>
+      <button class="btn-ghost btn-sm" onclick="hedKapat()">Kapat</button>
     </div>
   </div>
+  <div class="hed-govde">
+    <aside class="hed-panel" id="hedPanel"></aside>
+    <div class="hed-tuval" id="hedTuval"></div>
+  </div>
+  <div class="hed-alt" id="hedAlt"></div>
 </div>
 
 <!-- ── MODAL: BEKLEYEN KAYITLAR ── -->
@@ -2683,7 +2721,7 @@ input:-webkit-autofill,input:-webkit-autofill:hover,input:-webkit-autofill:focus
     <div class="module-row">
       <div class="module-row-info">
         <div class="module-row-label">Kolon Takibi <span style="font-size:0.66rem;color:#f59e0b;font-weight:700;margin-left:4px">DENEME</span></div>
-        <div class="module-row-desc">Kolon bazında delgi / beton durumu — blok ve tracker haritası, toplu işaretleme. Montaj sayılarını etkilemez.</div>
+        <div class="module-row-desc">Kolon bazında işaretleme / delgi / beton / revize durumu — Yönetim'de çizilen saha haritası üzerinde toplu işaretleme. Montaj sayılarını etkilemez.</div>
       </div>
       <label class="tog-wrap" style="margin-left:20px">
         <input type="checkbox" id="modKolonToggle" onchange="toggleModule('kolon')">
@@ -3406,7 +3444,7 @@ const OFFLINE_YAZILABILIR = [
   { re: /^\/api\/sites\/\d+\/beton\/entries(\/\d+)?$/,         etiket: 'Beton' },
   { re: /^\/api\/sites\/\d+\/depo\/items\/\d+\/transaction$/,  etiket: 'Depo hareketi' },
   { re: /^\/api\/sites\/\d+\/photos$/,                         etiket: 'Fotoğraf' },
-  { re: /^\/api\/sites\/\d+\/kolon\/durum$/,                    etiket: 'Kolon durumu' },
+  { re: /^\/api\/sites\/\d+\/harita\/durum$/,                   etiket: 'Kolon durumu' },
 ];
 
 function offlineYazilabilirMi(path) {
@@ -3570,11 +3608,11 @@ async function yerelUygula(path, body) {
       }
     }
     // ── Kolon durumu ──
-    else if (/\/kolon\/durum$/.test(yol)) {
-      const hedef = `/api/sites/${sid}/kolon`;
+    else if (/\/harita\/durum$/.test(yol)) {
+      const hedef = `/api/sites/${sid}/harita`;
       const c = await onbellektenOku(hedef);
-      if (c && Array.isArray(c.bloklar)) {
-        kolonVeriyeIsle(c, body.kolon_ids || [], body, true);
+      if (c && Array.isArray(c.trackerlar)) {
+        haritaVeriyeIsle(c, body.kolon_ids || [], body, true);
         await onbellegeYaz(hedef, c);
       }
     }
@@ -4199,6 +4237,7 @@ function renderDashboard() {
 async function loadDetail(siteId) {
   // Yüklenirken eski sekmeleri temizle (yetkisiz sekmenin bir an görünmesini önler)
   document.getElementById('detailTabs').innerHTML = '';
+  haritaTuvaliKapat();
   document.getElementById('tabContent').innerHTML = '<div class="loader">Yükleniyor…</div>';
   S.workItems = null; S.bom = []; S.shipments = []; S.reports = []; S.reportModuleOptions = []; S.puantaj = null;
   [S.site, S.bom, S.workItems, S.modules] = await Promise.all([
@@ -4234,6 +4273,7 @@ async function switchTab(tab) {
   // Yetki bariyeri: yetkisiz sekme (eski/kaçak buton tıklansa bile) yüklenmez
   if (!userCan(TAB_PERM[tab] || tab, 'view')) { toast('Bu modül için yetkiniz yok', 'error'); return; }
   // Parametreler sekmesinden çıkarken 3B panel render döngüsünü durdur
+  if (tab !== 'kolon') haritaTuvaliKapat();
   if (tab !== 'parameters' && S._panelViewer) {
     try { S._panelViewer.dispose(); } catch (e) {}
     S._panelViewer = null;
@@ -4365,7 +4405,7 @@ async function loadTabData(tab) {
     S.fotograflar = await api('GET', `/api/sites/${sid}/photos?date=${date}`);
     renderFotografTab();
   } else if (tab === 'kolon') {
-    S.kolon = await api('GET', `/api/sites/${sid}/kolon`);
+    S.harita = await api('GET', `/api/sites/${sid}/harita`);
     renderKolonTab();
   } else if (tab === 'reports') {
     const reportData = await api('GET', `/api/sites/${sid}/reports`);
@@ -10835,428 +10875,1686 @@ function yerelFotoUrl(p) {
   return _yerelFotoUrlCache.get(p.id);
 }
 
-// ══ KOLON TAKİBİ (deneme modülü) ══════════════════════════════════════
-// Her kolonun saha durumu: bekliyor → delindi → hazır → betonlandı; revize
-// her aşamada yan işaret. Sahada 4000 kolonu tek tek işaretlemek mümkün
-// değil; esas etkileşim tracker bazında TOPLU seçim.
-// Montaj modülünden bağımsız — Montaj sayılarına yazılmaz.
+// ══ KOLON TAKİBİ v2: SAHA HARİTASI (deneme modülü) ════════════════════
+// Kareli defter: sütun = tracker yeri, satır = kolon sırası, trackerlar dikey.
+// Düzen Yönetim sayfasındaki editörde (yalnız admin) çizilir; saha ekibi aynı
+// harita üzerinde kolon durumu işaretler. Montaj modülünden bağımsız —
+// Montaj sayılarına yazılmaz. Tek canvas bileşeni iki kipte kullanılır.
 const KOLON_DURUM = {
-  bekliyor:   { etiket: 'Bekliyor',   renk: '#334155', zemin: 'rgba(100,116,139,0.20)' },
-  delindi:    { etiket: 'Delindi',    renk: '#f59e0b', zemin: 'rgba(245,158,11,0.18)'  },
-  hazir:      { etiket: 'Hazır',      renk: '#3b82f6', zemin: 'rgba(59,130,246,0.18)'  },
-  betonlandi: { etiket: 'Betonlandı', renk: '#10b981', zemin: 'rgba(16,185,129,0.18)'  },
+  bekliyor:    { etiket: 'Bekliyor',    renk: '#475569' },
+  isaretlendi: { etiket: 'İşaretlendi', renk: '#a855f7' },
+  delindi:     { etiket: 'Delindi',     renk: '#f59e0b' },
+  hazir:       { etiket: 'Hazır',       renk: '#3b82f6' },
+  betonlandi:  { etiket: 'Betonlandı',  renk: '#10b981' },
+  revize:      { etiket: 'Revize',      renk: '#ef4444' },
 };
-const KOLON_SIRA = ['bekliyor', 'delindi', 'hazir', 'betonlandi'];
+const KOLON_SIRA = ['bekliyor', 'isaretlendi', 'delindi', 'hazir', 'betonlandi', 'revize'];
+const HARITA_TIP_RENK = ['#38bdf8', '#34d399', '#fbbf24', '#c084fc', '#f472b6', '#2dd4bf', '#fb923c', '#a3e635'];
+const HARITA_MAX_KOORD = 2000;
+const sayiTR = n => Number(n || 0).toLocaleString('tr-TR');
 
-// Kolon dizisi: [id, sıra, durum, revize, revize_notu, gönderilmedi]
-function kolonVeriyeIsle(veri, ids, degisim, gonderilmedi) {
-  const set = new Set((ids || []).map(Number));
-  (veri?.bloklar || []).forEach(b => (b.trackerlar || []).forEach(t => (t.kolonlar || []).forEach(k => {
-    if (!set.has(k[0])) return;
-    if (degisim.durum) k[2] = degisim.durum;
-    if (degisim.revize === 1) { k[3] = 1; if (degisim.revize_notu) k[4] = degisim.revize_notu; }
-    if (degisim.revize === 0) { k[3] = 0; k[4] = ''; }
-    if (gonderilmedi) k[5] = 1;
-  })));
+// Harita doğrulama uyarısı (çakışma, boş seçim…). toast(..,'error') bir
+// YAZMA hatası sayılıp sonraki 2 sn'deki başarı mesajını yutuyor; buradaki
+// uyarılar yazma hatası değil, "Harita kaydedildi" gibi onaylar gizlenmemeli.
+function haritaUyari(msg) {
+  toast(msg, 'error');
+  _sonYazmaHatasi = 0;
 }
 
-function kolonToplamlar(veri) {
-  const t = { toplam: 0, bekliyor: 0, delindi: 0, hazir: 0, betonlandi: 0, revize: 0, gonderilmedi: 0 };
-  (veri?.bloklar || []).forEach(b => (b.trackerlar || []).forEach(tr => (tr.kolonlar || []).forEach(k => {
-    t.toplam++;
-    t[k[2]] = (t[k[2]] || 0) + 1;
-    if (k[3]) t.revize++;
-    if (k[5]) t.gonderilmedi++;
-  })));
-  return t;
+// Hücre anahtarı: koordinatlar 0–2000 → tek sayı (Map anahtarı olarak hızlı)
+const hKey = (x, y) => x * 4096 + y;
+
+function harfUret(i) {
+  let s = '';
+  i = Math.max(0, i);
+  do { s = String.fromCharCode(65 + (i % 26)) + s; i = Math.floor(i / 26) - 1; } while (i >= 0);
+  return s;
+}
+
+function bolgeIcinde(b, x, y) { return x >= b.x && x < b.x + b.w && y >= b.y && y < b.y + b.h; }
+
+function hucreDikdortgeni(c) {
+  return { x: Math.min(c.x0, c.x1), y: Math.min(c.y0, c.y1),
+           w: Math.abs(c.x1 - c.x0) + 1, h: Math.abs(c.y1 - c.y0) + 1 };
+}
+
+const _etiketOnbellek = new WeakMap();
+function etiketListesi(b) {
+  const kaynak = String(b.etiketler || '');
+  const c = _etiketOnbellek.get(b);
+  if (c && c.kaynak === kaynak) return c.liste;
+  const liste = kaynak ? kaynak.split(',').map(x => x.trim()) : [];
+  _etiketOnbellek.set(b, { kaynak, liste });
+  return liste;
+}
+
+// Hücrenin satır harfi: içinde bulunduğu section'ın (yoksa bloğun) üst
+// satırına göre. Hiçbir bölgede değilse tracker içindeki sıradan.
+function satirEtiketi(bolgeler, x, y, yedekSira) {
+  let hedef = null;
+  for (const b of bolgeler) {
+    if (!bolgeIcinde(b, x, y)) continue;
+    if (!hedef || (b.tur === 'section' && hedef.tur !== 'section') ||
+        (b.tur === hedef.tur && b.w * b.h < hedef.w * hedef.h)) hedef = b;
+  }
+  if (!hedef) return harfUret(yedekSira);
+  const i = y - hedef.y;
+  return etiketListesi(hedef)[i] || harfUret(i);
+}
+
+// ── Harita tuvali (ortak bileşen) ────────────────────────────────────
+// Dünya birimi = 1 hücre; ekran = dünya × olcek + ofset. Çizim ve
+// etkileşim geri çağrıları kullanan taraftan (saha / düzen) gelir.
+function haritaTuvali(kap, ayar) {
+  const cv = document.createElement('canvas');
+  cv.className = 'hrt-cv';
+  // Mutlak konum: tuvalin kendi boyutu kabı büyütüp küçültmesin (kap relative)
+  cv.style.position = 'absolute';
+  cv.style.left = '0';
+  cv.style.top = '0';
+  kap.appendChild(cv);
+  const ctx = cv.getContext('2d');
+  const MIN_O = 2, MAX_O = 90;
+  const g = { cv, ctx, olcek: 22, ox: 30, oy: 40, gen: 1, yuk: 1, dpr: 1,
+              kip: ayar.kip || 'sec', bosluk: false, _istek: 0 };
+
+  g.dunya = (sx, sy) => ({ x: (sx - g.ox) / g.olcek, y: (sy - g.oy) / g.olcek });
+  g.hucre = (sx, sy) => { const d = g.dunya(sx, sy); return { x: Math.floor(d.x), y: Math.floor(d.y) }; };
+  g.ekran = (wx, wy) => ({ x: wx * g.olcek + g.ox, y: wy * g.olcek + g.oy });
+  g.ciz = () => {
+    if (g._istek) return;
+    g._istek = requestAnimationFrame(() => {
+      g._istek = 0;
+      ctx.setTransform(g.dpr, 0, 0, g.dpr, 0, 0);
+      ctx.clearRect(0, 0, g.gen, g.yuk);
+      ayar.ciz(ctx, g);
+    });
+  };
+  const bildir = () => { if (ayar.gorunumDegisti) ayar.gorunumDegisti(g); };
+
+  function boyutla() {
+    const r = kap.getBoundingClientRect();
+    g.dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+    g.gen = Math.max(1, Math.round(r.width));
+    g.yuk = Math.max(1, Math.round(r.height));
+    cv.width = Math.round(g.gen * g.dpr);
+    cv.height = Math.round(g.yuk * g.dpr);
+    cv.style.width = g.gen + 'px';
+    cv.style.height = g.yuk + 'px';
+    g.ciz();
+  }
+  const ro = new ResizeObserver(boyutla);
+  ro.observe(kap);
+  boyutla();
+
+  g.yakinlas = (carpan, sx, sy) => {
+    const d = g.dunya(sx, sy);
+    g.olcek = Math.min(MAX_O, Math.max(MIN_O, g.olcek * carpan));
+    g.ox = sx - d.x * g.olcek;
+    g.oy = sy - d.y * g.olcek;
+    bildir();
+    g.ciz();
+  };
+  g.sigdir = sinir => {
+    if (!sinir) { g.olcek = 22; g.ox = 30; g.oy = 40; bildir(); g.ciz(); return; }
+    const pay = 28;
+    const w = Math.max(1, sinir.x1 - sinir.x0), h = Math.max(1, sinir.y1 - sinir.y0);
+    g.olcek = Math.min(40, Math.max(MIN_O, Math.min((g.gen - pay * 2) / w, (g.yuk - pay * 2) / h)));
+    g.ox = (g.gen - w * g.olcek) / 2 - sinir.x0 * g.olcek;
+    g.oy = (g.yuk - h * g.olcek) / 2 - sinir.y0 * g.olcek;
+    bildir();
+    g.ciz();
+  };
+  g.gorunumUygula = v => { g.olcek = v.olcek; g.ox = v.ox; g.oy = v.oy; g.ciz(); };
+
+  // ── İşaretçi olayları: fare, kalem ve dokunmatik tek yoldan ──
+  // Tek parmak: kipe göre seçim-sürükleme ya da kaydırma. İki parmak
+  // her zaman kaydır/yakınlaştır. Sağ/orta tuş ya da boşluk + sürükle kaydırır.
+  const parmaklar = new Map();
+  let jest = null;
+  const yerel = e => { const r = cv.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
+
+  cv.addEventListener('pointerdown', e => {
+    const p = yerel(e);
+    parmaklar.set(e.pointerId, p);
+    try { cv.setPointerCapture(e.pointerId); } catch (_) {}
+    e.preventDefault();
+    // preventDefault odak değişimini de engeller: paneldeki yazılmış değer
+    // (onchange) tuvale tıklayınca kaybolmasın
+    const odak = document.activeElement;
+    if (odak && /^(INPUT|SELECT|TEXTAREA)$/.test(odak.tagName)) odak.blur();
+    if (parmaklar.size === 2) {
+      if (jest && jest.tur === 'surukle' && jest.hareket && ayar.surukleIptal) ayar.surukleIptal(g);
+      const [a, b] = [...parmaklar.values()];
+      jest = { tur: 'cimdik', mesafe: Math.hypot(a.x - b.x, a.y - b.y) || 1,
+               orta: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 } };
+      return;
+    }
+    if (parmaklar.size > 2) return;
+    const kaydirmaTusu = e.button === 1 || e.button === 2 || g.bosluk;
+    if (kaydirmaTusu || g.kip === 'kaydir') {
+      jest = { tur: 'kaydir', bas: p, son: p, hareket: false, tikGecerli: !kaydirmaTusu };
+    } else if (e.button === 0) {
+      jest = { tur: 'surukle', bas: p, son: p, hareket: false, e0: e };
+    }
+  });
+
+  cv.addEventListener('pointermove', e => {
+    const p = yerel(e);
+    if (!parmaklar.has(e.pointerId)) { if (ayar.uzerinde) ayar.uzerinde(g, p, e); return; }
+    parmaklar.set(e.pointerId, p);
+    if (!jest || jest.tur === 'bekle') return;
+    if (jest.tur === 'cimdik') {
+      if (parmaklar.size < 2) return;
+      const [a, b] = [...parmaklar.values()];
+      const mesafe = Math.hypot(a.x - b.x, a.y - b.y) || 1;
+      const orta = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+      g.ox += orta.x - jest.orta.x;
+      g.oy += orta.y - jest.orta.y;
+      g.yakinlas(mesafe / jest.mesafe, orta.x, orta.y);
+      jest.mesafe = mesafe;
+      jest.orta = orta;
+      return;
+    }
+    const esik = e.pointerType === 'touch' ? 10 : 5;
+    if (!jest.hareket && Math.hypot(p.x - jest.bas.x, p.y - jest.bas.y) < esik) return;
+    if (jest.tur === 'kaydir') {
+      jest.hareket = true;
+      g.ox += p.x - jest.son.x;
+      g.oy += p.y - jest.son.y;
+      jest.son = p;
+      bildir();
+      g.ciz();
+    } else {
+      if (!jest.hareket) { jest.hareket = true; if (ayar.surukleBasla) ayar.surukleBasla(g, jest.bas, jest.e0); }
+      jest.son = p;
+      if (ayar.surukleHareket) ayar.surukleHareket(g, jest.bas, p, e);
+    }
+  });
+
+  function birak(e) {
+    if (!parmaklar.has(e.pointerId)) return;
+    parmaklar.delete(e.pointerId);
+    if (!jest) return;
+    if (jest.tur === 'cimdik' || jest.tur === 'bekle') {
+      // Çimdikten sonra kalan parmak yeni bir jest başlatmasın
+      jest = parmaklar.size ? { tur: 'bekle' } : null;
+      return;
+    }
+    const p = yerel(e);
+    if (e.type === 'pointercancel') {
+      if (jest.tur === 'surukle' && jest.hareket && ayar.surukleIptal) ayar.surukleIptal(g);
+    } else if (!jest.hareket) {
+      if ((jest.tur === 'surukle' || jest.tikGecerli) && ayar.tik) ayar.tik(g, jest.bas, e);
+    } else if (jest.tur === 'surukle' && ayar.surukleBitir) {
+      ayar.surukleBitir(g, jest.bas, p, e);
+    }
+    jest = null;
+  }
+  cv.addEventListener('pointerup', birak);
+  cv.addEventListener('pointercancel', birak);
+  cv.addEventListener('pointerleave', () => { if (!parmaklar.size && ayar.ayrildi) ayar.ayrildi(g); });
+  cv.addEventListener('contextmenu', e => e.preventDefault());
+  cv.addEventListener('wheel', e => {
+    e.preventDefault();
+    const p = yerel(e);
+    g.yakinlas(Math.exp(-e.deltaY * (e.deltaMode === 1 ? 0.05 : 0.0015)), p.x, p.y);
+  }, { passive: false });
+
+  g.yokEt = () => {
+    ro.disconnect();
+    if (g._istek) cancelAnimationFrame(g._istek);
+    cv.remove();
+  };
+  return g;
+}
+
+function haritaIzgaraCiz(ctx, g, belirgin) {
+  const o = g.olcek;
+  // Koordinat başlangıcının solu/üstü kullanılamaz → koyu
+  const s0 = g.ekran(0, 0);
+  ctx.fillStyle = 'rgba(0,0,0,0.28)';
+  if (s0.x > 0) ctx.fillRect(0, 0, s0.x, g.yuk);
+  if (s0.y > 0) ctx.fillRect(Math.max(0, s0.x), 0, g.gen, s0.y);
+  const x0 = Math.max(0, Math.floor(-g.ox / o)), x1 = Math.ceil((g.gen - g.ox) / o);
+  const y0 = Math.max(0, Math.floor(-g.oy / o)), y1 = Math.ceil((g.yuk - g.oy) / o);
+  const ust = Math.max(0, s0.y), sol = Math.max(0, s0.x);
+  ctx.lineWidth = 1;
+  if (o >= 6) {
+    ctx.beginPath();
+    for (let x = x0; x <= x1; x++) { const sx = Math.round(x * o + g.ox) + 0.5; ctx.moveTo(sx, ust); ctx.lineTo(sx, g.yuk); }
+    for (let y = y0; y <= y1; y++) { const sy = Math.round(y * o + g.oy) + 0.5; ctx.moveTo(sol, sy); ctx.lineTo(g.gen, sy); }
+    ctx.strokeStyle = belirgin ? 'rgba(148,163,184,0.10)' : 'rgba(148,163,184,0.055)';
+    ctx.stroke();
+  }
+  if (o >= 2.5) {
+    ctx.beginPath();
+    for (let x = Math.ceil(x0 / 10) * 10; x <= x1; x += 10) { const sx = Math.round(x * o + g.ox) + 0.5; ctx.moveTo(sx, ust); ctx.lineTo(sx, g.yuk); }
+    for (let y = Math.ceil(y0 / 10) * 10; y <= y1; y += 10) { const sy = Math.round(y * o + g.oy) + 0.5; ctx.moveTo(sol, sy); ctx.lineTo(g.gen, sy); }
+    ctx.strokeStyle = belirgin ? 'rgba(148,163,184,0.2)' : 'rgba(148,163,184,0.1)';
+    ctx.stroke();
+  }
+}
+
+function haritaBolgeCiz(ctx, g, bolgeler, seciliId) {
+  const o = g.olcek;
+  bolgeler.forEach(b => {
+    const s = g.ekran(b.x, b.y), w = b.w * o, h = b.h * o;
+    if (s.x > g.gen + 200 || s.y > g.yuk + 40 || s.x + w < -200 || s.y + h < -40) return;
+    const blok = b.tur === 'blok', secili = b.id === seciliId;
+    ctx.fillStyle = blok ? 'rgba(245,158,11,0.035)' : 'rgba(14,165,233,0.05)';
+    ctx.fillRect(s.x, s.y, w, h);
+    ctx.setLineDash(blok ? [] : [6, 4]);
+    ctx.lineWidth = secili ? 2.5 : (blok ? 2 : 1.4);
+    ctx.strokeStyle = secili ? '#ffffff' : (blok ? 'rgba(245,158,11,0.85)' : 'rgba(56,189,248,0.8)');
+    ctx.strokeRect(Math.round(s.x) + 0.5, Math.round(s.y) + 0.5, Math.round(w), Math.round(h));
+    ctx.setLineDash([]);
+    const fs = Math.max(10, Math.min(14, o * 0.6));
+    ctx.font = `700 ${fs}px Inter, sans-serif`;
+    ctx.fillStyle = blok ? '#fbbf24' : '#7dd3fc';
+    ctx.textAlign = 'left';
+    // Blok adı üst kenarın üstünde, section adı alt kenarın altında
+    // (tracker numaraları section'ın üst kenarı boyunca yazılıyor)
+    if (blok) { ctx.textBaseline = 'bottom'; ctx.fillText(b.ad, s.x + 2, s.y - 3); }
+    else { ctx.textBaseline = 'top'; ctx.fillText(b.ad, s.x + 2, s.y + h + 3); }
+  });
+}
+
+function haritaSatirHarfleriCiz(ctx, g, bolgeler) {
+  const o = g.olcek;
+  if (o < 11) return;
+  const sectionVar = bolgeler.some(b => b.tur === 'section');
+  ctx.font = `600 ${Math.min(12, o * 0.5)}px 'Space Grotesk', Inter, sans-serif`;
+  ctx.fillStyle = 'rgba(148,163,184,0.9)';
+  ctx.textAlign = 'right';
+  ctx.textBaseline = 'middle';
+  bolgeler.forEach(b => {
+    if (sectionVar && b.tur !== 'section') return;
+    const sx = b.x * o + g.ox - 4;
+    if (sx < -10 || sx > g.gen + 40) return;
+    const liste = etiketListesi(b);
+    for (let i = 0; i < b.h; i++) {
+      const sy = (b.y + i + 0.5) * o + g.oy;
+      if (sy < -10 || sy > g.yuk + 10) continue;
+      ctx.fillText(liste[i] || harfUret(i), sx, sy);
+    }
+  });
+  ctx.textAlign = 'left';
+}
+
+function haritaNoCiz(ctx, g, no, gx, gy) {
+  const o = g.olcek;
+  if (o < 9 || !no) return;
+  ctx.font = `700 ${Math.min(13, o * 0.5)}px 'Space Grotesk', Inter, sans-serif`;
+  ctx.fillStyle = '#cbd5e1';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(no, (gx + 0.5) * o + g.ox, (gy - 0.5) * o + g.oy);
+  ctx.textAlign = 'left';
+}
+
+// ── Veri yardımcıları (saha kipi + çevrimdışı önbellek) ─────────────
+// Kolon dizisi: [id, sıra, durum, revize_sayisi, revize_notu, gönderilmedi]
+// Sunucunun kuralıyla aynı: revizeye GİREN kolonun sayacı artar.
+function haritaVeriyeIsle(veri, ids, degisim, gonderilmedi) {
+  const set = new Set(ids);
+  (veri?.trackerlar || []).forEach(t => (t.kolonlar || []).forEach(k => {
+    if (!set.has(k[0])) return;
+    if (degisim.durum === 'revize') {
+      if (k[2] !== 'revize') k[3] = (k[3] || 0) + 1;
+      if (degisim.revize_notu) k[4] = degisim.revize_notu;
+    }
+    k[2] = degisim.durum;
+    if (gonderilmedi) k[5] = 1;
+  }));
+}
+
+function haritaIndeksKur(V) {
+  const hucre = new Map(), etiket = new Map(), kolonById = new Map();
+  let sinir = null;
+  const genislet = (x0, y0, x1, y1) => {
+    if (!sinir) sinir = { x0, y0, x1, y1 };
+    else { sinir.x0 = Math.min(sinir.x0, x0); sinir.y0 = Math.min(sinir.y0, y0);
+           sinir.x1 = Math.max(sinir.x1, x1); sinir.y1 = Math.max(sinir.y1, y1); }
+  };
+  V.trackerlar.forEach(t => {
+    let n = 0;
+    t.kolonlar.forEach(k => {
+      hucre.set(hKey(t.gx, t.gy + k[1]), [t, k]);
+      kolonById.set(k[0], [t, k]);
+      n = Math.max(n, k[1] + 1);
+    });
+    t._n = n;
+    genislet(t.gx, t.gy - 1, t.gx + 1, t.gy + n);
+  });
+  // Tracker numarası en üst kolonun bir üst hücresinde; boşsa dokunulabilir
+  V.trackerlar.forEach(t => {
+    const key = hKey(t.gx, t.gy - 1);
+    if (t.gy > 0 && !hucre.has(key)) etiket.set(key, t);
+  });
+  V.bolgeler.forEach(b => genislet(b.x - 1, b.y - 1, b.x + b.w, b.y + b.h + 1));
+  V._ix = { hucre, etiket, kolonById, sinir };
+}
+
+function haritaToplamlar(V) {
+  const T = { toplam: 0, bekliyor: 0, isaretlendi: 0, delindi: 0, hazir: 0, betonlandi: 0, revize: 0,
+              toplamRevize: 0, revizeGormus: 0, gonderilmedi: 0 };
+  V.trackerlar.forEach(t => t.kolonlar.forEach(k => {
+    T.toplam++;
+    T[k[2]] = (T[k[2]] || 0) + 1;
+    T.toplamRevize += k[3] || 0;
+    if (k[3]) T.revizeGormus++;
+    if (k[5]) T.gonderilmedi++;
+  }));
+  return T;
 }
 
 function kolonGorunur(k) {
-  const f = S.kolonFiltre || '';
+  const f = S.hFiltre || '';
   if (!f) return true;
-  if (f === 'revize') return !!k[3];
-  if (f === 'beton_bekliyor') return k[2] === 'delindi' || k[2] === 'hazir';
+  if (f === 'revize_gormus') return (k[3] || 0) > 0;
   return k[2] === f;
 }
 
-function kolonTrackerBul(tid) {
-  for (const b of (S.kolon?.bloklar || [])) for (const t of b.trackerlar) if (t.id === tid) return t;
-  return null;
+function simdiDamgasi() {
+  const d = new Date(), p = n => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
+}
+
+// ── SAHA KİPİ: Kolon Takibi sekmesi ─────────────────────────────────
+function haritaTuvaliKapat() {
+  if (S.hTuval) { S.hTuval.yokEt(); S.hTuval = null; }
 }
 
 function kolonDurumuSifirla() {
-  // Saha değişince seçim/filtre/açık bloklar önceki sahadan taşınmasın
-  if (S.kolonSaha === S.site.id) return;
-  S.kolonSaha = S.site.id;
-  S.kolonSecim = new Set();
-  S.kolonAcik = null;
-  S.kolonFiltre = '';
-  S.kolonBlok = '';
+  if (S.hSaha === S.site.id) return;
+  S.hSaha = S.site.id;
+  S.hSec = new Set();
+  S.hFiltre = '';
+  S.hBilgi = null;
+  S.hGorunum = null;
+  S.hKip = window.matchMedia && matchMedia('(pointer: coarse)').matches ? 'kaydir' : 'sec';
 }
 
 function renderKolonTab() {
   const el = document.getElementById('tabContent');
-  if (cevrimdisiVeriYok(S.kolon)) { el.innerHTML = offlineBosEkran('Kolon takibi'); return; }
-  const V = S.kolon;
-  if (!V || V.error) {
+  haritaTuvaliKapat();
+  if (cevrimdisiVeriYok(S.harita)) { el.innerHTML = offlineBosEkran('Kolon takibi'); return; }
+  const V = S.harita;
+  if (!V || V.error || !Array.isArray(V.trackerlar)) {
     el.innerHTML = `<div class="offline-bos"><i class="ph ph-warning-circle"></i>${escHtml((V && V.error) || 'Kolon verisi alınamadı')}</div>`;
     return;
   }
   kolonDurumuSifirla();
+  haritaIndeksKur(V);
   const canEdit = userCan('kolon', 'edit');
-  const bloklar = V.bloklar || [];
-  const bom = V.bom_kolon || 0;
-  const T = kolonToplamlar(V);
-  const sayi = n => Number(n || 0).toLocaleString('tr-TR');
-
-  if (!bloklar.length) {
+  if (!V.trackerlar.length) {
     el.innerHTML = `
       <div class="kln-bos">
-        <i class="ph ph-squares-four"></i>
-        <div class="kln-bos-bas">Henüz kolon tanımlanmadı</div>
+        <i class="ph ph-map-trifold"></i>
+        <div class="kln-bos-bas">Saha haritası henüz çizilmedi</div>
         <div class="kln-bos-acik">
-          Sahayı blok blok tanımlayın: her blok için tracker sayısını ve tracker başına kolon sayısını
-          girin, kolonlar otomatik oluşur.
-          ${bom ? `<br>BOM'a göre bu sahada <b>${sayi(bom)}</b> kolon var.` : ''}
+          Harita Yönetim sayfasında çizilir: tracker tipleri (ör. 15 / 12 / 8 ayaklı) tanımlanır,
+          kareli zemine yerleştirilir, blok ve section'lar dikdörtgenle belirlenir.
+          ${V.bom_kolon ? `<br>BOM'a göre bu sahada <b>${sayiTR(V.bom_kolon)}</b> kolon var.` : ''}
         </div>
-        ${canEdit ? `<button class="btn-primary" onclick="openKolonBlok()"><i class="ph ph-plus"></i> İlk bloğu ekle</button>` : ''}
+        ${isAdmin() ? `<button class="btn-primary" onclick="haritaEditorAc(${S.site.id})"><i class="ph ph-pencil-simple"></i> Haritayı çiz</button>`
+                    : '<div class="kln-bos-acik" style="margin:0">Yöneticinizden haritayı çizmesini isteyin.</div>'}
       </div>`;
     return;
   }
-
-  // Açık bloklar: az tracker varsa hepsi açık, çoksa yalnızca ilk blok
-  if (!S.kolonAcik) {
-    S.kolonAcik = new Set();
-    const trSay = bloklar.reduce((a, b) => a + b.trackerlar.length, 0);
-    (trSay <= 40 ? bloklar : bloklar.slice(0, 1)).forEach(b => S.kolonAcik.add(b.id));
-  }
-  const blokFiltre = S.kolonBlok ? Number(S.kolonBlok) : 0;
-  const kapsamPct = bom ? Math.min(100, Math.round(T.toplam * 100 / bom)) : 0;
-  const betonBekliyor = T.delindi + T.hazir;
-  const m = V.montaj || {};
-
-  const kart = (et, deger, nokta, ek = '') => `
-    <div class="kln-kart">
-      <div class="kln-kart-et">${nokta || ''}${et}</div>
-      <div class="kln-kart-deger">${deger}</div>${ek}
-    </div>`;
-  const nokta = d => `<i class="kln-nokta" style="background:${KOLON_DURUM[d].renk}"></i>`;
-
-  const filtreler = [
-    ['', 'Tümü', T.toplam], ['bekliyor', 'Bekliyor', T.bekliyor], ['delindi', 'Delindi', T.delindi],
-    ['hazir', 'Hazır', T.hazir], ['betonlandi', 'Betonlandı', T.betonlandi],
-    ['beton_bekliyor', 'Beton bekliyor', betonBekliyor], ['revize', 'Revize', T.revize],
-  ];
-  const chipler = filtreler.map(([v, e, n]) => {
-    const isaret = KOLON_DURUM[v] ? nokta(v) : (v === 'revize' ? '<i class="kln-nokta kln-nokta-rev"></i>' : '');
-    return `<button class="kln-chip${(S.kolonFiltre || '') === v ? ' aktif' : ''}" onclick="kolonFiltreAyarla('${v}')">${isaret}${e} <span>${sayi(n)}</span></button>`;
-  }).join('');
-
-  const blokHTML = bloklar.filter(b => !blokFiltre || b.id === blokFiltre).map(b => {
-    const bt = { toplam: 0, bekliyor: 0, delindi: 0, hazir: 0, betonlandi: 0 };
-    b.trackerlar.forEach(tr => tr.kolonlar.forEach(k => { bt.toplam++; bt[k[2]]++; }));
-    const acik = S.kolonAcik.has(b.id) || !!blokFiltre;
-    const yigin = KOLON_SIRA.slice(1).map(d => bt[d]
-      ? `<i style="width:${(bt[d] * 100 / bt.toplam).toFixed(2)}%;background:${KOLON_DURUM[d].renk}"></i>` : '').join('');
-    const betonPct = bt.toplam ? Math.round(bt.betonlandi * 100 / bt.toplam) : 0;
-    const govde = acik ? `<div class="kln-blok-govde">${b.trackerlar.map(tr => `
-        <div class="kln-tr">
-          <button class="kln-tr-ad" data-t="${tr.id}" ${canEdit ? '' : 'disabled'} title="${canEdit ? 'Görünen kolonların hepsini seç' : ''}">${escHtml(tr.ad)}</button>
-          <div class="kln-cells">${tr.kolonlar.map(k => {
-            const et = KOLON_DURUM[k[2]]?.etiket || k[2];
-            const baslik = `${tr.ad} · K${k[1]} · ${et}${k[3] ? ' · Revize' + (k[4] ? ': ' + k[4] : '') : ''}${k[5] ? ' · gönderilmedi' : ''}`;
-            return `<i class="kln-c kln-${k[2]}${k[3] ? ' kln-rev' : ''}${S.kolonSecim.has(k[0]) ? ' kln-sec' : ''}${kolonGorunur(k) ? '' : ' kln-sonuk'}${k[5] ? ' kln-q' : ''}" data-k="${k[0]}" title="${escHtml(baslik)}"></i>`;
-          }).join('')}</div>
-          ${canEdit ? `<button class="kln-tr-men" data-tm="${tr.id}" title="Tracker düzenle"><i class="ph ph-dots-three"></i></button>` : ''}
-        </div>`).join('')}</div>` : '';
-    return `
-      <div class="kln-blok">
-        <div class="kln-blok-bas" data-b="${b.id}">
-          <i class="ph ph-caret-${acik ? 'down' : 'right'}"></i>
-          <span class="kln-blok-ad">Blok ${escHtml(b.ad)}</span>
-          <span class="kln-blok-bilgi">${b.trackerlar.length} tracker · ${sayi(bt.toplam)} kolon</span>
-          <span class="kln-blok-yigin">${yigin}</span>
-          <span class="kln-blok-pct">%${betonPct} betonlandı</span>
-          ${canEdit ? `<button class="kln-blok-btn" data-bs="${b.id}">Seç</button>
-                       <button class="kln-blok-btn" data-bd="${b.id}" title="Bloğu sil"><i class="ph ph-trash"></i></button>` : ''}
+  if (!canEdit) S.hKip = 'kaydir';
+  el.innerHTML = `
+    <div class="kln-ust" id="klnKartlar"></div>
+    <div id="klnKarsilastir"></div>
+    <div id="klnUyari"></div>
+    <div class="kln-arac">
+      <div class="kln-filtre" id="klnFiltre"></div>
+      <div class="kln-arac-sag" id="klnAracSag"></div>
+    </div>
+    <div class="hrt-kutu">
+      <div class="hrt-tuval" id="klnTuval">
+        <div class="hrt-arac">
+          ${canEdit ? `<div class="hrt-grup">
+            <button class="hrt-dugme" data-kip="sec" onclick="kolonKipAyarla('sec')" title="Sürükleyerek alan seç"><i class="ph ph-selection"></i> Seç</button>
+            <button class="hrt-dugme" data-kip="kaydir" onclick="kolonKipAyarla('kaydir')" title="Sürükleyerek haritayı kaydır"><i class="ph ph-hand"></i> Kaydır</button>
+          </div>` : ''}
+          <button class="hrt-dugme" onclick="kolonYakinlas(1.5)" title="Yakınlaş"><i class="ph ph-plus"></i></button>
+          <button class="hrt-dugme" onclick="kolonYakinlas(1 / 1.5)" title="Uzaklaş"><i class="ph ph-minus"></i></button>
+          <button class="hrt-dugme" onclick="kolonSigdir()" title="Tüm haritayı sığdır"><i class="ph ph-corners-out"></i></button>
         </div>
-        ${govde}
-      </div>`;
-  }).join('');
+      </div>
+      <div class="hrt-bilgi" id="klnBilgi"></div>
+    </div>
+    <div id="kolonCubuk" class="kln-bar" hidden></div>
+    <div id="klnBolgeTablo"></div>`;
 
-  const karsilastirma = (m.rokdelgisi || m.kolonmontaji) ? `
+  S.hTuval = haritaTuvali(document.getElementById('klnTuval'), {
+    kip: S.hKip,
+    ciz: haritaSahaCiz,
+    tik: kolonTik,
+    surukleBasla: (g, bas) => {
+      const h = g.hucre(bas.x, bas.y);
+      S.hDikdortgen = { x0: h.x, y0: h.y, x1: h.x, y1: h.y };
+    },
+    surukleHareket: (g, bas, p) => {
+      if (!S.hDikdortgen) return;
+      const h = g.hucre(p.x, p.y);
+      S.hDikdortgen.x1 = h.x; S.hDikdortgen.y1 = h.y;
+      g.ciz();
+    },
+    surukleBitir: g => {
+      const d = S.hDikdortgen;
+      S.hDikdortgen = null;
+      if (d && canEdit) kolonAlanSec(d);
+      g.ciz();
+    },
+    surukleIptal: g => { S.hDikdortgen = null; g.ciz(); },
+    gorunumDegisti: g => { S.hGorunum = { olcek: g.olcek, ox: g.ox, oy: g.oy }; },
+  });
+  if (S.hGorunum) S.hTuval.gorunumUygula(S.hGorunum); else kolonSigdir();
+  kolonKipAyarla(S.hKip, true);
+  kolonSayilariGuncelle();
+  kolonSecimGuncelle();
+}
+
+function haritaSahaCiz(ctx, g) {
+  const V = S.harita;
+  if (!V || !V._ix) return;
+  haritaIzgaraCiz(ctx, g, false);
+  haritaBolgeCiz(ctx, g, V.bolgeler, null);
+  const o = g.olcek, pad = o >= 6 ? Math.max(1, o * 0.12) : 0;
+  const x0 = Math.floor(-g.ox / o) - 1, x1 = Math.ceil((g.gen - g.ox) / o) + 1;
+  const y0 = Math.floor(-g.oy / o) - 1, y1 = Math.ceil((g.yuk - g.oy) / o) + 1;
+  const filtreVar = !!S.hFiltre;
+  const gorunen = [];
+  V.trackerlar.forEach(t => {
+    if (t.gx < x0 || t.gx > x1 || t.gy + t._n < y0 || t.gy - 1 > y1) return;
+    gorunen.push(t);
+    const sx = t.gx * o + g.ox;
+    t.kolonlar.forEach(k => {
+      const yy = t.gy + k[1];
+      if (yy < y0 || yy > y1) return;
+      const sy = yy * o + g.oy;
+      ctx.globalAlpha = filtreVar && !kolonGorunur(k) ? 0.13 : 1;
+      ctx.fillStyle = (KOLON_DURUM[k[2]] || KOLON_DURUM.bekliyor).renk;
+      ctx.fillRect(sx + pad, sy + pad, o - pad * 2, o - pad * 2);
+      if (o >= 8) {
+        const r = Math.max(1.5, o * 0.12);
+        // Daha önce revize görmüş (şu an revizede olmayan) kolon: kırmızı nokta
+        if (k[3] && k[2] !== 'revize') {
+          ctx.fillStyle = '#ef4444';
+          ctx.beginPath(); ctx.arc(sx + o - pad - r, sy + pad + r, r, 0, Math.PI * 2); ctx.fill();
+        }
+        // Sunucuya henüz gönderilmedi: sol altta beyaz üçgen
+        if (k[5]) {
+          ctx.fillStyle = '#ffffff';
+          ctx.beginPath(); ctx.moveTo(sx + pad, sy + o - pad); ctx.lineTo(sx + pad + r * 2.6, sy + o - pad);
+          ctx.lineTo(sx + pad, sy + o - pad - r * 2.6); ctx.fill();
+        }
+      }
+    });
+  });
+  ctx.globalAlpha = 1;
+
+  if (S.hSec && S.hSec.size) {
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = o >= 10 ? 2 : 1.5;
+    ctx.beginPath();
+    S.hSec.forEach(id => {
+      const r = V._ix.kolonById.get(id);
+      if (!r) return;
+      const [t, k] = r;
+      const sx = t.gx * o + g.ox, sy = (t.gy + k[1]) * o + g.oy;
+      if (sx < -o || sx > g.gen || sy < -o || sy > g.yuk) return;
+      ctx.rect(sx + pad * 0.5, sy + pad * 0.5, o - pad, o - pad);
+    });
+    ctx.stroke();
+  }
+  if (S.hBilgi != null) {
+    const r = V._ix.kolonById.get(S.hBilgi);
+    if (r && o >= 5) {
+      const [t, k] = r;
+      ctx.strokeStyle = '#facc15';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(t.gx * o + g.ox - 1, (t.gy + k[1]) * o + g.oy - 1, o + 2, o + 2);
+    }
+  }
+  gorunen.forEach(t => haritaNoCiz(ctx, g, t.no, t.gx, t.gy));
+  haritaSatirHarfleriCiz(ctx, g, V.bolgeler);
+  if (o >= 34) {
+    ctx.font = `700 ${Math.min(14, o * 0.34)}px 'Space Grotesk', Inter, sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    gorunen.forEach(t => t.kolonlar.forEach(k => {
+      const yy = t.gy + k[1];
+      if (yy < y0 || yy > y1) return;
+      ctx.fillStyle = k[2] === 'bekliyor' ? 'rgba(226,232,240,0.8)' : 'rgba(8,15,28,0.8)';
+      ctx.fillText(satirEtiketi(V.bolgeler, t.gx, yy, k[1]), (t.gx + 0.5) * o + g.ox, (yy + 0.5) * o + g.oy);
+    }));
+    ctx.textAlign = 'left';
+  }
+  if (S.hDikdortgen) {
+    const r = hucreDikdortgeni(S.hDikdortgen);
+    ctx.fillStyle = 'rgba(59,130,246,0.15)';
+    ctx.fillRect(r.x * o + g.ox, r.y * o + g.oy, r.w * o, r.h * o);
+    ctx.strokeStyle = '#60a5fa';
+    ctx.lineWidth = 1.5;
+    ctx.setLineDash([5, 3]);
+    ctx.strokeRect(r.x * o + g.ox + 0.5, r.y * o + g.oy + 0.5, r.w * o, r.h * o);
+    ctx.setLineDash([]);
+  }
+}
+
+function kolonKipAyarla(kip, sessiz) {
+  S.hKip = kip;
+  if (S.hTuval) S.hTuval.kip = kip;
+  document.querySelectorAll('#klnTuval [data-kip]').forEach(b => b.classList.toggle('aktif', b.dataset.kip === kip));
+  if (!sessiz) kolonBilgiYaz();
+}
+
+function kolonYakinlas(carpan) {
+  const g = S.hTuval;
+  if (g) g.yakinlas(carpan, g.gen / 2, g.yuk / 2);
+}
+
+function kolonSigdir() {
+  if (S.hTuval && S.harita && S.harita._ix) S.hTuval.sigdir(S.harita._ix.sinir);
+}
+
+function kolonTik(g, p) {
+  const V = S.harita;
+  if (!V || !V._ix) return;
+  const h = g.hucre(p.x, p.y), key = hKey(h.x, h.y);
+  const canEdit = userCan('kolon', 'edit');
+  const r = V._ix.hucre.get(key);
+  if (r) {
+    const k = r[1];
+    S.hBilgi = k[0];
+    if (canEdit && kolonGorunur(k)) {
+      if (S.hSec.has(k[0])) S.hSec.delete(k[0]); else S.hSec.add(k[0]);
+    }
+    kolonSecimGuncelle();
+    return;
+  }
+  const t = V._ix.etiket.get(key);
+  if (t && canEdit) {
+    const ids = t.kolonlar.filter(kolonGorunur).map(k => k[0]);
+    if (!ids.length) { haritaUyari('Bu filtrede seçilecek kolon yok'); return; }
+    S.hBilgi = null;
+    kolonSecimGrup(ids);
+    return;
+  }
+  if (S.hBilgi != null) { S.hBilgi = null; kolonSecimGuncelle(); }
+}
+
+function kolonAlanSec(d) {
+  const r = hucreDikdortgeni(d);
+  const ids = [];
+  S.harita.trackerlar.forEach(t => {
+    if (t.gx < r.x || t.gx >= r.x + r.w) return;
+    t.kolonlar.forEach(k => {
+      const y = t.gy + k[1];
+      if (y >= r.y && y < r.y + r.h && kolonGorunur(k)) ids.push(k[0]);
+    });
+  });
+  if (!ids.length) { haritaUyari(S.hFiltre ? 'Bu alanda filtreye uyan kolon yok' : 'Bu alanda kolon yok'); return; }
+  kolonSecimGrup(ids);
+}
+
+// Hepsi zaten seçiliyse bırakır, değilse ekler (tracker / alan için aynı kural)
+function kolonSecimGrup(ids) {
+  const hepsi = ids.every(id => S.hSec.has(id));
+  ids.forEach(id => { if (hepsi) S.hSec.delete(id); else S.hSec.add(id); });
+  kolonSecimGuncelle();
+}
+
+function kolonSecimTemizle() {
+  S.hSec.clear();
+  kolonSecimGuncelle();
+}
+
+function kolonFiltreAyarla(v) {
+  S.hFiltre = (S.hFiltre || '') === v ? '' : v;
+  // Filtre değişince gizli kalan kolonlar yanlışlıkla işaretlenmesin
+  S.hSec.clear();
+  kolonSayilariGuncelle();
+  kolonSecimGuncelle();
+}
+
+function kolonSecimGuncelle() {
+  kolonCubukCiz();
+  kolonBilgiYaz();
+  if (S.hTuval) S.hTuval.ciz();
+}
+
+function kolonBilgiYaz() {
+  const el = document.getElementById('klnBilgi');
+  const V = S.harita;
+  if (!el || !V || !V._ix) return;
+  const r = S.hBilgi != null ? V._ix.kolonById.get(S.hBilgi) : null;
+  if (!r) {
+    const canEdit = userCan('kolon', 'edit');
+    const ipucu = !canEdit
+      ? 'Kolona dokunarak durumunu görün · sürükle: kaydır · iki parmak / tekerlek: yakınlaş'
+      : S.hKip === 'sec'
+        ? 'Kolona dokun: seç · tracker numarasına dokun: tüm tracker · sürükle: alan seç · tekerlek / iki parmak: yakınlaş · sağ tık sürükle: kaydır'
+        : 'Kolona dokun: seç · tracker numarasına dokun: tüm tracker · sürükle: kaydır · iki parmak: yakınlaş · alan seçmek için “Seç”e geçin';
+    el.innerHTML = `<i class="ph ph-info"></i> ${ipucu}`;
+    return;
+  }
+  const [t, k] = r;
+  const y = t.gy + k[1];
+  const bolge = V.bolgeler.filter(b => bolgeIcinde(b, t.gx, y))
+    .sort((a, b) => (a.tur === 'blok' ? 0 : 1) - (b.tur === 'blok' ? 0 : 1))
+    .map(b => escHtml(b.ad)).join(' / ');
+  const D = KOLON_DURUM[k[2]] || KOLON_DURUM.bekliyor;
+  el.innerHTML = `<b>Kolon ${escHtml(t.no || '?')}-${escHtml(satirEtiketi(V.bolgeler, t.gx, y, k[1]))}</b>`
+    + (bolge ? ` · ${bolge}` : '')
+    + ` · <span style="color:${D.renk};font-weight:700">${D.etiket}</span>`
+    + (k[3] ? ` · <span style="color:#f87171">${k[3]} kez revize</span>` : '')
+    + (k[4] ? ` · “${escHtml(k[4])}”` : '')
+    + (k[5] ? ' · <i class="ph ph-cloud-arrow-up"></i> gönderilmedi' : '')
+    + (!kolonGorunur(k) ? ' · <i>filtre dışında, seçilmez</i>' : '');
+}
+
+function kolonSayilariGuncelle() {
+  const V = S.harita;
+  if (!V || !document.getElementById('klnKartlar')) return;
+  const T = haritaToplamlar(V);
+  const bom = V.bom_kolon || 0;
+  const delinmis = T.delindi + T.hazir + T.betonlandi + T.revize;
+  const pct = T.toplam ? Math.round(T.betonlandi / T.toplam * 1000) / 10 : 0;
+  const kart = (et, deger, renk, alt, vurgu) => `
+    <div class="kln-kart${vurgu ? ' vurgu' : ''}">
+      <div class="kln-kart-et">${renk ? `<i class="kln-nokta" style="background:${renk}"></i>` : ''}${et}</div>
+      <div class="kln-kart-deger">${deger}</div>
+      ${alt ? `<div class="kln-kart-alt">${alt}</div>` : ''}
+    </div>`;
+  document.getElementById('klnKartlar').innerHTML =
+      kart('İşaretlendi', sayiTR(T.isaretlendi), KOLON_DURUM.isaretlendi.renk, 'delgi bekliyor')
+    + kart('Delindi', sayiTR(T.delindi), KOLON_DURUM.delindi.renk, `toplam delinmiş ${sayiTR(delinmis)}`)
+    + kart('Hazır', sayiTR(T.hazir), KOLON_DURUM.hazir.renk, 'yarın betonlanabilir', true)
+    + kart('Betonlandı', sayiTR(T.betonlandi), KOLON_DURUM.betonlandi.renk, `%${pct.toLocaleString('tr-TR')}`)
+    + kart('Açık revize', sayiTR(T.revize), KOLON_DURUM.revize.renk, 'yeniden delinecek')
+    + kart('Toplam revize', sayiTR(T.toplamRevize), null, `${sayiTR(T.revizeGormus)} kolonda`)
+    + kart('Tanımlı kolon', `${sayiTR(T.toplam)}${bom ? `<span class="kln-kart-alt"> / ${sayiTR(bom)}</span>` : ''}`, null, bom ? 'BOM' : '');
+
+  const m = V.montaj || {};
+  document.getElementById('klnKarsilastir').innerHTML = (m.rokdelgisi || m.kolonmontaji) ? `
     <div class="kln-karsilastir">
       <i class="ph ph-scales"></i>
       <div>
         <div class="kln-kar-bas">Montaj modülüyle karşılaştırma</div>
-        ${m.rokdelgisi ? `<div class="kln-kar-satir">Rok Delgisi: <b>${sayi(m.rokdelgisi.yapilan)}</b> ↔ burada delindi ve sonrası: <b>${sayi(T.delindi + T.hazir + T.betonlandi)}</b></div>` : ''}
-        ${m.kolonmontaji ? `<div class="kln-kar-satir">Kolon Montajı: <b>${sayi(m.kolonmontaji.yapilan)}</b> ↔ burada hazır ve sonrası: <b>${sayi(T.hazir + T.betonlandi)}</b></div>` : ''}
+        ${m.rokdelgisi ? `<div class="kln-kar-satir">Rok Delgisi: <b>${sayiTR(m.rokdelgisi.yapilan)}</b> ↔ haritada delinmiş (revize dahil): <b>${sayiTR(delinmis)}</b></div>` : ''}
+        ${m.kolonmontaji ? `<div class="kln-kar-satir">Kolon Montajı: <b>${sayiTR(m.kolonmontaji.yapilan)}</b> ↔ haritada hazır ve betonlanmış: <b>${sayiTR(T.hazir + T.betonlandi)}</b></div>` : ''}
         <div class="kln-kar-not">Deneme süresince iki modül bağımsız — buradaki işaretlemeler Montaj sayılarını değiştirmez.</div>
       </div>
     </div>` : '';
 
-  el.innerHTML = `
-    <div class="kln-ust">
-      ${kart('Tanımlı kolon', `${sayi(T.toplam)}${bom ? `<span class="kln-kart-alt"> / ${sayi(bom)}</span>` : ''}`, '',
-             bom ? `<div class="kln-mini-bar"><div style="width:${kapsamPct}%"></div></div>` : '')}
-      ${KOLON_SIRA.map(d => kart(KOLON_DURUM[d].etiket, sayi(T[d]), nokta(d))).join('')}
-      ${kart('Revize', sayi(T.revize), '<i class="kln-nokta kln-nokta-rev"></i>')}
-    </div>
-    <div class="kln-vurgu">
-      <i class="ph ph-hourglass-medium"></i>
-      <span><b>${sayi(betonBekliyor)}</b> kolon delindi, betonlanmayı bekliyor${T.hazir ? ` (${sayi(T.hazir)} tanesi hazır)` : ''}</span>
-      <button class="btn-ghost btn-sm" onclick="kolonFiltreAyarla('beton_bekliyor')">Haritada göster</button>
-    </div>
-    ${karsilastirma}
-    <div class="kln-arac">
-      ${canEdit ? `<button class="btn-primary btn-sm" onclick="openKolonBlok()"><i class="ph ph-plus"></i> Blok ekle</button>` : ''}
-      <select onchange="S.kolonBlok=this.value;renderKolonTab()">
-        <option value="">Tüm bloklar</option>
-        ${bloklar.map(b => `<option value="${b.id}" ${b.id === blokFiltre ? 'selected' : ''}>Blok ${escHtml(b.ad)}</option>`).join('')}
-      </select>
-      ${canEdit && V.son_islem ? `<button class="btn-ghost btn-sm" onclick="kolonGeriAl()" title="${sayi(V.son_islem.adet)} kolon · ${escHtml(V.son_islem.zaman || '')}"><i class="ph ph-arrow-counter-clockwise"></i> Son işlemi geri al</button>` : ''}
-    </div>
-    <div class="kln-filtre">${chipler}</div>
-    ${T.gonderilmedi ? `<div class="kln-q-uyari"><i class="ph ph-cloud-arrow-up"></i> ${sayi(T.gonderilmedi)} kolondaki değişiklik henüz sunucuya gönderilmedi.</div>` : ''}
-    <div id="kolonHarita" class="kln-harita">${blokHTML}</div>
-    ${canEdit ? `<div class="kln-ipucu">İpucu: tracker adına dokunmak o tracker'ın görünen tüm kolonlarını seçer. Önce filtreden "Delindi"yi seçip sonra tracker'a dokunursanız yalnızca delinmiş kolonlar seçilir.</div>` : ''}
-    <div id="kolonCubuk" class="kln-bar" hidden></div>`;
+  document.getElementById('klnUyari').innerHTML = T.gonderilmedi
+    ? `<div class="kln-q-uyari"><i class="ph ph-cloud-arrow-up"></i> ${sayiTR(T.gonderilmedi)} kolondaki değişiklik henüz sunucuya gönderilmedi (haritada beyaz köşe).</div>` : '';
 
-  // 4000+ hücreye tek tek onclick yerine tek dinleyici
-  document.getElementById('kolonHarita').onclick = kolonHaritaTik;
-  kolonCubukCiz();
-}
+  const chip = (v, et, n, isaret) => `<button class="kln-chip${(S.hFiltre || '') === v ? ' aktif' : ''}" onclick="kolonFiltreAyarla('${v}')">${isaret}${et} <span>${sayiTR(n)}</span></button>`;
+  document.getElementById('klnFiltre').innerHTML = chip('', 'Tümü', T.toplam, '')
+    + KOLON_SIRA.map(d => chip(d, KOLON_DURUM[d].etiket, T[d] || 0, `<i class="kln-nokta" style="background:${KOLON_DURUM[d].renk}"></i>`)).join('')
+    + chip('revize_gormus', 'Revize görmüş', T.revizeGormus, '<i class="kln-nokta kln-nokta-rev"></i>');
 
-function kolonHaritaTik(e) {
-  const h = e.target.closest('[data-k],[data-t],[data-tm],[data-b],[data-bs],[data-bd]');
-  if (!h) return;
   const canEdit = userCan('kolon', 'edit');
-  if (h.dataset.bd) { e.stopPropagation(); if (canEdit) kolonBlokSil(+h.dataset.bd); return; }
-  if (h.dataset.bs) { e.stopPropagation(); if (canEdit) kolonSecimBlok(+h.dataset.bs); return; }
-  if (h.dataset.tm) { if (canEdit) kolonTrackerDuzenle(+h.dataset.tm); return; }
-  if (h.dataset.b)  { kolonBlokAcKapa(+h.dataset.b); return; }
-  if (!canEdit) return;
-  if (h.dataset.t)  { kolonSecimTracker(+h.dataset.t); return; }
-  if (h.dataset.k)  { kolonSecimTek(+h.dataset.k, h); }
+  const son = V.son_islem;
+  document.getElementById('klnAracSag').innerHTML =
+      (canEdit && son ? `<button class="btn-ghost btn-sm" onclick="kolonGeriAl()" title="${sayiTR(son.adet)} kolon · ${escHtml((KOLON_DURUM[son.durum] || {}).etiket || son.durum)} · ${escHtml(son.zaman || '')}"><i class="ph ph-arrow-counter-clockwise"></i> Son işlemi geri al</button>` : '')
+    + (isAdmin() ? `<button class="btn-ghost btn-sm" onclick="haritaEditorAc(${S.site.id})"><i class="ph ph-pencil-simple"></i> Düzeni düzenle</button>` : '');
+
+  document.getElementById('klnBolgeTablo').innerHTML = kolonBolgeTablosuHTML(V);
 }
 
-function kolonSecimTek(id, el) {
-  if (S.kolonSecim.has(id)) S.kolonSecim.delete(id); else S.kolonSecim.add(id);
-  if (el) el.classList.toggle('kln-sec', S.kolonSecim.has(id));
-  kolonCubukCiz();
+function kolonBolgeTablosuHTML(V) {
+  if (!V.bolgeler.length) return '';
+  const sat = V.bolgeler.map(b => ({ b, toplam: 0, bekliyor: 0, isaretlendi: 0, delindi: 0, hazir: 0, betonlandi: 0, revize: 0, rev: 0 }));
+  V.trackerlar.forEach(t => {
+    const ilgili = sat.filter(s => t.gx >= s.b.x && t.gx < s.b.x + s.b.w);
+    if (!ilgili.length) return;
+    t.kolonlar.forEach(k => {
+      const y = t.gy + k[1];
+      ilgili.forEach(s => {
+        if (y < s.b.y || y >= s.b.y + s.b.h) return;
+        s.toplam++; s[k[2]]++; s.rev += k[3] || 0;
+      });
+    });
+  });
+  const icinde = (ic, dis) => ic.x >= dis.x && ic.y >= dis.y && ic.x + ic.w <= dis.x + dis.w && ic.y + ic.h <= dis.y + dis.h;
+  const bloklar = sat.filter(s => s.b.tur === 'blok').sort((a, b) => a.b.y - b.b.y || a.b.x - b.b.x);
+  const sectionlar = sat.filter(s => s.b.tur === 'section').sort((a, b) => a.b.x - b.b.x || a.b.y - b.b.y);
+  const kullanildi = new Set(), sira = [];
+  bloklar.forEach(bs => {
+    sira.push([bs, false]);
+    sectionlar.forEach(ss => { if (!kullanildi.has(ss) && icinde(ss.b, bs.b)) { kullanildi.add(ss); sira.push([ss, true]); } });
+  });
+  sectionlar.forEach(ss => { if (!kullanildi.has(ss)) sira.push([ss, false]); });
+  const hucre = (n, renk) => `<td class="num"${n && renk ? ` style="color:${renk}"` : ''}>${n ? sayiTR(n) : '<span class="kln-sifir">–</span>'}</td>`;
+  return `
+    <div class="kln-tablo-kap">
+      <table class="kln-tablo">
+        <thead><tr>
+          <th>Bölge</th><th class="num">Kolon</th><th class="num">İşaretlendi</th><th class="num">Delindi</th>
+          <th class="num">Hazır</th><th class="num">Betonlandı</th><th class="num">Açık revize</th>
+          <th class="num">Toplam revize</th><th class="num">Beton %</th>
+        </tr></thead>
+        <tbody>${sira.map(([s, alt]) => `
+          <tr onclick="kolonBolgeyeGit(${escHtml(JSON.stringify(s.b.id))})" title="Haritada göster">
+            <td class="${alt ? 'alt' : ''}">${escHtml(s.b.ad)}</td>
+            <td class="num">${sayiTR(s.toplam)}</td>
+            ${hucre(s.isaretlendi, KOLON_DURUM.isaretlendi.renk)}${hucre(s.delindi, KOLON_DURUM.delindi.renk)}
+            ${hucre(s.hazir, KOLON_DURUM.hazir.renk)}${hucre(s.betonlandi, KOLON_DURUM.betonlandi.renk)}
+            ${hucre(s.revize, KOLON_DURUM.revize.renk)}${hucre(s.rev, '#f87171')}
+            <td class="num">${s.toplam ? '%' + (Math.round(s.betonlandi / s.toplam * 1000) / 10).toLocaleString('tr-TR') : '–'}</td>
+          </tr>`).join('')}
+        </tbody>
+      </table>
+    </div>
+    <div class="kln-ipucu">Satıra dokunarak bölgeye gidin. Kırmızı nokta: daha önce revize görmüş kolon.</div>`;
 }
 
-function kolonSecimGrup(kolonlar) {
-  const gorunen = kolonlar.filter(kolonGorunur).map(k => k[0]);
-  if (!gorunen.length) { toast('Bu filtrede seçilecek kolon yok', 'error'); return; }
-  const hepsi = gorunen.every(id => S.kolonSecim.has(id));
-  gorunen.forEach(id => hepsi ? S.kolonSecim.delete(id) : S.kolonSecim.add(id));
-  document.querySelectorAll('#kolonHarita .kln-c').forEach(c =>
-    c.classList.toggle('kln-sec', S.kolonSecim.has(+c.dataset.k)));
-  kolonCubukCiz();
-}
-
-function kolonSecimTracker(tid) {
-  const tr = kolonTrackerBul(tid);
-  if (tr) kolonSecimGrup(tr.kolonlar);
-}
-
-function kolonSecimBlok(bid) {
-  const b = (S.kolon?.bloklar || []).find(x => x.id === bid);
-  if (!b) return;
-  if (!S.kolonAcik.has(bid)) { S.kolonAcik.add(bid); renderKolonTab(); }
-  kolonSecimGrup(b.trackerlar.flatMap(t => t.kolonlar));
-}
-
-function kolonSecimTemizle() {
-  S.kolonSecim.clear();
-  document.querySelectorAll('#kolonHarita .kln-sec').forEach(c => c.classList.remove('kln-sec'));
-  kolonCubukCiz();
-}
-
-function kolonBlokAcKapa(bid) {
-  if (S.kolonAcik.has(bid)) S.kolonAcik.delete(bid); else S.kolonAcik.add(bid);
-  renderKolonTab();
-}
-
-function kolonFiltreAyarla(v) {
-  S.kolonFiltre = (S.kolonFiltre || '') === v ? '' : v;
-  // Filtre değişince gizli kalan kolonlar yanlışlıkla işaretlenmesin
-  S.kolonSecim.clear();
-  renderKolonTab();
+function kolonBolgeyeGit(id) {
+  const b = (S.harita?.bolgeler || []).find(x => x.id === id);
+  if (!b || !S.hTuval) return;
+  S.hTuval.sigdir({ x0: b.x - 1, y0: b.y - 1, x1: b.x + b.w, y1: b.y + b.h + 1 });
+  document.getElementById('klnTuval')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
 }
 
 function kolonCubukCiz() {
   const bar = document.getElementById('kolonCubuk');
   if (!bar) return;
-  const n = S.kolonSecim.size;
-  bar.hidden = n === 0;
-  if (!n) { bar.innerHTML = ''; return; }
-  const btn = d => `<button class="kln-btn" style="border-color:${KOLON_DURUM[d].renk};background:${KOLON_DURUM[d].zemin}" onclick="kolonDurumAta('${d}')">${d === 'bekliyor' ? "Bekliyor'a al" : KOLON_DURUM[d].etiket}</button>`;
+  const n = S.hSec ? S.hSec.size : 0;
+  if (!n || !userCan('kolon', 'edit')) { bar.hidden = true; bar.innerHTML = ''; return; }
+  bar.hidden = false;
+  const btn = d => `<button class="kln-btn" style="border-color:${KOLON_DURUM[d].renk};background:${KOLON_DURUM[d].renk}2e" onclick="${d === 'revize' ? 'kolonRevize()' : `kolonDurumAta('${d}')`}">${d === 'bekliyor' ? "Bekliyor'a al" : KOLON_DURUM[d].etiket}</button>`;
   bar.innerHTML = `
-    <span class="kln-bar-n"><b>${n.toLocaleString('tr-TR')}</b> kolon seçili</span>
+    <span class="kln-bar-n"><b>${sayiTR(n)}</b> kolon seçili</span>
     <div class="kln-bar-btns">
-      ${btn('delindi')}${btn('hazir')}${btn('betonlandi')}${btn('bekliyor')}
-      <button class="kln-btn" style="border-color:#ef4444;background:rgba(239,68,68,0.14)" onclick="kolonRevize()">Revize</button>
+      ${['isaretlendi', 'delindi', 'hazir', 'betonlandi', 'revize', 'bekliyor'].map(btn).join('')}
       <button class="kln-btn-temiz" onclick="kolonSecimTemizle()" title="Seçimi temizle"><i class="ph ph-x"></i></button>
     </div>`;
 }
 
-async function kolonSonucuUygula(ids, degisim, res, mesaj) {
-  kolonVeriyeIsle(S.kolon, ids, degisim, !!res._queued);
-  S.kolonSecim.clear();
-  if (!res._queued) {
-    const taze = await api('GET', `/api/sites/${S.site.id}/kolon`);
-    if (taze && !taze.error) S.kolon = taze;
-  }
-  renderKolonTab();
-  toast(res._queued ? `${mesaj} — cihazda, gönderilmeyi bekliyor` : `<i class="ph ph-check"></i> ${mesaj}`);
-}
-
-async function kolonDurumAta(durum) {
-  const ids = [...S.kolonSecim];
+async function kolonDurumAta(durum, notu) {
+  const ids = [...S.hSec];
   if (!ids.length) return;
-  const et = KOLON_DURUM[durum]?.etiket || durum;
-  if (ids.length >= 150 && !confirm(`${ids.length.toLocaleString('tr-TR')} kolon "${et}" olarak işaretlenecek. Emin misiniz?`)) return;
-  const res = await api('POST', `/api/sites/${S.site.id}/kolon/durum`, { kolon_ids: ids, durum });
-  if (!res || res.error) return;          // api() hatayı zaten gösterdi
-  kolonSonucuUygula(ids, { durum }, res, `${ids.length.toLocaleString('tr-TR')} kolon → ${et}`);
-}
-
-async function kolonRevize() {
-  const ids = [...S.kolonSecim];
-  if (!ids.length) return;
-  const set = new Set(ids);
-  const secili = [];
-  (S.kolon?.bloklar || []).forEach(b => b.trackerlar.forEach(t => t.kolonlar.forEach(k => { if (set.has(k[0])) secili.push(k); })));
-  const hepsiRevize = secili.length && secili.every(k => k[3]);
-  let govde;
-  if (hepsiRevize) {
-    if (!confirm(`${ids.length} kolondan revize işareti kaldırılsın mı?`)) return;
-    govde = { kolon_ids: ids, revize: 0 };
-  } else {
-    const not = prompt(`${ids.length} kolon revize olarak işaretlenecek.\nSebep (isteğe bağlı):`, '');
-    if (not === null) return;
-    govde = { kolon_ids: ids, revize: 1, revize_notu: not.trim() };
-  }
-  const res = await api('POST', `/api/sites/${S.site.id}/kolon/durum`, govde);
+  const et = KOLON_DURUM[durum].etiket;
+  if (ids.length >= 150 && !confirm(`${sayiTR(ids.length)} kolon "${et}" olarak işaretlenecek. Emin misiniz?`)) return;
+  const sid = S.site.id;
+  const govde = { kolon_ids: ids, durum, zaman: simdiDamgasi() };
+  if (durum === 'revize') govde.revize_notu = notu || '';
+  const res = await api('POST', `/api/sites/${sid}/harita/durum`, govde);
   if (!res || res.error) return;
-  kolonSonucuUygula(ids, govde, res,
-    hepsiRevize ? `${ids.length} kolonda revize kaldırıldı` : `${ids.length} kolon revize işaretlendi`);
+  if (!S.harita || S.site?.id !== sid) return;
+  haritaVeriyeIsle(S.harita, ids, govde, !!res._queued);
+  // Tam haritayı yeniden indirmek yerine son işlemi yerelde güncelle:
+  // sahada bağlantı zayıf, 4000 kolonluk yanıt her işaretlemede gereksiz.
+  if (res.log_id && !res.duplicate) S.harita.son_islem = { id: res.log_id, durum, adet: ids.length, zaman: govde.zaman };
+  S.hSec.clear();
+  if (S.tab !== 'kolon') return;
+  kolonSayilariGuncelle();
+  kolonSecimGuncelle();
+  toast(`<i class="ph ph-check"></i> ${sayiTR(ids.length)} kolon → ${et}${res._queued ? ' (cihazda, bağlantı gelince gönderilecek)' : ''}`);
+}
+
+function kolonRevize() {
+  const n = S.hSec.size;
+  if (!n) return;
+  const not = prompt(`${sayiTR(n)} kolon revizeye alınacak.\nRevize notu (isteğe bağlı):`, '');
+  if (not === null) return;
+  kolonDurumAta('revize', not.trim().slice(0, 300));
 }
 
 async function kolonGeriAl() {
-  const son = S.kolon?.son_islem;
+  const son = S.harita?.son_islem;
   if (!son) return;
-  const et = son.durum ? (KOLON_DURUM[son.durum]?.etiket || son.durum)
-                       : (son.revize ? 'Revize işaretleme' : 'Revize kaldırma');
-  if (!confirm(`Son işlem geri alınacak:\n${son.adet} kolon · ${et} · ${son.zaman || ''}\n\nBu kolonlar önceki durumlarına dönecek.`)) return;
-  const res = await api('POST', `/api/sites/${S.site.id}/kolon/geri-al`, { log_id: son.id });
+  const et = (KOLON_DURUM[son.durum] || {}).etiket || son.durum;
+  if (!confirm(`Son işlem geri alınacak:\n${sayiTR(son.adet)} kolon · ${et} · ${son.zaman || ''}\n\nBu kolonlar önceki durumlarına (revize sayısı dahil) dönecek.`)) return;
+  const sid = S.site.id;
+  const res = await api('POST', `/api/sites/${sid}/harita/geri-al`, { log_id: son.id });
   if (!res || res.error) return;
-  S.kolon = await api('GET', `/api/sites/${S.site.id}/kolon`);
-  S.kolonSecim.clear();
-  renderKolonTab();
-  toast(`<i class="ph ph-arrow-counter-clockwise"></i> Son işlem geri alındı (${res.geri_alinan || 0} kolon)`);
+  const taze = await api('GET', `/api/sites/${sid}/harita`);
+  if (S.site?.id !== sid || S.tab !== 'kolon') return;
+  if (taze && !taze.error && Array.isArray(taze.trackerlar)) { S.harita = taze; haritaIndeksKur(taze); }
+  S.hSec.clear();
+  kolonSayilariGuncelle();
+  kolonSecimGuncelle();
+  toast(`<i class="ph ph-arrow-counter-clockwise"></i> Son işlem geri alındı (${sayiTR(res.geri_alinan || 0)} kolon)`);
 }
 
-// ── Tanımlama ──────────────────────────────────────────────────────
-function openKolonBlok() {
-  document.getElementById('klnBlokAd').value = '';
-  document.getElementById('klnBaslangic').value = '1';
-  document.getElementById('klnTrackerSay').value = '';
-  document.getElementById('klnKolonSay').value = '';
-  kolonBlokOnizle();
-  openModal('modalKolonBlok');
+// ── DÜZEN KİPİ: harita editörü (Yönetim · yalnız admin) ───────────────
+// Editör tüm düzeni bellekte tutar, Kaydet tek PUT gönderir. Sunucu
+// trackerları id ile eşleştirir: taşınan tracker'ın kolon durumları korunur.
+// Editör kuralı: düzen hiçbir an çakışma içermez (yerleştirme/taşıma reddedilir).
+let HED = null;
+const HED_IPUCU = {
+  sec: 'Tıkla: seç · Shift: çoklu · sürükle: taşı ya da alan seç · ok tuşları: kaydır · Delete: sil',
+  tracker: 'Tıkla: yerleştir · yatay sürükle: yan yana sıra',
+  bolge: 'Sürükle: blok / section dikdörtgeni çiz',
+  sil: 'Tıkla: sil · sürükle: alandaki trackerları sil',
+  kaydir: 'Sürükle: kaydır',
+};
+
+function haritaAdminDoldur() {
+  const sel = document.getElementById('haritaSahaSec');
+  if (!sel) return;
+  const once = sel.value;
+  sel.innerHTML = (S.sites || []).map(x => `<option value="${x.id}">${escHtml(x.name)}</option>`).join('');
+  if (once && (S.sites || []).some(x => String(x.id) === once)) sel.value = once;
+  haritaAdminOzet();
 }
 
-function kolonBlokOnizle() {
-  const ts = parseInt(document.getElementById('klnTrackerSay').value) || 0;
-  const ks = parseInt(document.getElementById('klnKolonSay').value) || 0;
-  const bas = parseInt(document.getElementById('klnBaslangic').value) || 0;
-  const ad = document.getElementById('klnBlokAd').value.trim() || '?';
-  const el = document.getElementById('klnOnizle');
-  if (!ts || !ks) { el.innerHTML = ''; return; }
-  const w = Math.max(2, String(bas + ts - 1).length);
-  const ilk = `${ad}-${String(bas).padStart(w, '0')}`;
-  const son = `${ad}-${String(bas + ts - 1).padStart(w, '0')}`;
-  const sonra = kolonToplamlar(S.kolon).toplam + ts * ks;
-  const bom = S.kolon?.bom_kolon || 0;
-  el.innerHTML = `<b>${ts}</b> tracker (${escHtml(ilk)} … ${escHtml(son)}), <b>${(ts * ks).toLocaleString('tr-TR')}</b> kolon oluşacak.` +
-    (bom ? `<br><span style="color:${sonra > bom ? '#f59e0b' : 'var(--muted)'}">Toplam tanımlı kolon ${sonra.toLocaleString('tr-TR')} / ${bom.toLocaleString('tr-TR')} (BOM)${sonra > bom ? " — BOM'daki kolon sayısını aşıyor" : ''}</span>` : '');
+async function haritaAdminOzet() {
+  const sel = document.getElementById('haritaSahaSec'), el = document.getElementById('haritaSahaOzet');
+  if (!sel || !el || !sel.value) return;
+  const sid = sel.value;
+  el.textContent = 'Yükleniyor…';
+  const V = await api('GET', `/api/sites/${sid}/harita`);
+  if (sel.value !== sid) return;
+  if (!V || V.error || !Array.isArray(V.trackerlar)) { el.textContent = ''; return; }
+  const kolon = V.trackerlar.reduce((a, t) => a + t.kolonlar.length, 0);
+  el.innerHTML = V.trackerlar.length
+    ? `${V.tipler.length} tip · ${sayiTR(V.trackerlar.length)} tracker · <b>${sayiTR(kolon)}</b> kolon · ${V.bolgeler.length} bölge${V.bom_kolon ? ` · BOM ${sayiTR(V.bom_kolon)} kolon` : ''}`
+    : `Henüz harita çizilmedi.${V.bom_kolon ? ` BOM'a göre ${sayiTR(V.bom_kolon)} kolon var.` : ''}`;
 }
 
-async function kolonBlokKaydet() {
-  const govde = {
-    ad: document.getElementById('klnBlokAd').value.trim(),
-    tracker_sayisi: parseInt(document.getElementById('klnTrackerSay').value) || 0,
-    kolon_sayisi: parseInt(document.getElementById('klnKolonSay').value) || 0,
-    baslangic_no: parseInt(document.getElementById('klnBaslangic').value) || 0,
-  };
-  if (!govde.ad || !govde.tracker_sayisi || !govde.kolon_sayisi) {
-    toast('Blok adı, tracker sayısı ve kolon sayısı gerekli', 'error');
+async function haritaEditorAc(sid) {
+  if (!isAdmin()) { haritaUyari('Harita düzenini yalnızca yönetici değiştirebilir'); return; }
+  sid = Number(sid || document.getElementById('haritaSahaSec')?.value);
+  if (!sid) return;
+  if (HED) return;
+  const V = await api('GET', `/api/sites/${sid}/harita`);
+  if (!V || V.error || !Array.isArray(V.trackerlar) || V._offline) {
+    haritaUyari(V && V._offline ? 'Harita düzenleme internet bağlantısı gerektiriyor' : `Harita okunamadı${V && V.error ? ': ' + V.error : ''}`);
     return;
   }
-  const btn = document.getElementById('klnBlokKaydet');
-  btn.disabled = true;
-  const res = await api('POST', `/api/sites/${S.site.id}/kolon/blok`, govde);
-  btn.disabled = false;
-  if (!res || res.error) return;
-  closeModal('modalKolonBlok');
-  S.kolon = await api('GET', `/api/sites/${S.site.id}/kolon`);
-  if (S.kolonAcik && res.blok_id) S.kolonAcik.add(res.blok_id);
-  renderKolonTab();
-  toast(`<i class="ph ph-check"></i> Blok ${escHtml(govde.ad)}: ${res.tracker} tracker, ${Number(res.kolon).toLocaleString('tr-TR')} kolon oluşturuldu`);
+  const site = (S.sites || []).find(x => x.id === sid) || (S.site && S.site.id === sid ? S.site : null);
+  HED = { sid, ad: site ? site.name : `Saha ${sid}`, arac: 'sec', sayac: 0, adim: 1, icerikTasi: true,
+          secT: new Set(), secB: null, gecmis: [], ileri: [], bom: V.bom_kolon || 0 };
+  hedVeriyiYukle(V);
+  document.getElementById('hedSahaAd').textContent = `${HED.ad} — harita düzeni`;
+  document.getElementById('haritaEditor').hidden = false;
+  document.body.classList.add('hed-acik');
+  HED.tuval = haritaTuvali(document.getElementById('hedTuval'), {
+    kip: 'sec', ciz: hedCiz, tik: hedTik,
+    surukleBasla: hedSurBas, surukleHareket: hedSurHar, surukleBitir: hedSurBit, surukleIptal: hedSurIptal,
+    uzerinde: hedUzerinde,
+    ayrildi: g => { if (HED && HED.hayalet) { HED.hayalet = null; g.ciz(); } },
+  });
+  window.addEventListener('keydown', hedTus);
+  window.addEventListener('keyup', hedTusBirak);
+  window.addEventListener('beforeunload', hedCikisUyar);
+  hedAracSec(HED.tipler.length ? 'sec' : 'tracker');
+  hedSigdir();
+  hedPanelCiz();
+  if (!HED.tipler.length) toast('Başlamak için soldaki panelden tracker tiplerini ekleyin');
 }
 
-function kolonTrackerDuzenle(tid) {
-  const tr = kolonTrackerBul(tid);
-  if (!tr) return;
-  document.getElementById('klnTrId').value = tid;
-  document.getElementById('klnTrAd').value = tr.ad;
-  document.getElementById('klnTrKolon').value = tr.kolonlar.length;
-  const ilerleme = tr.kolonlar.filter(k => k[2] !== 'bekliyor' || k[3]).length;
-  document.getElementById('klnTrBilgi').textContent = ilerleme
-    ? `${ilerleme} kolonda ilerleme var — bu kolonlar silinemez.`
-    : 'Henüz işaretlenmiş kolon yok.';
-  openModal('modalKolonTracker');
+function hedVeriyiYukle(V) {
+  HED.tipler = V.tipler.map((t, i) => ({ id: t.id, ad: t.ad, ayak: t.ayak, renk: t.renk || HARITA_TIP_RENK[i % HARITA_TIP_RENK.length] }));
+  HED.bolgeler = V.bolgeler.map(b => ({ id: b.id, tur: b.tur, ad: b.ad, x: b.x, y: b.y, w: b.w, h: b.h, etiketler: b.etiketler || '' }));
+  HED.trackerlar = V.trackerlar.map(t => ({ id: t.id, tip_id: t.tip_id, no: t.no || '', gx: t.gx, gy: t.gy }));
+  // Silme / küçültme koruması için: tracker id → ilerlemesi olan en büyük sıra
+  HED.ilerleme = new Map();
+  V.trackerlar.forEach(t => {
+    let m = -1;
+    t.kolonlar.forEach(k => { if (k[2] !== 'bekliyor' || k[3]) m = Math.max(m, k[1]); });
+    if (m >= 0) HED.ilerleme.set(t.id, m);
+  });
+  HED.bom = V.bom_kolon || 0;
+  HED.aktifTip = HED.tipler.length ? HED.tipler[0].id : null;
+  HED.secT = new Set();
+  HED.secB = null;
+  HED.gecmis = [];
+  HED.ileri = [];
+  hedIndeks();
+  HED.kayitli = hedAnlikGoruntu();
 }
 
-async function kolonYapiDegisti(mesaj) {
-  // Kolon id'leri değişmiş olabilir; eski seçim geçersiz
-  S.kolonSecim.clear();
-  S.kolon = await api('GET', `/api/sites/${S.site.id}/kolon`);
-  renderKolonTab();
-  toast(mesaj);
+function hedAnlikGoruntu() {
+  return JSON.stringify({ tipler: HED.tipler, bolgeler: HED.bolgeler, trackerlar: HED.trackerlar });
+}
+function hedDegisti() { return !!HED && hedAnlikGoruntu() !== HED.kayitli; }
+
+function hedIndeks() {
+  HED.tipMap = new Map(HED.tipler.map(t => [t.id, t]));
+  HED.trMap = new Map(HED.trackerlar.map(t => [t.id, t]));
+  HED.dolu = new Map();
+  HED.trackerlar.forEach(t => {
+    const n = hedAyak(t);
+    for (let i = 0; i < n; i++) { const k = hKey(t.gx, t.gy + i); if (!HED.dolu.has(k)) HED.dolu.set(k, t); }
+  });
 }
 
-async function kolonTrackerKaydet() {
-  const tid = +document.getElementById('klnTrId').value;
-  const govde = {
-    ad: document.getElementById('klnTrAd').value.trim(),
-    kolon_sayisi: parseInt(document.getElementById('klnTrKolon').value) || 0,
+function hedAyak(t) { const tip = HED.tipMap.get(t.tip_id); return tip ? tip.ayak : 1; }
+
+// Tüm değişiklikler buradan geçer: geri al geçmişi + indeks + yeniden çizim.
+// fn false dönerse değişiklik yapılmamış sayılır.
+function hedDegistir(fn) {
+  const once = hedAnlikGoruntu();
+  if (fn() === false) return false;
+  if (hedAnlikGoruntu() === once) return false;
+  HED.gecmis.push(once);
+  if (HED.gecmis.length > 50) HED.gecmis.shift();
+  HED.ileri = [];
+  hedIndeks();
+  hedPanelCiz();
+  HED.tuval.ciz();
+  return true;
+}
+
+function hedGoruntuYukle(json) {
+  const o = JSON.parse(json);
+  HED.tipler = o.tipler; HED.bolgeler = o.bolgeler; HED.trackerlar = o.trackerlar;
+  hedIndeks();
+  HED.secT = new Set([...HED.secT].filter(id => HED.trMap.has(id)));
+  if (HED.secB != null && !HED.bolgeler.some(b => b.id === HED.secB)) HED.secB = null;
+  if (!HED.tipMap.has(HED.aktifTip)) HED.aktifTip = HED.tipler.length ? HED.tipler[0].id : null;
+  hedPanelCiz();
+  HED.tuval.ciz();
+}
+
+function hedGeriAl() {
+  if (!HED || !HED.gecmis.length) return;
+  HED.ileri.push(hedAnlikGoruntu());
+  hedGoruntuYukle(HED.gecmis.pop());
+}
+function hedYinele() {
+  if (!HED || !HED.ileri.length) return;
+  HED.gecmis.push(hedAnlikGoruntu());
+  hedGoruntuYukle(HED.ileri.pop());
+}
+
+function hedAracSec(arac, panelCizme) {
+  if (!HED) return;
+  HED.arac = arac;
+  HED.hayalet = null;
+  HED.tuval.kip = arac === 'kaydir' ? 'kaydir' : 'sec';
+  HED.tuval.cv.style.cursor = arac === 'kaydir' ? 'grab' : arac === 'sec' ? 'default' : 'crosshair';
+  document.querySelectorAll('#haritaEditor [data-arac]').forEach(b => b.classList.toggle('aktif', b.dataset.arac === arac));
+  document.getElementById('hedAlt').textContent = HED_IPUCU[arac] + ' · tekerlek / iki parmak: yakınlaş · sağ tık ya da boşluk + sürükle: kaydır';
+  if (!panelCizme) hedPanelCiz();
+  HED.tuval.ciz();
+}
+
+function hedSigdir() {
+  if (!HED) return;
+  let s = null;
+  const gen = (x0, y0, x1, y1) => {
+    if (!s) s = { x0, y0, x1, y1 };
+    else { s.x0 = Math.min(s.x0, x0); s.y0 = Math.min(s.y0, y0); s.x1 = Math.max(s.x1, x1); s.y1 = Math.max(s.y1, y1); }
   };
-  const res = await api('PUT', `/api/sites/${S.site.id}/kolon/tracker/${tid}`, govde);
-  if (!res || res.error) return;
-  closeModal('modalKolonTracker');
-  kolonYapiDegisti('<i class="ph ph-check"></i> Tracker güncellendi');
+  HED.trackerlar.forEach(t => gen(t.gx, t.gy - 1, t.gx + 1, t.gy + hedAyak(t)));
+  HED.bolgeler.forEach(b => gen(b.x - 1, b.y - 1, b.x + b.w, b.y + b.h + 1));
+  HED.tuval.sigdir(s);
 }
 
-async function kolonTrackerSil() {
-  const tid = +document.getElementById('klnTrId').value;
-  const tr = kolonTrackerBul(tid);
-  if (!confirm(`"${tr ? tr.ad : 'Tracker'}" ve kolonları silinecek. Emin misiniz?`)) return;
-  const res = await api('DELETE', `/api/sites/${S.site.id}/kolon/tracker/${tid}`);
-  if (!res || res.error) return;
-  closeModal('modalKolonTracker');
-  kolonYapiDegisti('Tracker silindi');
+function hedYerUygun(gx, gy, n, haric) {
+  if (gx < 0 || gy < 0 || gx > HARITA_MAX_KOORD || gy + n - 1 > HARITA_MAX_KOORD) return false;
+  for (let i = 0; i < n; i++) {
+    const t = HED.dolu.get(hKey(gx, gy + i));
+    if (t && !(haric instanceof Set ? haric.has(t.id) : t.id === haric)) return false;
+  }
+  return true;
 }
 
-async function kolonBlokSil(bid) {
-  const b = (S.kolon?.bloklar || []).find(x => x.id === bid);
-  if (!confirm(`Blok ${b ? b.ad : ''} ve içindeki tüm tracker/kolonlar silinecek. Emin misiniz?`)) return;
-  const res = await api('DELETE', `/api/sites/${S.site.id}/kolon/blok/${bid}`);
-  if (!res || res.error) return;
-  kolonYapiDegisti('Blok silindi');
+function hedTasimaGecerli(ids, dx, dy) {
+  for (const id of ids) {
+    const t = HED.trMap.get(id);
+    if (t && !hedYerUygun(t.gx + dx, t.gy + dy, hedAyak(t), ids)) return false;
+  }
+  return true;
+}
+
+function hedTrackerBul(x, y) {
+  const t = HED.dolu.get(hKey(x, y));
+  if (t) return t;
+  const alt = HED.dolu.get(hKey(x, y + 1));   // numara hücresi
+  return alt && alt.gy === y + 1 ? alt : null;
+}
+
+function hedBolgeBul(x, y) {
+  let en = null;
+  HED.bolgeler.forEach(b => { if (bolgeIcinde(b, x, y) && (!en || b.w * b.h < en.w * en.h)) en = b; });
+  return en;
+}
+
+function hedAlandakiTrackerlar(r) {
+  return HED.trackerlar.filter(t => t.gx >= r.x && t.gx < r.x + r.w && t.gy < r.y + r.h && t.gy + hedAyak(t) > r.y).map(t => t.id);
+}
+
+function hedSonrakiNo() {
+  return HED.trackerlar.reduce((m, t) => { const n = parseInt(t.no, 10); return Number.isFinite(n) && n > m ? n : m; }, 0) + 1;
+}
+
+function hedSiraKolonlari(bas, son) {
+  const yon = son >= bas ? 1 : -1, adim = Math.max(1, HED.adim || 1), liste = [];
+  for (let x = bas; yon > 0 ? x <= son : x >= son; x += yon * adim) liste.push(x);
+  return liste;
+}
+
+function hedTrackerYerlestir(bas, son, gy) {
+  const tip = HED.tipMap.get(HED.aktifTip);
+  if (!tip) { haritaUyari('Önce panelden bir tracker tipi ekleyin'); return; }
+  const yerler = [], atlanan = [];
+  hedSiraKolonlari(bas, son).forEach(x => (hedYerUygun(x, gy, tip.ayak) ? yerler : atlanan).push(x));
+  if (!yerler.length) { haritaUyari(atlanan.length > 1 ? 'Seçilen yerlerin hepsi dolu' : 'Bu hücre dolu ya da harita sınırı dışında'); return; }
+  hedDegistir(() => {
+    let no = hedSonrakiNo();
+    yerler.sort((a, b) => a - b).forEach(x => {
+      HED.trackerlar.push({ id: 'y' + (++HED.sayac), tip_id: tip.id, no: String(no++), gx: x, gy });
+    });
+  });
+  if (atlanan.length) haritaUyari(`${atlanan.length} yer dolu olduğu için atlandı`);
+}
+
+function hedTrackerSil(ids) {
+  const kilitli = ids.filter(id => HED.ilerleme.has(id));
+  const silinecek = new Set(ids.filter(id => !HED.ilerleme.has(id)));
+  if (silinecek.size) {
+    hedDegistir(() => {
+      HED.trackerlar = HED.trackerlar.filter(t => !silinecek.has(t.id));
+      silinecek.forEach(id => HED.secT.delete(id));
+    });
+  }
+  if (kilitli.length) haritaUyari(`${kilitli.length} tracker'da işaretlenmiş kolon var — silinmedi`);
+}
+
+function hedBolgeSil(id) {
+  hedDegistir(() => {
+    HED.bolgeler = HED.bolgeler.filter(b => b.id !== id);
+    if (HED.secB === id) HED.secB = null;
+  });
+}
+
+function hedSecimiSil() {
+  if (HED.secT.size) hedTrackerSil([...HED.secT]);
+  else if (HED.secB != null) hedBolgeSil(HED.secB);
+}
+
+function hedSecimiTasi(dx, dy) {
+  const ids = new Set(HED.secT);
+  if (!ids.size) return;
+  if (!hedTasimaGecerli(ids, dx, dy)) { haritaUyari('Çakışma var ya da harita sınırı dışına çıkıyor'); return; }
+  hedDegistir(() => ids.forEach(id => { const t = HED.trMap.get(id); t.gx += dx; t.gy += dy; }));
+}
+
+function hedAltYaz(h) {
+  const el = document.getElementById('hedAlt');
+  if (!el) return;
+  let s = `Hücre ${h.x}, ${h.y}`;
+  const t = HED.dolu.get(hKey(h.x, h.y));
+  if (t) {
+    const tip = HED.tipMap.get(t.tip_id);
+    s += ` · Tracker ${t.no || '?'} (${tip ? tip.ad : ''}) · Kolon ${t.no || '?'}-${satirEtiketi(HED.bolgeler, h.x, h.y, h.y - t.gy)}`;
+  }
+  const b = hedBolgeBul(h.x, h.y);
+  if (b) s += ` · ${b.ad}`;
+  el.textContent = `${s} — ${HED_IPUCU[HED.arac]}`;
+}
+
+function hedUzerinde(g, p) {
+  if (!HED) return;
+  const h = g.hucre(p.x, p.y);
+  if (HED.arac === 'tracker') {
+    const eski = HED.hayalet;
+    if (!eski || eski.bas !== h.x || eski.gy !== h.y) { HED.hayalet = { bas: h.x, son: h.x, gy: h.y }; g.ciz(); }
+  }
+  hedAltYaz(h);
+}
+
+function hedTik(g, p, e) {
+  const h = g.hucre(p.x, p.y);
+  const ek = e.shiftKey || e.ctrlKey || e.metaKey;
+  hedAltYaz(h);
+  if (HED.arac === 'tracker') { hedTrackerYerlestir(h.x, h.x, h.y); return; }
+  if (HED.arac === 'bolge') { toast('Bölge çizmek için sürükleyin'); return; }
+  const t = hedTrackerBul(h.x, h.y);
+  if (HED.arac === 'sil') {
+    if (t) hedTrackerSil([t.id]);
+    else { const b = hedBolgeBul(h.x, h.y); if (b) hedBolgeSil(b.id); }
+    return;
+  }
+  if (t) {
+    HED.secB = null;
+    if (ek) { if (HED.secT.has(t.id)) HED.secT.delete(t.id); else HED.secT.add(t.id); }
+    else HED.secT = new Set([t.id]);
+  } else {
+    const b = hedBolgeBul(h.x, h.y);
+    HED.secT = new Set();
+    if (b && HED.secB === b.id) { hedBolgeModalAc(null, b.id); }
+    HED.secB = b ? b.id : null;
+  }
+  hedPanelCiz();
+  g.ciz();
+}
+
+function hedTutamacBul(g, p, pointerType) {
+  if (HED.secB == null) return null;
+  const b = HED.bolgeler.find(x => x.id === HED.secB);
+  if (!b) return null;
+  const r = pointerType === 'touch' ? 18 : 9;
+  const koseler = { nw: [b.x, b.y], ne: [b.x + b.w, b.y], sw: [b.x, b.y + b.h], se: [b.x + b.w, b.y + b.h] };
+  for (const [k, [wx, wy]] of Object.entries(koseler)) {
+    const s = g.ekran(wx, wy);
+    if (Math.abs(s.x - p.x) <= r && Math.abs(s.y - p.y) <= r) return k;
+  }
+  return null;
+}
+
+function hedBoyutla(b, kose, wx, wy) {
+  let x0 = b.x, y0 = b.y, x1 = b.x + b.w, y1 = b.y + b.h;
+  if (kose.includes('w')) x0 = Math.min(x1 - 1, Math.max(0, wx));
+  if (kose.includes('e')) x1 = Math.max(x0 + 1, Math.min(HARITA_MAX_KOORD, wx));
+  if (kose.includes('n')) y0 = Math.min(y1 - 1, Math.max(0, wy));
+  if (kose.includes('s')) y1 = Math.max(y0 + 1, Math.min(HARITA_MAX_KOORD, wy));
+  return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
+}
+
+function hedSurBas(g, bas, e) {
+  const h = g.hucre(bas.x, bas.y);
+  const ek = !!(e && (e.shiftKey || e.ctrlKey || e.metaKey));
+  HED.jest = null;
+  HED.hayalet = null;
+  if (HED.arac === 'tracker') { HED.jest = { tur: 'sira', h }; return; }
+  if (HED.arac === 'bolge') { HED.jest = { tur: 'bolgeCiz', h }; return; }
+  if (HED.arac === 'sil') { HED.jest = { tur: 'silAlan', h }; return; }
+  const tut = hedTutamacBul(g, bas, e && e.pointerType);
+  if (tut) { HED.jest = { tur: 'boyut', kose: tut, b: { ...HED.bolgeler.find(b => b.id === HED.secB) } }; return; }
+  const t = hedTrackerBul(h.x, h.y);
+  if (t) {
+    if (!HED.secT.has(t.id)) {
+      if (!ek) HED.secT = new Set();
+      HED.secT.add(t.id);
+      HED.secB = null;
+      hedPanelCiz();
+    }
+    HED.jest = { tur: 'tasi', h, ids: new Set(HED.secT) };
+    return;
+  }
+  const b = HED.secB != null ? HED.bolgeler.find(x => x.id === HED.secB) : null;
+  if (b && bolgeIcinde(b, h.x, h.y)) {
+    const ids = new Set(), bolgeIds = new Set([b.id]);
+    if (HED.icerikTasi) {
+      HED.trackerlar.forEach(tr => { if (bolgeIcinde(b, tr.gx, tr.gy)) ids.add(tr.id); });
+      HED.bolgeler.forEach(x => {
+        if (x.id !== b.id && x.x >= b.x && x.y >= b.y && x.x + x.w <= b.x + b.w && x.y + x.h <= b.y + b.h) bolgeIds.add(x.id);
+      });
+    }
+    HED.jest = { tur: 'bolgeTasi', h, ids, bolgeIds };
+    return;
+  }
+  HED.jest = { tur: 'alan', h, ek };
+}
+
+function hedSurHar(g, bas, p) {
+  const J = HED && HED.jest;
+  if (!J) return;
+  const h = g.hucre(p.x, p.y);
+  const dx = h.x - (J.h ? J.h.x : 0), dy = h.y - (J.h ? J.h.y : 0);
+  if (J.tur === 'sira') {
+    HED.hayalet = { bas: J.h.x, son: h.x, gy: J.h.y };
+  } else if (J.tur === 'bolgeCiz' || J.tur === 'silAlan' || J.tur === 'alan') {
+    HED.cizim = { x0: J.h.x, y0: J.h.y, x1: h.x, y1: h.y,
+                  renk: J.tur === 'silAlan' ? '#ef4444' : J.tur === 'bolgeCiz' ? '#38bdf8' : '#e2e8f0' };
+  } else if (J.tur === 'tasi' || J.tur === 'bolgeTasi') {
+    let gecerli = hedTasimaGecerli(J.ids, dx, dy);
+    if (J.tur === 'bolgeTasi') {
+      const onizleme = new Map();
+      J.bolgeIds.forEach(id => {
+        const b = HED.bolgeler.find(x => x.id === id);
+        const r = { x: b.x + dx, y: b.y + dy, w: b.w, h: b.h };
+        if (r.x < 0 || r.y < 0 || r.x + r.w > HARITA_MAX_KOORD || r.y + r.h > HARITA_MAX_KOORD) gecerli = false;
+        onizleme.set(id, r);
+      });
+      HED.bolgeOnizleme = onizleme;
+    }
+    HED.tasima = { ids: J.ids, dx, dy, gecerli };
+  } else if (J.tur === 'boyut') {
+    const d = g.dunya(p.x, p.y);
+    HED.bolgeOnizleme = new Map([[J.b.id, hedBoyutla(J.b, J.kose, Math.round(d.x), Math.round(d.y))]]);
+  }
+  hedAltYaz(h);
+  g.ciz();
+}
+
+function hedSurBit(g, bas, p) {
+  const J = HED && HED.jest;
+  if (!HED) return;
+  const cizim = HED.cizim, tasima = HED.tasima, onizleme = HED.bolgeOnizleme;
+  HED.jest = null; HED.cizim = null; HED.tasima = null; HED.bolgeOnizleme = null; HED.hayalet = null;
+  if (!J) { g.ciz(); return; }
+  const h = g.hucre(p.x, p.y);
+  if (J.tur === 'sira') {
+    hedTrackerYerlestir(J.h.x, h.x, J.h.y);
+  } else if (J.tur === 'bolgeCiz' && cizim) {
+    const r = hucreDikdortgeni(cizim);
+    const x0 = Math.max(0, r.x), y0 = Math.max(0, r.y);
+    const x1 = Math.min(HARITA_MAX_KOORD, r.x + r.w), y1 = Math.min(HARITA_MAX_KOORD, r.y + r.h);
+    if (x1 - x0 < 1 || y1 - y0 < 1) haritaUyari('Bölge harita sınırı dışında');
+    else hedBolgeModalAc({ x: x0, y: y0, w: x1 - x0, h: y1 - y0 }, null);
+  } else if (J.tur === 'silAlan' && cizim) {
+    const ids = hedAlandakiTrackerlar(hucreDikdortgeni(cizim));
+    if (!ids.length) haritaUyari('Bu alanda tracker yok');
+    else if (ids.length <= 20 || confirm(`${ids.length} tracker silinecek. Emin misiniz?`)) hedTrackerSil(ids);
+  } else if (J.tur === 'alan' && cizim) {
+    const ids = hedAlandakiTrackerlar(hucreDikdortgeni(cizim));
+    HED.secT = J.ek ? new Set([...HED.secT, ...ids]) : new Set(ids);
+    HED.secB = null;
+    hedPanelCiz();
+  } else if ((J.tur === 'tasi' || J.tur === 'bolgeTasi') && tasima && (tasima.dx || tasima.dy)) {
+    if (!tasima.gecerli) haritaUyari('Çakışma var ya da harita sınırı dışına çıkıyor — taşınmadı');
+    else hedDegistir(() => {
+      tasima.ids.forEach(id => { const t = HED.trMap.get(id); t.gx += tasima.dx; t.gy += tasima.dy; });
+      if (onizleme) onizleme.forEach((r, id) => Object.assign(HED.bolgeler.find(b => b.id === id), r));
+    });
+  } else if (J.tur === 'boyut' && onizleme) {
+    hedDegistir(() => onizleme.forEach((r, id) => Object.assign(HED.bolgeler.find(b => b.id === id), r)));
+  }
+  g.ciz();
+}
+
+function hedSurIptal(g) {
+  if (!HED) return;
+  HED.jest = null; HED.cizim = null; HED.tasima = null; HED.bolgeOnizleme = null; HED.hayalet = null;
+  g.ciz();
+}
+
+function hedCiz(ctx, g) {
+  if (!HED) return;
+  const o = g.olcek;
+  haritaIzgaraCiz(ctx, g, true);
+  const onizleme = HED.bolgeOnizleme;
+  const bolgeler = onizleme ? HED.bolgeler.map(b => onizleme.has(b.id) ? { ...b, ...onizleme.get(b.id) } : b) : HED.bolgeler;
+  haritaBolgeCiz(ctx, g, bolgeler, HED.secB);
+  haritaSatirHarfleriCiz(ctx, g, bolgeler);
+
+  const pad = o >= 7 ? Math.max(1, o * 0.1) : 0;
+  const x0 = Math.floor(-g.ox / o) - 2, x1 = Math.ceil((g.gen - g.ox) / o) + 2;
+  const y0 = Math.floor(-g.oy / o) - 2, y1 = Math.ceil((g.yuk - g.oy) / o) + 2;
+  const tasima = HED.tasima;
+  const numaralar = [];
+  HED.trackerlar.forEach(t => {
+    const tip = HED.tipMap.get(t.tip_id);
+    const n = tip ? tip.ayak : 1;
+    const tasiniyor = !!(tasima && tasima.ids.has(t.id));
+    const gx = t.gx + (tasiniyor ? tasima.dx : 0), gy = t.gy + (tasiniyor ? tasima.dy : 0);
+    if (gx < x0 || gx > x1 || gy + n < y0 || gy - 1 > y1) return;
+    const sx = gx * o + g.ox, sy = gy * o + g.oy;
+    ctx.globalAlpha = tasiniyor ? 0.7 : 1;
+    ctx.fillStyle = tasiniyor && !tasima.gecerli ? '#ef4444' : (tip ? tip.renk : '#64748b');
+    if (o >= 7) {
+      for (let i = 0; i < n; i++) ctx.fillRect(sx + pad, sy + i * o + pad, o - pad * 2, o - pad * 2);
+    } else {
+      ctx.fillRect(sx, sy, Math.max(1, o * 0.8), n * o);
+    }
+    ctx.globalAlpha = 1;
+    // İşaretlenmiş kolonu olan tracker: kilit işareti (silinemez / kısaltılamaz)
+    if (HED.ilerleme.has(t.id) && o >= 8) {
+      ctx.fillStyle = 'rgba(8,15,28,0.85)';
+      ctx.beginPath(); ctx.arc(sx + o / 2, sy + o / 2, Math.max(2, o * 0.16), 0, Math.PI * 2); ctx.fill();
+    }
+    if (HED.secT.has(t.id)) {
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(sx + 1, sy + 1, o - 2, n * o - 2);
+    }
+    numaralar.push([t.no, gx, gy]);
+  });
+  numaralar.forEach(([no, gx, gy]) => haritaNoCiz(ctx, g, no, gx, gy));
+
+  if (HED.hayalet && HED.arac === 'tracker') {
+    const tip = HED.tipMap.get(HED.aktifTip);
+    if (tip) {
+      const { bas, son, gy } = HED.hayalet;
+      ctx.globalAlpha = 0.5;
+      hedSiraKolonlari(bas, son).forEach(x => {
+        ctx.fillStyle = hedYerUygun(x, gy, tip.ayak) ? tip.renk : '#ef4444';
+        ctx.fillRect(x * o + g.ox + pad, gy * o + g.oy + pad, o - pad * 2, tip.ayak * o - pad * 2);
+      });
+      ctx.globalAlpha = 1;
+      const adet = hedSiraKolonlari(bas, son).length;
+      if (adet > 1) {
+        ctx.font = "700 12px Inter, sans-serif";
+        ctx.fillStyle = '#fff';
+        ctx.textBaseline = 'bottom';
+        ctx.fillText(`${adet} tracker`, Math.min(bas, son) * o + g.ox, gy * o + g.oy - 4);
+      }
+    }
+  }
+  if (HED.cizim) {
+    const r = hucreDikdortgeni(HED.cizim);
+    ctx.fillStyle = HED.cizim.renk + '22';
+    ctx.fillRect(r.x * o + g.ox, r.y * o + g.oy, r.w * o, r.h * o);
+    ctx.strokeStyle = HED.cizim.renk;
+    ctx.lineWidth = 1.5;
+    ctx.setLineDash([5, 3]);
+    ctx.strokeRect(r.x * o + g.ox + 0.5, r.y * o + g.oy + 0.5, r.w * o, r.h * o);
+    ctx.setLineDash([]);
+    ctx.font = "600 11px Inter, sans-serif";
+    ctx.fillStyle = HED.cizim.renk;
+    ctx.textBaseline = 'top';
+    ctx.fillText(`${r.w} × ${r.h}`, r.x * o + g.ox + 4, (r.y + r.h) * o + g.oy + 4);
+  }
+  if (HED.secB != null) {
+    const b = bolgeler.find(x => x.id === HED.secB);
+    if (b) {
+      ctx.fillStyle = '#ffffff';
+      [[b.x, b.y], [b.x + b.w, b.y], [b.x, b.y + b.h], [b.x + b.w, b.y + b.h]].forEach(([wx, wy]) => {
+        const s = g.ekran(wx, wy);
+        ctx.fillRect(s.x - 5, s.y - 5, 10, 10);
+      });
+    }
+  }
+}
+
+function hedTus(e) {
+  if (!HED) return;
+  if (document.querySelector('.modal-overlay.open')) return;
+  if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
+  const ctrl = e.ctrlKey || e.metaKey, tus = (e.key || '').toLowerCase();
+  if (ctrl && tus === 'z') { e.preventDefault(); if (e.shiftKey) hedYinele(); else hedGeriAl(); return; }
+  if (ctrl && tus === 'y') { e.preventDefault(); hedYinele(); return; }
+  if (ctrl && tus === 's') { e.preventDefault(); hedKaydet(); return; }
+  if (e.key === ' ') { HED.tuval.bosluk = true; e.preventDefault(); return; }
+  if (e.key === 'Escape') { HED.secT = new Set(); HED.secB = null; hedSurIptal(HED.tuval); hedPanelCiz(); return; }
+  if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); hedSecimiSil(); return; }
+  const ok = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
+  if (ok && HED.secT.size) { e.preventDefault(); const k = e.shiftKey ? 10 : 1; hedSecimiTasi(ok[0] * k, ok[1] * k); }
+}
+function hedTusBirak(e) { if (HED && e.key === ' ') HED.tuval.bosluk = false; }
+function hedCikisUyar(e) { if (hedDegisti()) { e.preventDefault(); e.returnValue = ''; } }
+
+// ── Panel ──
+function hedPanelCiz() {
+  if (!HED) return;
+  const el = document.getElementById('hedPanel');
+  const idJ = v => escHtml(JSON.stringify(v));
+  const say = new Map();
+  HED.trackerlar.forEach(t => say.set(t.tip_id, (say.get(t.tip_id) || 0) + 1));
+  const kolonToplam = HED.trackerlar.reduce((a, t) => a + hedAyak(t), 0);
+
+  const tipHTML = HED.tipler.map(t => `
+    <div class="hed-tip${t.id === HED.aktifTip ? ' aktif' : ''}" data-tip="${idJ(t.id)}" onclick="hedTipSec(${idJ(t.id)})" title="Yerleştirmek için seç">
+      <span class="hed-renk" style="background:${escHtml(t.renk)}"></span>
+      <input type="text" value="${escHtml(t.ad)}" maxlength="30" onclick="event.stopPropagation();hedTipSec(${idJ(t.id)}, true)" onchange="hedTipGuncelle(${idJ(t.id)}, 'ad', this.value)">
+      <input type="number" value="${t.ayak}" min="1" max="60" title="Ayak (kolon) sayısı" onclick="event.stopPropagation();hedTipSec(${idJ(t.id)}, true)" onchange="hedTipGuncelle(${idJ(t.id)}, 'ayak', this.value)">
+      <span class="hed-tip-n">${say.get(t.id) || 0}</span>
+      <button class="hed-sil" title="Tipi sil" onclick="event.stopPropagation();hedTipSil(${idJ(t.id)})"><i class="ph ph-trash"></i></button>
+    </div>`).join('');
+
+  let secHTML = '<div class="hed-not">Seçim yok. Seç aracıyla bir tracker ya da bölgeye tıklayın; sürükleyerek alan seçin.</div>';
+  if (HED.secT.size) {
+    const liste = [...HED.secT].map(id => HED.trMap.get(id)).filter(Boolean);
+    const tek = liste.length === 1 ? liste[0] : null;
+    const ortakTip = liste.every(t => t.tip_id === liste[0].tip_id) ? liste[0].tip_id : null;
+    const kilitli = liste.filter(t => HED.ilerleme.has(t.id)).length;
+    const kolon = liste.reduce((a, t) => a + hedAyak(t), 0);
+    secHTML = `
+      <div class="hed-satir" style="justify-content:space-between"><b style="color:var(--text)">${tek ? 'Tracker' : sayiTR(liste.length) + ' tracker'}</b><span class="hed-tip-n">${sayiTR(kolon)} kolon${tek ? ` · hücre ${tek.gx}, ${tek.gy}` : ''}</span></div>
+      ${tek ? `<div><label>Numara</label><input type="text" value="${escHtml(tek.no)}" maxlength="12" onchange="hedTrackerNo(${idJ(tek.id)}, this.value)"></div>` : ''}
+      <div><label>Tip</label><select onchange="hedSecimTipi(this.value)">
+        ${ortakTip == null ? '<option value="">— karışık —</option>' : ''}
+        ${HED.tipler.map(t => `<option value="${idJ(t.id)}"${t.id === ortakTip ? ' selected' : ''}>${escHtml(t.ad)} (${t.ayak} ayak)</option>`).join('')}
+      </select></div>
+      ${kilitli ? `<div class="hed-not" style="color:#fbbf24"><i class="ph ph-lock-simple"></i> ${kilitli} tracker'da işaretlenmiş kolon var — silinemez, ayak sayısı azaltılamaz. Taşınabilir.</div>` : ''}
+      <div class="hed-satir">
+        <button class="btn-ghost btn-sm" onclick="hedNumarala()"><i class="ph ph-list-numbers"></i> Numarala</button>
+        <button class="btn-danger btn-sm" onclick="hedSecimiSil()"><i class="ph ph-trash"></i> Sil</button>
+      </div>`;
+  } else if (HED.secB != null) {
+    const b = HED.bolgeler.find(x => x.id === HED.secB);
+    if (b) {
+      const icindeki = HED.trackerlar.filter(t => bolgeIcinde(b, t.gx, t.gy)).length;
+      const liste = etiketListesi(b);
+      const ornek = Array.from({ length: Math.min(b.h, 16) }, (_, i) => liste[i] || harfUret(i)).join(' ');
+      secHTML = `
+        <div><b style="color:var(--text)">${b.tur === 'blok' ? 'Blok' : 'Section'}: ${escHtml(b.ad)}</b></div>
+        <div class="hed-not">${b.w} × ${b.h} hücre · içinde ${icindeki} tracker<br>Satırlar: ${escHtml(ornek)}${b.h > 16 ? ' …' : ''}</div>
+        <label class="hed-satir" style="font-weight:500;cursor:pointer"><input type="checkbox" ${HED.icerikTasi ? 'checked' : ''} onchange="HED.icerikTasi=this.checked" style="width:auto"> Sürüklerken içindekiler de taşınsın</label>
+        <div class="hed-not">Köşelerdeki beyaz tutamaçlarla boyutlandırın.</div>
+        <div class="hed-satir">
+          <button class="btn-ghost btn-sm" onclick="hedBolgeModalAc(null, ${idJ(b.id)})"><i class="ph ph-pencil-simple"></i> Düzenle</button>
+          <button class="btn-danger btn-sm" onclick="hedBolgeSil(${idJ(b.id)})"><i class="ph ph-trash"></i> Sil</button>
+        </div>`;
+    }
+  }
+
+  el.innerHTML = `
+    <div class="hed-bolum">
+      <div class="hed-bolum-bas">Tracker tipleri</div>
+      ${tipHTML || '<div class="hed-not">Henüz tip yok. Sahadaki tracker çeşitlerini ekleyin (ör. 15, 12, 8 ayaklı).</div>'}
+      <div class="hed-satir" style="flex-wrap:nowrap">
+        <input type="text" id="hedYeniTipAd" placeholder="Ad (ör. 15 ayaklı)" maxlength="30" style="flex:1;min-width:0">
+        <input type="number" id="hedYeniTipAyak" placeholder="Ayak" min="1" max="60" style="width:66px;flex-shrink:0" onkeydown="if(event.key==='Enter')hedTipEkle()">
+        <button class="btn-primary btn-sm" onclick="hedTipEkle()" title="Tip ekle"><i class="ph ph-plus"></i></button>
+      </div>
+      <div class="hed-not">Tipe tıklayın → Tracker aracıyla hücreye tıklayın. Numara, en üst kolonun üstüne yazılır.</div>
+    </div>
+    <div class="hed-bolum">
+      <div class="hed-bolum-bas">Yan yana yerleştirme</div>
+      <div class="hed-satir" style="flex-wrap:nowrap">
+        <label style="flex:1;font-weight:500">Her kaç sütunda bir tracker</label>
+        <input type="number" min="1" max="20" value="${HED.adim}" style="width:66px" onchange="HED.adim=Math.max(1,Math.min(20,parseInt(this.value)||1))">
+      </div>
+      <div class="hed-not">1 = bitişik sütunlar. Tracker aracında yatay sürükleyerek bir sıra döşeyin.</div>
+    </div>
+    <div class="hed-bolum">
+      <div class="hed-bolum-bas">Seçim</div>
+      ${secHTML}
+    </div>
+    <div class="hed-bolum">
+      <div class="hed-bolum-bas">Özet</div>
+      <div class="hed-ozet">
+        <div><span>Tracker</span><b>${sayiTR(HED.trackerlar.length)}</b></div>
+        <div><span>Kolon</span><b>${sayiTR(kolonToplam)}</b></div>
+        <div><span>BOM kolon</span><b>${HED.bom ? sayiTR(HED.bom) : '—'}</b></div>
+        <div><span>Bölge</span><b>${HED.bolgeler.length}</b></div>
+      </div>
+      ${HED.bom && kolonToplam > HED.bom ? `<div class="hed-not" style="color:#fbbf24">Tanımlı kolon sayısı BOM'u ${sayiTR(kolonToplam - HED.bom)} aşıyor.</div>` : ''}
+      ${!HED.secT.size && HED.trackerlar.length ? `<button class="btn-ghost btn-sm" onclick="hedNumarala()" title="Her blokta yeniden başlar; section sırasıyla soldan sağa"><i class="ph ph-list-numbers"></i> Tümünü otomatik numarala</button>` : ''}
+    </div>`;
+  document.getElementById('hedKirli').textContent = hedDegisti() ? '● Kaydedilmedi' : '';
+}
+
+function hedTipSec(id, yerinde) {
+  HED.aktifTip = id;
+  hedAracSec('tracker', yerinde);
+  if (yerinde) {
+    // Satırdaki girdiye tıklandı: panel yeniden çizilirse odak kaybolur, yalnız vurguyu güncelle
+    const anahtar = JSON.stringify(id);
+    document.querySelectorAll('#hedPanel .hed-tip').forEach(el => el.classList.toggle('aktif', el.dataset.tip === anahtar));
+  }
+}
+
+function hedTipEkle() {
+  const adEl = document.getElementById('hedYeniTipAd'), ayEl = document.getElementById('hedYeniTipAyak');
+  const ayak = parseInt(ayEl.value, 10);
+  if (!(ayak >= 1 && ayak <= 60)) { haritaUyari('Ayak sayısı 1–60 arası olmalı'); ayEl.focus(); return; }
+  const ad = adEl.value.trim().slice(0, 30) || `${ayak} ayaklı`;
+  const id = 't' + (++HED.sayac);
+  hedDegistir(() => {
+    HED.tipler.push({ id, ad, ayak, renk: HARITA_TIP_RENK[HED.tipler.length % HARITA_TIP_RENK.length] });
+  });
+  HED.aktifTip = id;
+  hedAracSec('tracker');
+}
+
+function hedTipGuncelle(id, alan, deger) {
+  const t = HED.tipMap.get(id);
+  if (!t) return;
+  if (alan === 'ad') {
+    const ad = String(deger).trim().slice(0, 30);
+    if (!ad) { haritaUyari('Tip adı boş olamaz'); hedPanelCiz(); return; }
+    hedDegistir(() => { t.ad = ad; });
+    return;
+  }
+  const ayak = parseInt(deger, 10);
+  if (!(ayak >= 1 && ayak <= 60)) { haritaUyari('Ayak sayısı 1–60 arası olmalı'); hedPanelCiz(); return; }
+  if (ayak === t.ayak) return;
+  const trackerlar = HED.trackerlar.filter(x => x.tip_id === id);
+  const kilitli = trackerlar.filter(x => (HED.ilerleme.has(x.id) ? HED.ilerleme.get(x.id) : -1) >= ayak);
+  if (kilitli.length) { haritaUyari(`${kilitli.length} tracker'da işaretlenmiş kolon var — ayak sayısı ${ayak}'e indirilemez`); hedPanelCiz(); return; }
+  const cakisan = trackerlar.filter(x => !hedYerUygun(x.gx, x.gy, ayak, x.id));
+  if (cakisan.length) { haritaUyari(`${cakisan.length} tracker uzayınca başka trackerla çakışıyor — önce yer açın`); hedPanelCiz(); return; }
+  hedDegistir(() => { t.ayak = ayak; });
+}
+
+function hedTipSil(id) {
+  const n = HED.trackerlar.filter(t => t.tip_id === id).length;
+  if (n) { haritaUyari(`Bu tip ${n} trackerda kullanılıyor — önce trackerları silin ya da tipini değiştirin`); return; }
+  hedDegistir(() => { HED.tipler = HED.tipler.filter(t => t.id !== id); });
+  if (HED.aktifTip === id) HED.aktifTip = HED.tipler.length ? HED.tipler[0].id : null;
+  hedPanelCiz();
+}
+
+function hedTrackerNo(id, deger) {
+  const t = HED.trMap.get(id);
+  if (t) hedDegistir(() => { t.no = String(deger).trim().slice(0, 12); });
+}
+
+function hedSecimTipi(deger) {
+  if (!deger) return;
+  const tipId = JSON.parse(deger), tip = HED.tipMap.get(tipId);
+  if (!tip) return;
+  const liste = [...HED.secT].map(id => HED.trMap.get(id)).filter(t => t && t.tip_id !== tipId);
+  const kilitli = liste.filter(t => (HED.ilerleme.has(t.id) ? HED.ilerleme.get(t.id) : -1) >= tip.ayak);
+  if (kilitli.length) { haritaUyari(`${kilitli.length} tracker'da işaretlenmiş kolon var — daha kısa tipe çevrilemez`); hedPanelCiz(); return; }
+  const cakisan = liste.filter(t => !hedYerUygun(t.gx, t.gy, tip.ayak, t.id));
+  if (cakisan.length) { haritaUyari(`${cakisan.length} tracker bu tipte başka trackerla çakışıyor`); hedPanelCiz(); return; }
+  hedDegistir(() => liste.forEach(t => { t.tip_id = tipId; }));
+}
+
+// Otomatik numara: her blokta baştan; blok içinde section sırası (soldan
+// sağa), section içinde soldan sağa. Çizimdeki 1–20 / 21–33 düzeni.
+function hedNumarala() {
+  const hedef = HED.secT.size ? HED.trackerlar.filter(t => HED.secT.has(t.id)) : HED.trackerlar.slice();
+  if (!hedef.length) return;
+  const cevap = prompt(`${hedef.length} tracker numaralanacak.\nBaşlangıç numarası (her blokta yeniden başlar):`, '1');
+  if (cevap === null) return;
+  const bas = parseInt(cevap, 10);
+  if (!Number.isFinite(bas)) { haritaUyari('Geçerli bir sayı girin'); return; }
+  const bloklar = HED.bolgeler.filter(b => b.tur === 'blok');
+  const sectionlar = HED.bolgeler.filter(b => b.tur === 'section').sort((a, b) => a.x - b.x || a.y - b.y);
+  const gruplar = new Map();
+  hedef.forEach(t => {
+    const blok = bloklar.find(b => bolgeIcinde(b, t.gx, t.gy));
+    const anahtar = blok ? blok.id : '_';
+    if (!gruplar.has(anahtar)) gruplar.set(anahtar, []);
+    gruplar.get(anahtar).push(t);
+  });
+  const secSira = t => { const i = sectionlar.findIndex(s => bolgeIcinde(s, t.gx, t.gy)); return i < 0 ? 1e9 : i; };
+  hedDegistir(() => {
+    gruplar.forEach(liste => {
+      liste.sort((a, b) => secSira(a) - secSira(b) || a.gx - b.gx || a.gy - b.gy);
+      liste.forEach((t, i) => { t.no = String(bas + i); });
+    });
+  });
+  toast(`<i class="ph ph-check"></i> ${hedef.length} tracker numaralandı${gruplar.size > 1 ? ` (${gruplar.size} grup)` : ''}`);
+}
+
+// ── Bölge modalı ──
+function hedVarsayilanBolgeAdi(tur) {
+  const n = HED.bolgeler.filter(b => b.tur === tur).length + 1;
+  return tur === 'blok' ? `Block ${n}` : `Section ${n}`;
+}
+
+function hedBolgeModalAc(taslak, id) {
+  const b = id != null ? HED.bolgeler.find(x => x.id === id) : null;
+  if (!b && !taslak) return;
+  HED.bolgeTaslak = b ? null : taslak;
+  const r = b || taslak;
+  document.getElementById('hbId').value = b ? JSON.stringify(b.id) : '';
+  const blokIcinde = !b && HED.bolgeler.some(x => x.tur === 'blok' && r.x >= x.x && r.y >= x.y && r.x + r.w <= x.x + x.w && r.y + r.h <= x.y + x.h);
+  const turEl = document.getElementById('hbTur'), adEl = document.getElementById('hbAd');
+  turEl.value = b ? b.tur : (blokIcinde ? 'section' : 'blok');
+  adEl.value = b ? b.ad : hedVarsayilanBolgeAdi(turEl.value);
+  let adDegisti = false;
+  adEl.oninput = () => { adDegisti = true; };
+  turEl.onchange = () => { if (!b && !adDegisti) adEl.value = hedVarsayilanBolgeAdi(turEl.value); };
+  document.getElementById('hbEtiket').value = b ? (b.etiketler || '') : '';
+  document.getElementById('hbBaslik').textContent = b ? 'Bölgeyi düzenle' : 'Yeni bölge';
+  document.getElementById('hbSil').style.display = b ? '' : 'none';
+  const icindeki = HED.trackerlar.filter(t => bolgeIcinde(r, t.gx, t.gy)).length;
+  document.getElementById('hbBilgi').textContent = `${r.w} × ${r.h} hücre · içinde ${icindeki} tracker`;
+  openModal('modalHaritaBolge');
+  setTimeout(() => adEl.focus(), 60);
+}
+
+function hedBolgeModalKaydet() {
+  if (!HED) return;
+  const tur = document.getElementById('hbTur').value === 'section' ? 'section' : 'blok';
+  const ad = document.getElementById('hbAd').value.trim().slice(0, 40);
+  const etiketler = document.getElementById('hbEtiket').value.split(',').map(x => x.trim()).join(',').replace(/^,+$/, '').slice(0, 600);
+  if (!ad) { haritaUyari('Bölge adı gerekli'); return; }
+  const hamId = document.getElementById('hbId').value;
+  if (hamId) {
+    const id = JSON.parse(hamId), b = HED.bolgeler.find(x => x.id === id);
+    if (b) hedDegistir(() => { b.tur = tur; b.ad = ad; b.etiketler = etiketler; });
+  } else if (HED.bolgeTaslak) {
+    const r = HED.bolgeTaslak, id = 'b' + (++HED.sayac);
+    hedDegistir(() => { HED.bolgeler.push({ id, tur, ad, x: r.x, y: r.y, w: r.w, h: r.h, etiketler }); });
+    HED.secT = new Set();
+    HED.secB = id;
+    hedPanelCiz();
+    HED.tuval.ciz();
+  }
+  HED.bolgeTaslak = null;
+  closeModal('modalHaritaBolge');
+}
+
+function hedBolgeModalSil() {
+  const hamId = document.getElementById('hbId').value;
+  if (hamId) hedBolgeSil(JSON.parse(hamId));
+  closeModal('modalHaritaBolge');
+}
+
+// ── Kaydet / kapat ──
+async function hedKaydet() {
+  if (!HED) return;
+  if (!hedDegisti()) { toast('Kaydedilecek değişiklik yok'); return; }
+  const btn = document.getElementById('hedKaydetBtn');
+  if (btn.disabled) return;
+  btn.disabled = true;
+  const eskiHTML = btn.innerHTML;
+  btn.innerHTML = '<i class="ph ph-spinner"></i> Kaydediliyor…';
+  const sid = HED.sid;
+  const res = await api('PUT', `/api/sites/${sid}/harita`, {
+    tipler: HED.tipler, bolgeler: HED.bolgeler, trackerlar: HED.trackerlar,
+  });
+  btn.disabled = false;
+  btn.innerHTML = eskiHTML;
+  if (!HED || HED.sid !== sid) return;
+  if (!res || res.error) return;   // api() hatayı zaten gösterdi (çakışma, yetki, bağlantı)
+  const V = await api('GET', `/api/sites/${sid}/harita`);
+  if (!HED || HED.sid !== sid) return;
+  if (V && !V.error && Array.isArray(V.trackerlar)) {
+    // Yeni kayıtlar sunucu kimliklerini aldı; editör sunucu haliyle devam eder
+    hedVeriyiYukle(V);
+    hedPanelCiz();
+    HED.tuval.ciz();
+  }
+  if (S.site && S.site.id === sid) { S.harita = null; S.hSec = new Set(); S.hBilgi = null; }
+  toast(`<i class="ph ph-check"></i> Harita kaydedildi — ${res.eklenen} eklendi, ${res.guncellenen} güncellendi, ${res.silinen} silindi`);
+}
+
+function hedKapat() {
+  if (!HED) return;
+  if (hedDegisti() && !confirm('Kaydedilmemiş değişiklikler var. Çıkılsın mı?')) return;
+  window.removeEventListener('keydown', hedTus);
+  window.removeEventListener('keyup', hedTusBirak);
+  window.removeEventListener('beforeunload', hedCikisUyar);
+  closeModal('modalHaritaBolge');
+  HED.tuval.yokEt();
+  const sid = HED.sid;
+  HED = null;
+  document.getElementById('haritaEditor').hidden = true;
+  document.body.classList.remove('hed-acik');
+  if (S.view === 'detail' && S.site && S.site.id === sid && S.tab === 'kolon') loadTabData('kolon');
+  if (S.view === 'admin') haritaAdminOzet();
 }
 
 function escHtml(s) {
@@ -11564,6 +12862,7 @@ async function loadAdmin() {
     renderUsersList();
     renderBackupList();
     renderPhotoStats();
+    haritaAdminDoldur();
   }
 }
 
