@@ -615,6 +615,86 @@ input:-webkit-autofill,input:-webkit-autofill:hover,input:-webkit-autofill:focus
 .disk-durum.kritik .disk-dolu{background:#f59e0b}
 .disk-uyari{font-size:0.72rem;color:#f59e0b;margin-top:6px;line-height:1.45}
 
+/* ── KOLON TAKİBİ (deneme) ─────────────────────────────────────────── */
+.kln-ust{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;margin-bottom:12px}
+.kln-kart{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-sm);padding:10px 12px;min-width:0}
+.kln-kart-et{font-size:0.68rem;color:var(--muted);display:flex;align-items:center;gap:5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kln-kart-deger{font-family:'Space Grotesk',sans-serif;font-size:1.25rem;font-weight:700;color:var(--text);margin-top:2px;font-variant-numeric:tabular-nums}
+.kln-kart-alt{font-size:0.72rem;color:var(--muted);font-weight:500}
+.kln-mini-bar{height:4px;border-radius:2px;background:var(--surface2);margin-top:6px;overflow:hidden}
+.kln-mini-bar > div{height:100%;background:var(--primary)}
+.kln-nokta{display:inline-block;width:9px;height:9px;border-radius:2px;flex-shrink:0}
+.kln-nokta-rev{background:transparent;box-shadow:inset 0 0 0 2px #ef4444}
+.kln-vurgu{display:flex;align-items:center;gap:10px;padding:10px 14px;margin-bottom:10px;border-radius:var(--radius-sm);background:rgba(245,158,11,0.10);border:1px solid rgba(245,158,11,0.35);color:#fbbf24;font-size:0.84rem;flex-wrap:wrap}
+.kln-vurgu > span{flex:1;color:var(--text);min-width:160px}
+.kln-vurgu > i{font-size:1.1rem}
+.kln-karsilastir{display:flex;gap:10px;padding:10px 14px;margin-bottom:12px;border-radius:var(--radius-sm);background:var(--surface);border:1px dashed var(--border);font-size:0.78rem;color:var(--text2)}
+.kln-karsilastir > i{font-size:1.1rem;color:var(--muted);margin-top:1px;flex-shrink:0}
+.kln-kar-bas{font-weight:700;color:var(--text);margin-bottom:3px;font-size:0.8rem}
+.kln-kar-satir{line-height:1.6}
+.kln-kar-not{font-size:0.7rem;color:var(--muted);margin-top:3px}
+.kln-arac{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px}
+.kln-arac select{min-width:130px;max-width:100%}
+.kln-filtre{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
+.kln-chip{display:inline-flex;align-items:center;gap:6px;padding:6px 10px;border-radius:999px;border:1px solid var(--border);background:var(--surface);color:var(--text2);font-size:0.75rem;font-family:inherit;cursor:pointer}
+.kln-chip span{color:var(--muted);font-variant-numeric:tabular-nums}
+.kln-chip.aktif{border-color:var(--primary);background:rgba(59,130,246,0.14);color:var(--text)}
+.kln-q-uyari{font-size:0.75rem;color:#fbbf24;margin-bottom:8px;display:flex;gap:6px;align-items:center}
+.kln-harita{display:flex;flex-direction:column;gap:8px}
+.kln-blok{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-sm);overflow:hidden}
+.kln-blok-bas{display:flex;align-items:center;gap:10px;padding:10px 12px;cursor:pointer;user-select:none;flex-wrap:wrap}
+.kln-blok-bas:hover{background:var(--surface2)}
+.kln-blok-ad{font-weight:700;color:var(--text);font-size:0.9rem}
+.kln-blok-bilgi{font-size:0.72rem;color:var(--muted)}
+.kln-blok-yigin{flex:1;min-width:80px;height:6px;border-radius:3px;background:#334155;display:flex;overflow:hidden}
+.kln-blok-yigin i{display:block;height:100%}
+.kln-blok-pct{font-size:0.72rem;color:var(--text2);font-variant-numeric:tabular-nums;white-space:nowrap}
+.kln-blok-btn{background:none;border:1px solid var(--border);color:var(--text2);border-radius:6px;padding:4px 9px;font-size:0.72rem;cursor:pointer;font-family:inherit}
+.kln-blok-btn:hover{color:var(--text);border-color:var(--primary)}
+.kln-blok-govde{padding:6px 12px 12px;display:flex;flex-direction:column;gap:5px;border-top:1px solid var(--border2)}
+.kln-tr{display:flex;align-items:center;gap:8px;min-width:0}
+.kln-tr-ad{flex:0 0 64px;text-align:left;background:none;border:none;color:var(--text2);font-family:'Space Grotesk',monospace;font-size:0.74rem;font-weight:600;padding:6px 2px;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kln-tr-ad:hover:not(:disabled){color:var(--primary)}
+.kln-tr-ad:disabled{cursor:default}
+.kln-cells{flex:1;display:flex;flex-wrap:wrap;gap:3px;min-width:0}
+.kln-c{display:block;width:18px;height:18px;border-radius:4px;cursor:pointer;transition:transform .08s,opacity .15s;box-sizing:border-box;font-style:normal}
+.kln-c:hover{transform:scale(1.15)}
+.kln-bekliyor{background:#334155}
+.kln-delindi{background:#f59e0b}
+.kln-hazir{background:#3b82f6}
+.kln-betonlandi{background:#10b981}
+.kln-c.kln-rev{box-shadow:inset 0 0 0 2px #ef4444}
+.kln-c.kln-sonuk{opacity:.16}
+.kln-c.kln-sec{outline:2px solid #fff;outline-offset:1px}
+.kln-c.kln-q{background-image:repeating-linear-gradient(45deg,rgba(0,0,0,.28) 0 3px,transparent 3px 6px)}
+.kln-tr-men{background:none;border:none;color:var(--muted);cursor:pointer;padding:4px;font-size:1rem;flex-shrink:0}
+.kln-tr-men:hover{color:var(--text)}
+.kln-ipucu{font-size:0.72rem;color:var(--muted);margin-top:10px;line-height:1.5}
+.kln-bar{position:sticky;bottom:10px;z-index:30;margin-top:12px;display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 12px;border-radius:12px;background:var(--surface2);border:1px solid var(--primary);box-shadow:0 10px 30px rgba(0,0,0,.5)}
+.kln-bar[hidden]{display:none}
+.kln-bar-n{font-size:0.82rem;color:var(--text);white-space:nowrap}
+.kln-bar-btns{display:flex;gap:6px;flex-wrap:wrap;margin-left:auto}
+.kln-btn{font-family:inherit;font-size:0.78rem;font-weight:700;padding:8px 12px;border-radius:8px;border:1px solid var(--border);background:var(--surface);color:var(--text);cursor:pointer;white-space:nowrap}
+.kln-btn:hover{filter:brightness(1.2)}
+.kln-btn-temiz{background:none;border:none;color:var(--muted);cursor:pointer;font-size:1rem;padding:6px}
+.kln-bos{text-align:center;padding:40px 18px;border:1px dashed var(--border);border-radius:var(--radius);color:var(--text2)}
+.kln-bos > i{font-size:2.2rem;opacity:.4;display:block;margin-bottom:10px}
+.kln-bos-bas{font-weight:700;color:var(--text);font-size:1rem;margin-bottom:6px}
+.kln-bos-acik{font-size:0.82rem;color:var(--muted);line-height:1.6;margin-bottom:16px;max-width:460px;margin-left:auto;margin-right:auto}
+.kln-onizle{font-size:0.8rem;color:var(--text2);background:var(--surface2);border:1px solid var(--border);border-radius:var(--radius-sm);padding:9px 12px;margin:4px 0 8px;line-height:1.6}
+.kln-onizle:empty{display:none}
+@media(max-width:900px){.kln-ust{grid-template-columns:repeat(3,1fr)}}
+@media(max-width:640px){
+  .kln-kart{padding:8px 10px}
+  .kln-kart-deger{font-size:1.05rem}
+  .kln-tr-ad{flex-basis:52px;font-size:0.7rem}
+  .kln-c{width:20px;height:20px}
+  .kln-bar{bottom:6px}
+  .kln-bar-btns{margin-left:0;width:100%}
+  .kln-btn{flex:1 1 30%;padding:11px 6px}
+  .kln-karsilastir{font-size:0.74rem}
+}
+
 /* ── MODALS ── */
 .modal-overlay{
   position:fixed;inset:0;
@@ -1602,6 +1682,69 @@ input:-webkit-autofill,input:-webkit-autofill:hover,input:-webkit-autofill:focus
 
 </main>
 
+<!-- ── MODAL: KOLON TAKİBİ — BLOK EKLE ── -->
+<div class="modal-overlay" id="modalKolonBlok">
+  <div class="modal">
+    <div class="modal-title">
+      <i class="ph ph-squares-four"></i> Blok Ekle
+      <button class="modal-close" onclick="closeModal('modalKolonBlok')"><i class="ph ph-x"></i></button>
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label>Blok adı *</label>
+        <input type="text" id="klnBlokAd" placeholder="A" maxlength="20" oninput="kolonBlokOnizle()">
+      </div>
+      <div class="form-group">
+        <label>Tracker no başlangıcı</label>
+        <input type="number" id="klnBaslangic" value="1" min="0" oninput="kolonBlokOnizle()">
+      </div>
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label>Tracker sayısı *</label>
+        <input type="number" id="klnTrackerSay" min="1" max="500" placeholder="40" oninput="kolonBlokOnizle()">
+      </div>
+      <div class="form-group">
+        <label>Tracker başına kolon *</label>
+        <input type="number" id="klnKolonSay" min="1" max="60" placeholder="13" oninput="kolonBlokOnizle()">
+      </div>
+    </div>
+    <div class="kln-onizle" id="klnOnizle"></div>
+    <div style="font-size:0.72rem;color:var(--muted)">Kolon sayısı farklı olan tracker'ları sonradan tek tek düzenleyebilirsiniz.</div>
+    <div class="modal-footer">
+      <button class="btn-ghost" onclick="closeModal('modalKolonBlok')">İptal</button>
+      <button class="btn-primary" id="klnBlokKaydet" onclick="kolonBlokKaydet()">Oluştur</button>
+    </div>
+  </div>
+</div>
+
+<!-- ── MODAL: KOLON TAKİBİ — TRACKER DÜZENLE ── -->
+<div class="modal-overlay" id="modalKolonTracker">
+  <div class="modal">
+    <div class="modal-title">
+      <i class="ph ph-rows"></i> Tracker Düzenle
+      <button class="modal-close" onclick="closeModal('modalKolonTracker')"><i class="ph ph-x"></i></button>
+    </div>
+    <input type="hidden" id="klnTrId">
+    <div class="form-row">
+      <div class="form-group">
+        <label>Tracker adı</label>
+        <input type="text" id="klnTrAd" maxlength="30">
+      </div>
+      <div class="form-group">
+        <label>Kolon sayısı</label>
+        <input type="number" id="klnTrKolon" min="1" max="60">
+      </div>
+    </div>
+    <div id="klnTrBilgi" style="font-size:0.74rem;color:var(--muted);margin-bottom:8px"></div>
+    <div class="modal-footer">
+      <button class="btn-danger btn-sm" style="margin-right:auto" onclick="kolonTrackerSil()">Sil</button>
+      <button class="btn-ghost" onclick="closeModal('modalKolonTracker')">İptal</button>
+      <button class="btn-primary" onclick="kolonTrackerKaydet()">Kaydet</button>
+    </div>
+  </div>
+</div>
+
 <!-- ── MODAL: BEKLEYEN KAYITLAR ── -->
 <div class="modal-overlay" id="modalBekleyen">
   <div class="modal modal-lg">
@@ -2537,6 +2680,16 @@ input:-webkit-autofill,input:-webkit-autofill:hover,input:-webkit-autofill:focus
         <span class="tog-slider"></span>
       </label>
     </div>
+    <div class="module-row">
+      <div class="module-row-info">
+        <div class="module-row-label">Kolon Takibi <span style="font-size:0.66rem;color:#f59e0b;font-weight:700;margin-left:4px">DENEME</span></div>
+        <div class="module-row-desc">Kolon bazında delgi / beton durumu — blok ve tracker haritası, toplu işaretleme. Montaj sayılarını etkilemez.</div>
+      </div>
+      <label class="tog-wrap" style="margin-left:20px">
+        <input type="checkbox" id="modKolonToggle" onchange="toggleModule('kolon')">
+        <span class="tog-slider"></span>
+      </label>
+    </div>
     <div class="modal-footer">
       <button class="btn-ghost" onclick="closeModal('modalModules')">Kapat</button>
     </div>
@@ -3253,6 +3406,7 @@ const OFFLINE_YAZILABILIR = [
   { re: /^\/api\/sites\/\d+\/beton\/entries(\/\d+)?$/,         etiket: 'Beton' },
   { re: /^\/api\/sites\/\d+\/depo\/items\/\d+\/transaction$/,  etiket: 'Depo hareketi' },
   { re: /^\/api\/sites\/\d+\/photos$/,                         etiket: 'Fotoğraf' },
+  { re: /^\/api\/sites\/\d+\/kolon\/durum$/,                    etiket: 'Kolon durumu' },
 ];
 
 function offlineYazilabilirMi(path) {
@@ -3269,6 +3423,7 @@ function kuyrukEtiketi(kural, method, body) {
   if (body.date)     return `${ad} · ${fmtDate(body.date)}`;
   if (body.title)    return `${ad} · ${String(body.title).slice(0, 30)}`;
   if (body.entries)  return `${ad} · ${body.entries.length} kalem`;
+  if (body.kolon_ids) return `${ad} · ${body.kolon_ids.length} kolon`;
   return ad;
 }
 
@@ -3411,6 +3566,15 @@ async function yerelUygula(path, body) {
       const c = await onbellektenOku(hedef);
       if (c && Array.isArray(c.entries)) {
         c.entries.unshift({ id: -Date.now(), ...body, _bekliyor: true });
+        await onbellegeYaz(hedef, c);
+      }
+    }
+    // ── Kolon durumu ──
+    else if (/\/kolon\/durum$/.test(yol)) {
+      const hedef = `/api/sites/${sid}/kolon`;
+      const c = await onbellektenOku(hedef);
+      if (c && Array.isArray(c.bloklar)) {
+        kolonVeriyeIsle(c, body.kolon_ids || [], body, true);
         await onbellegeYaz(hedef, c);
       }
     }
@@ -4104,6 +4268,7 @@ function renderTabs() {
   if (S.modules?.issues)       OPTIONAL_TABS.push({ id: 'issues',       label: 'Konu Takibi'      });
   if (S.modules?.meetings)     OPTIONAL_TABS.push({ id: 'meetings',     label: 'Toplantı Notları' });
   if (S.modules?.fotograf)     OPTIONAL_TABS.push({ id: 'fotograf',     label: 'Saha Fotoğrafları' });
+  if (S.modules?.kolon)        OPTIONAL_TABS.push({ id: 'kolon',        label: 'Kolon Takibi' });
   const END_TABS = [{ id: 'reports', label: 'Rapor' }];
   let allTabs = [...BASE_TABS, ...OPTIONAL_TABS, ...END_TABS];
   // Kullanıcı yetkisine göre sekmeleri filtrele
@@ -4123,6 +4288,7 @@ const TAB_PERM = {
   finans: 'finans', reports: 'rapor', puantaj: 'puantaj', muhasebe: 'muhasebe',
   beton: 'beton', makine: 'makine', depo: 'depo', tutanak: 'tutanak',
   extra_works: 'extra_works', issues: 'issues', meetings: 'meetings', fotograf: 'fotograf',
+  kolon: 'kolon',
 };
 
 async function loadTabData(tab) {
@@ -4198,6 +4364,9 @@ async function loadTabData(tab) {
     S.fotografDate = date;
     S.fotograflar = await api('GET', `/api/sites/${sid}/photos?date=${date}`);
     renderFotografTab();
+  } else if (tab === 'kolon') {
+    S.kolon = await api('GET', `/api/sites/${sid}/kolon`);
+    renderKolonTab();
   } else if (tab === 'reports') {
     const reportData = await api('GET', `/api/sites/${sid}/reports`);
     S.reports = Array.isArray(reportData?.reports) ? reportData.reports : [];
@@ -5774,6 +5943,7 @@ function openModulesModal() {
   document.getElementById('modIssuesToggle').checked      = !!S.modules?.issues;
   document.getElementById('modMeetingsToggle').checked    = !!S.modules?.meetings;
   document.getElementById('modFotografToggle').checked    = !!S.modules?.fotograf;
+  document.getElementById('modKolonToggle').checked       = !!S.modules?.kolon;
   openModal('modalModules');
 }
 
@@ -10636,6 +10806,7 @@ function getReportModuleLabel(id) {
     issues: 'Konu Takibi',
     meetings: 'Toplantı Notları',
     fotograf: 'Saha Fotoğrafları',
+    kolon: 'Kolon Takibi',
   };
   return labels[id] || id;
 }
@@ -10662,6 +10833,430 @@ function yerelFotoUrl(p) {
     _yerelFotoUrlCache.set(p.id, URL.createObjectURL(p._yerelBlob));
   }
   return _yerelFotoUrlCache.get(p.id);
+}
+
+// ══ KOLON TAKİBİ (deneme modülü) ══════════════════════════════════════
+// Her kolonun saha durumu: bekliyor → delindi → hazır → betonlandı; revize
+// her aşamada yan işaret. Sahada 4000 kolonu tek tek işaretlemek mümkün
+// değil; esas etkileşim tracker bazında TOPLU seçim.
+// Montaj modülünden bağımsız — Montaj sayılarına yazılmaz.
+const KOLON_DURUM = {
+  bekliyor:   { etiket: 'Bekliyor',   renk: '#334155', zemin: 'rgba(100,116,139,0.20)' },
+  delindi:    { etiket: 'Delindi',    renk: '#f59e0b', zemin: 'rgba(245,158,11,0.18)'  },
+  hazir:      { etiket: 'Hazır',      renk: '#3b82f6', zemin: 'rgba(59,130,246,0.18)'  },
+  betonlandi: { etiket: 'Betonlandı', renk: '#10b981', zemin: 'rgba(16,185,129,0.18)'  },
+};
+const KOLON_SIRA = ['bekliyor', 'delindi', 'hazir', 'betonlandi'];
+
+// Kolon dizisi: [id, sıra, durum, revize, revize_notu, gönderilmedi]
+function kolonVeriyeIsle(veri, ids, degisim, gonderilmedi) {
+  const set = new Set((ids || []).map(Number));
+  (veri?.bloklar || []).forEach(b => (b.trackerlar || []).forEach(t => (t.kolonlar || []).forEach(k => {
+    if (!set.has(k[0])) return;
+    if (degisim.durum) k[2] = degisim.durum;
+    if (degisim.revize === 1) { k[3] = 1; if (degisim.revize_notu) k[4] = degisim.revize_notu; }
+    if (degisim.revize === 0) { k[3] = 0; k[4] = ''; }
+    if (gonderilmedi) k[5] = 1;
+  })));
+}
+
+function kolonToplamlar(veri) {
+  const t = { toplam: 0, bekliyor: 0, delindi: 0, hazir: 0, betonlandi: 0, revize: 0, gonderilmedi: 0 };
+  (veri?.bloklar || []).forEach(b => (b.trackerlar || []).forEach(tr => (tr.kolonlar || []).forEach(k => {
+    t.toplam++;
+    t[k[2]] = (t[k[2]] || 0) + 1;
+    if (k[3]) t.revize++;
+    if (k[5]) t.gonderilmedi++;
+  })));
+  return t;
+}
+
+function kolonGorunur(k) {
+  const f = S.kolonFiltre || '';
+  if (!f) return true;
+  if (f === 'revize') return !!k[3];
+  if (f === 'beton_bekliyor') return k[2] === 'delindi' || k[2] === 'hazir';
+  return k[2] === f;
+}
+
+function kolonTrackerBul(tid) {
+  for (const b of (S.kolon?.bloklar || [])) for (const t of b.trackerlar) if (t.id === tid) return t;
+  return null;
+}
+
+function kolonDurumuSifirla() {
+  // Saha değişince seçim/filtre/açık bloklar önceki sahadan taşınmasın
+  if (S.kolonSaha === S.site.id) return;
+  S.kolonSaha = S.site.id;
+  S.kolonSecim = new Set();
+  S.kolonAcik = null;
+  S.kolonFiltre = '';
+  S.kolonBlok = '';
+}
+
+function renderKolonTab() {
+  const el = document.getElementById('tabContent');
+  if (cevrimdisiVeriYok(S.kolon)) { el.innerHTML = offlineBosEkran('Kolon takibi'); return; }
+  const V = S.kolon;
+  if (!V || V.error) {
+    el.innerHTML = `<div class="offline-bos"><i class="ph ph-warning-circle"></i>${escHtml((V && V.error) || 'Kolon verisi alınamadı')}</div>`;
+    return;
+  }
+  kolonDurumuSifirla();
+  const canEdit = userCan('kolon', 'edit');
+  const bloklar = V.bloklar || [];
+  const bom = V.bom_kolon || 0;
+  const T = kolonToplamlar(V);
+  const sayi = n => Number(n || 0).toLocaleString('tr-TR');
+
+  if (!bloklar.length) {
+    el.innerHTML = `
+      <div class="kln-bos">
+        <i class="ph ph-squares-four"></i>
+        <div class="kln-bos-bas">Henüz kolon tanımlanmadı</div>
+        <div class="kln-bos-acik">
+          Sahayı blok blok tanımlayın: her blok için tracker sayısını ve tracker başına kolon sayısını
+          girin, kolonlar otomatik oluşur.
+          ${bom ? `<br>BOM'a göre bu sahada <b>${sayi(bom)}</b> kolon var.` : ''}
+        </div>
+        ${canEdit ? `<button class="btn-primary" onclick="openKolonBlok()"><i class="ph ph-plus"></i> İlk bloğu ekle</button>` : ''}
+      </div>`;
+    return;
+  }
+
+  // Açık bloklar: az tracker varsa hepsi açık, çoksa yalnızca ilk blok
+  if (!S.kolonAcik) {
+    S.kolonAcik = new Set();
+    const trSay = bloklar.reduce((a, b) => a + b.trackerlar.length, 0);
+    (trSay <= 40 ? bloklar : bloklar.slice(0, 1)).forEach(b => S.kolonAcik.add(b.id));
+  }
+  const blokFiltre = S.kolonBlok ? Number(S.kolonBlok) : 0;
+  const kapsamPct = bom ? Math.min(100, Math.round(T.toplam * 100 / bom)) : 0;
+  const betonBekliyor = T.delindi + T.hazir;
+  const m = V.montaj || {};
+
+  const kart = (et, deger, nokta, ek = '') => `
+    <div class="kln-kart">
+      <div class="kln-kart-et">${nokta || ''}${et}</div>
+      <div class="kln-kart-deger">${deger}</div>${ek}
+    </div>`;
+  const nokta = d => `<i class="kln-nokta" style="background:${KOLON_DURUM[d].renk}"></i>`;
+
+  const filtreler = [
+    ['', 'Tümü', T.toplam], ['bekliyor', 'Bekliyor', T.bekliyor], ['delindi', 'Delindi', T.delindi],
+    ['hazir', 'Hazır', T.hazir], ['betonlandi', 'Betonlandı', T.betonlandi],
+    ['beton_bekliyor', 'Beton bekliyor', betonBekliyor], ['revize', 'Revize', T.revize],
+  ];
+  const chipler = filtreler.map(([v, e, n]) => {
+    const isaret = KOLON_DURUM[v] ? nokta(v) : (v === 'revize' ? '<i class="kln-nokta kln-nokta-rev"></i>' : '');
+    return `<button class="kln-chip${(S.kolonFiltre || '') === v ? ' aktif' : ''}" onclick="kolonFiltreAyarla('${v}')">${isaret}${e} <span>${sayi(n)}</span></button>`;
+  }).join('');
+
+  const blokHTML = bloklar.filter(b => !blokFiltre || b.id === blokFiltre).map(b => {
+    const bt = { toplam: 0, bekliyor: 0, delindi: 0, hazir: 0, betonlandi: 0 };
+    b.trackerlar.forEach(tr => tr.kolonlar.forEach(k => { bt.toplam++; bt[k[2]]++; }));
+    const acik = S.kolonAcik.has(b.id) || !!blokFiltre;
+    const yigin = KOLON_SIRA.slice(1).map(d => bt[d]
+      ? `<i style="width:${(bt[d] * 100 / bt.toplam).toFixed(2)}%;background:${KOLON_DURUM[d].renk}"></i>` : '').join('');
+    const betonPct = bt.toplam ? Math.round(bt.betonlandi * 100 / bt.toplam) : 0;
+    const govde = acik ? `<div class="kln-blok-govde">${b.trackerlar.map(tr => `
+        <div class="kln-tr">
+          <button class="kln-tr-ad" data-t="${tr.id}" ${canEdit ? '' : 'disabled'} title="${canEdit ? 'Görünen kolonların hepsini seç' : ''}">${escHtml(tr.ad)}</button>
+          <div class="kln-cells">${tr.kolonlar.map(k => {
+            const et = KOLON_DURUM[k[2]]?.etiket || k[2];
+            const baslik = `${tr.ad} · K${k[1]} · ${et}${k[3] ? ' · Revize' + (k[4] ? ': ' + k[4] : '') : ''}${k[5] ? ' · gönderilmedi' : ''}`;
+            return `<i class="kln-c kln-${k[2]}${k[3] ? ' kln-rev' : ''}${S.kolonSecim.has(k[0]) ? ' kln-sec' : ''}${kolonGorunur(k) ? '' : ' kln-sonuk'}${k[5] ? ' kln-q' : ''}" data-k="${k[0]}" title="${escHtml(baslik)}"></i>`;
+          }).join('')}</div>
+          ${canEdit ? `<button class="kln-tr-men" data-tm="${tr.id}" title="Tracker düzenle"><i class="ph ph-dots-three"></i></button>` : ''}
+        </div>`).join('')}</div>` : '';
+    return `
+      <div class="kln-blok">
+        <div class="kln-blok-bas" data-b="${b.id}">
+          <i class="ph ph-caret-${acik ? 'down' : 'right'}"></i>
+          <span class="kln-blok-ad">Blok ${escHtml(b.ad)}</span>
+          <span class="kln-blok-bilgi">${b.trackerlar.length} tracker · ${sayi(bt.toplam)} kolon</span>
+          <span class="kln-blok-yigin">${yigin}</span>
+          <span class="kln-blok-pct">%${betonPct} betonlandı</span>
+          ${canEdit ? `<button class="kln-blok-btn" data-bs="${b.id}">Seç</button>
+                       <button class="kln-blok-btn" data-bd="${b.id}" title="Bloğu sil"><i class="ph ph-trash"></i></button>` : ''}
+        </div>
+        ${govde}
+      </div>`;
+  }).join('');
+
+  const karsilastirma = (m.rokdelgisi || m.kolonmontaji) ? `
+    <div class="kln-karsilastir">
+      <i class="ph ph-scales"></i>
+      <div>
+        <div class="kln-kar-bas">Montaj modülüyle karşılaştırma</div>
+        ${m.rokdelgisi ? `<div class="kln-kar-satir">Rok Delgisi: <b>${sayi(m.rokdelgisi.yapilan)}</b> ↔ burada delindi ve sonrası: <b>${sayi(T.delindi + T.hazir + T.betonlandi)}</b></div>` : ''}
+        ${m.kolonmontaji ? `<div class="kln-kar-satir">Kolon Montajı: <b>${sayi(m.kolonmontaji.yapilan)}</b> ↔ burada hazır ve sonrası: <b>${sayi(T.hazir + T.betonlandi)}</b></div>` : ''}
+        <div class="kln-kar-not">Deneme süresince iki modül bağımsız — buradaki işaretlemeler Montaj sayılarını değiştirmez.</div>
+      </div>
+    </div>` : '';
+
+  el.innerHTML = `
+    <div class="kln-ust">
+      ${kart('Tanımlı kolon', `${sayi(T.toplam)}${bom ? `<span class="kln-kart-alt"> / ${sayi(bom)}</span>` : ''}`, '',
+             bom ? `<div class="kln-mini-bar"><div style="width:${kapsamPct}%"></div></div>` : '')}
+      ${KOLON_SIRA.map(d => kart(KOLON_DURUM[d].etiket, sayi(T[d]), nokta(d))).join('')}
+      ${kart('Revize', sayi(T.revize), '<i class="kln-nokta kln-nokta-rev"></i>')}
+    </div>
+    <div class="kln-vurgu">
+      <i class="ph ph-hourglass-medium"></i>
+      <span><b>${sayi(betonBekliyor)}</b> kolon delindi, betonlanmayı bekliyor${T.hazir ? ` (${sayi(T.hazir)} tanesi hazır)` : ''}</span>
+      <button class="btn-ghost btn-sm" onclick="kolonFiltreAyarla('beton_bekliyor')">Haritada göster</button>
+    </div>
+    ${karsilastirma}
+    <div class="kln-arac">
+      ${canEdit ? `<button class="btn-primary btn-sm" onclick="openKolonBlok()"><i class="ph ph-plus"></i> Blok ekle</button>` : ''}
+      <select onchange="S.kolonBlok=this.value;renderKolonTab()">
+        <option value="">Tüm bloklar</option>
+        ${bloklar.map(b => `<option value="${b.id}" ${b.id === blokFiltre ? 'selected' : ''}>Blok ${escHtml(b.ad)}</option>`).join('')}
+      </select>
+      ${canEdit && V.son_islem ? `<button class="btn-ghost btn-sm" onclick="kolonGeriAl()" title="${sayi(V.son_islem.adet)} kolon · ${escHtml(V.son_islem.zaman || '')}"><i class="ph ph-arrow-counter-clockwise"></i> Son işlemi geri al</button>` : ''}
+    </div>
+    <div class="kln-filtre">${chipler}</div>
+    ${T.gonderilmedi ? `<div class="kln-q-uyari"><i class="ph ph-cloud-arrow-up"></i> ${sayi(T.gonderilmedi)} kolondaki değişiklik henüz sunucuya gönderilmedi.</div>` : ''}
+    <div id="kolonHarita" class="kln-harita">${blokHTML}</div>
+    ${canEdit ? `<div class="kln-ipucu">İpucu: tracker adına dokunmak o tracker'ın görünen tüm kolonlarını seçer. Önce filtreden "Delindi"yi seçip sonra tracker'a dokunursanız yalnızca delinmiş kolonlar seçilir.</div>` : ''}
+    <div id="kolonCubuk" class="kln-bar" hidden></div>`;
+
+  // 4000+ hücreye tek tek onclick yerine tek dinleyici
+  document.getElementById('kolonHarita').onclick = kolonHaritaTik;
+  kolonCubukCiz();
+}
+
+function kolonHaritaTik(e) {
+  const h = e.target.closest('[data-k],[data-t],[data-tm],[data-b],[data-bs],[data-bd]');
+  if (!h) return;
+  const canEdit = userCan('kolon', 'edit');
+  if (h.dataset.bd) { e.stopPropagation(); if (canEdit) kolonBlokSil(+h.dataset.bd); return; }
+  if (h.dataset.bs) { e.stopPropagation(); if (canEdit) kolonSecimBlok(+h.dataset.bs); return; }
+  if (h.dataset.tm) { if (canEdit) kolonTrackerDuzenle(+h.dataset.tm); return; }
+  if (h.dataset.b)  { kolonBlokAcKapa(+h.dataset.b); return; }
+  if (!canEdit) return;
+  if (h.dataset.t)  { kolonSecimTracker(+h.dataset.t); return; }
+  if (h.dataset.k)  { kolonSecimTek(+h.dataset.k, h); }
+}
+
+function kolonSecimTek(id, el) {
+  if (S.kolonSecim.has(id)) S.kolonSecim.delete(id); else S.kolonSecim.add(id);
+  if (el) el.classList.toggle('kln-sec', S.kolonSecim.has(id));
+  kolonCubukCiz();
+}
+
+function kolonSecimGrup(kolonlar) {
+  const gorunen = kolonlar.filter(kolonGorunur).map(k => k[0]);
+  if (!gorunen.length) { toast('Bu filtrede seçilecek kolon yok', 'error'); return; }
+  const hepsi = gorunen.every(id => S.kolonSecim.has(id));
+  gorunen.forEach(id => hepsi ? S.kolonSecim.delete(id) : S.kolonSecim.add(id));
+  document.querySelectorAll('#kolonHarita .kln-c').forEach(c =>
+    c.classList.toggle('kln-sec', S.kolonSecim.has(+c.dataset.k)));
+  kolonCubukCiz();
+}
+
+function kolonSecimTracker(tid) {
+  const tr = kolonTrackerBul(tid);
+  if (tr) kolonSecimGrup(tr.kolonlar);
+}
+
+function kolonSecimBlok(bid) {
+  const b = (S.kolon?.bloklar || []).find(x => x.id === bid);
+  if (!b) return;
+  if (!S.kolonAcik.has(bid)) { S.kolonAcik.add(bid); renderKolonTab(); }
+  kolonSecimGrup(b.trackerlar.flatMap(t => t.kolonlar));
+}
+
+function kolonSecimTemizle() {
+  S.kolonSecim.clear();
+  document.querySelectorAll('#kolonHarita .kln-sec').forEach(c => c.classList.remove('kln-sec'));
+  kolonCubukCiz();
+}
+
+function kolonBlokAcKapa(bid) {
+  if (S.kolonAcik.has(bid)) S.kolonAcik.delete(bid); else S.kolonAcik.add(bid);
+  renderKolonTab();
+}
+
+function kolonFiltreAyarla(v) {
+  S.kolonFiltre = (S.kolonFiltre || '') === v ? '' : v;
+  // Filtre değişince gizli kalan kolonlar yanlışlıkla işaretlenmesin
+  S.kolonSecim.clear();
+  renderKolonTab();
+}
+
+function kolonCubukCiz() {
+  const bar = document.getElementById('kolonCubuk');
+  if (!bar) return;
+  const n = S.kolonSecim.size;
+  bar.hidden = n === 0;
+  if (!n) { bar.innerHTML = ''; return; }
+  const btn = d => `<button class="kln-btn" style="border-color:${KOLON_DURUM[d].renk};background:${KOLON_DURUM[d].zemin}" onclick="kolonDurumAta('${d}')">${d === 'bekliyor' ? "Bekliyor'a al" : KOLON_DURUM[d].etiket}</button>`;
+  bar.innerHTML = `
+    <span class="kln-bar-n"><b>${n.toLocaleString('tr-TR')}</b> kolon seçili</span>
+    <div class="kln-bar-btns">
+      ${btn('delindi')}${btn('hazir')}${btn('betonlandi')}${btn('bekliyor')}
+      <button class="kln-btn" style="border-color:#ef4444;background:rgba(239,68,68,0.14)" onclick="kolonRevize()">Revize</button>
+      <button class="kln-btn-temiz" onclick="kolonSecimTemizle()" title="Seçimi temizle"><i class="ph ph-x"></i></button>
+    </div>`;
+}
+
+async function kolonSonucuUygula(ids, degisim, res, mesaj) {
+  kolonVeriyeIsle(S.kolon, ids, degisim, !!res._queued);
+  S.kolonSecim.clear();
+  if (!res._queued) {
+    const taze = await api('GET', `/api/sites/${S.site.id}/kolon`);
+    if (taze && !taze.error) S.kolon = taze;
+  }
+  renderKolonTab();
+  toast(res._queued ? `${mesaj} — cihazda, gönderilmeyi bekliyor` : `<i class="ph ph-check"></i> ${mesaj}`);
+}
+
+async function kolonDurumAta(durum) {
+  const ids = [...S.kolonSecim];
+  if (!ids.length) return;
+  const et = KOLON_DURUM[durum]?.etiket || durum;
+  if (ids.length >= 150 && !confirm(`${ids.length.toLocaleString('tr-TR')} kolon "${et}" olarak işaretlenecek. Emin misiniz?`)) return;
+  const res = await api('POST', `/api/sites/${S.site.id}/kolon/durum`, { kolon_ids: ids, durum });
+  if (!res || res.error) return;          // api() hatayı zaten gösterdi
+  kolonSonucuUygula(ids, { durum }, res, `${ids.length.toLocaleString('tr-TR')} kolon → ${et}`);
+}
+
+async function kolonRevize() {
+  const ids = [...S.kolonSecim];
+  if (!ids.length) return;
+  const set = new Set(ids);
+  const secili = [];
+  (S.kolon?.bloklar || []).forEach(b => b.trackerlar.forEach(t => t.kolonlar.forEach(k => { if (set.has(k[0])) secili.push(k); })));
+  const hepsiRevize = secili.length && secili.every(k => k[3]);
+  let govde;
+  if (hepsiRevize) {
+    if (!confirm(`${ids.length} kolondan revize işareti kaldırılsın mı?`)) return;
+    govde = { kolon_ids: ids, revize: 0 };
+  } else {
+    const not = prompt(`${ids.length} kolon revize olarak işaretlenecek.\nSebep (isteğe bağlı):`, '');
+    if (not === null) return;
+    govde = { kolon_ids: ids, revize: 1, revize_notu: not.trim() };
+  }
+  const res = await api('POST', `/api/sites/${S.site.id}/kolon/durum`, govde);
+  if (!res || res.error) return;
+  kolonSonucuUygula(ids, govde, res,
+    hepsiRevize ? `${ids.length} kolonda revize kaldırıldı` : `${ids.length} kolon revize işaretlendi`);
+}
+
+async function kolonGeriAl() {
+  const son = S.kolon?.son_islem;
+  if (!son) return;
+  const et = son.durum ? (KOLON_DURUM[son.durum]?.etiket || son.durum)
+                       : (son.revize ? 'Revize işaretleme' : 'Revize kaldırma');
+  if (!confirm(`Son işlem geri alınacak:\n${son.adet} kolon · ${et} · ${son.zaman || ''}\n\nBu kolonlar önceki durumlarına dönecek.`)) return;
+  const res = await api('POST', `/api/sites/${S.site.id}/kolon/geri-al`, { log_id: son.id });
+  if (!res || res.error) return;
+  S.kolon = await api('GET', `/api/sites/${S.site.id}/kolon`);
+  S.kolonSecim.clear();
+  renderKolonTab();
+  toast(`<i class="ph ph-arrow-counter-clockwise"></i> Son işlem geri alındı (${res.geri_alinan || 0} kolon)`);
+}
+
+// ── Tanımlama ──────────────────────────────────────────────────────
+function openKolonBlok() {
+  document.getElementById('klnBlokAd').value = '';
+  document.getElementById('klnBaslangic').value = '1';
+  document.getElementById('klnTrackerSay').value = '';
+  document.getElementById('klnKolonSay').value = '';
+  kolonBlokOnizle();
+  openModal('modalKolonBlok');
+}
+
+function kolonBlokOnizle() {
+  const ts = parseInt(document.getElementById('klnTrackerSay').value) || 0;
+  const ks = parseInt(document.getElementById('klnKolonSay').value) || 0;
+  const bas = parseInt(document.getElementById('klnBaslangic').value) || 0;
+  const ad = document.getElementById('klnBlokAd').value.trim() || '?';
+  const el = document.getElementById('klnOnizle');
+  if (!ts || !ks) { el.innerHTML = ''; return; }
+  const w = Math.max(2, String(bas + ts - 1).length);
+  const ilk = `${ad}-${String(bas).padStart(w, '0')}`;
+  const son = `${ad}-${String(bas + ts - 1).padStart(w, '0')}`;
+  const sonra = kolonToplamlar(S.kolon).toplam + ts * ks;
+  const bom = S.kolon?.bom_kolon || 0;
+  el.innerHTML = `<b>${ts}</b> tracker (${escHtml(ilk)} … ${escHtml(son)}), <b>${(ts * ks).toLocaleString('tr-TR')}</b> kolon oluşacak.` +
+    (bom ? `<br><span style="color:${sonra > bom ? '#f59e0b' : 'var(--muted)'}">Toplam tanımlı kolon ${sonra.toLocaleString('tr-TR')} / ${bom.toLocaleString('tr-TR')} (BOM)${sonra > bom ? " — BOM'daki kolon sayısını aşıyor" : ''}</span>` : '');
+}
+
+async function kolonBlokKaydet() {
+  const govde = {
+    ad: document.getElementById('klnBlokAd').value.trim(),
+    tracker_sayisi: parseInt(document.getElementById('klnTrackerSay').value) || 0,
+    kolon_sayisi: parseInt(document.getElementById('klnKolonSay').value) || 0,
+    baslangic_no: parseInt(document.getElementById('klnBaslangic').value) || 0,
+  };
+  if (!govde.ad || !govde.tracker_sayisi || !govde.kolon_sayisi) {
+    toast('Blok adı, tracker sayısı ve kolon sayısı gerekli', 'error');
+    return;
+  }
+  const btn = document.getElementById('klnBlokKaydet');
+  btn.disabled = true;
+  const res = await api('POST', `/api/sites/${S.site.id}/kolon/blok`, govde);
+  btn.disabled = false;
+  if (!res || res.error) return;
+  closeModal('modalKolonBlok');
+  S.kolon = await api('GET', `/api/sites/${S.site.id}/kolon`);
+  if (S.kolonAcik && res.blok_id) S.kolonAcik.add(res.blok_id);
+  renderKolonTab();
+  toast(`<i class="ph ph-check"></i> Blok ${escHtml(govde.ad)}: ${res.tracker} tracker, ${Number(res.kolon).toLocaleString('tr-TR')} kolon oluşturuldu`);
+}
+
+function kolonTrackerDuzenle(tid) {
+  const tr = kolonTrackerBul(tid);
+  if (!tr) return;
+  document.getElementById('klnTrId').value = tid;
+  document.getElementById('klnTrAd').value = tr.ad;
+  document.getElementById('klnTrKolon').value = tr.kolonlar.length;
+  const ilerleme = tr.kolonlar.filter(k => k[2] !== 'bekliyor' || k[3]).length;
+  document.getElementById('klnTrBilgi').textContent = ilerleme
+    ? `${ilerleme} kolonda ilerleme var — bu kolonlar silinemez.`
+    : 'Henüz işaretlenmiş kolon yok.';
+  openModal('modalKolonTracker');
+}
+
+async function kolonYapiDegisti(mesaj) {
+  // Kolon id'leri değişmiş olabilir; eski seçim geçersiz
+  S.kolonSecim.clear();
+  S.kolon = await api('GET', `/api/sites/${S.site.id}/kolon`);
+  renderKolonTab();
+  toast(mesaj);
+}
+
+async function kolonTrackerKaydet() {
+  const tid = +document.getElementById('klnTrId').value;
+  const govde = {
+    ad: document.getElementById('klnTrAd').value.trim(),
+    kolon_sayisi: parseInt(document.getElementById('klnTrKolon').value) || 0,
+  };
+  const res = await api('PUT', `/api/sites/${S.site.id}/kolon/tracker/${tid}`, govde);
+  if (!res || res.error) return;
+  closeModal('modalKolonTracker');
+  kolonYapiDegisti('<i class="ph ph-check"></i> Tracker güncellendi');
+}
+
+async function kolonTrackerSil() {
+  const tid = +document.getElementById('klnTrId').value;
+  const tr = kolonTrackerBul(tid);
+  if (!confirm(`"${tr ? tr.ad : 'Tracker'}" ve kolonları silinecek. Emin misiniz?`)) return;
+  const res = await api('DELETE', `/api/sites/${S.site.id}/kolon/tracker/${tid}`);
+  if (!res || res.error) return;
+  closeModal('modalKolonTracker');
+  kolonYapiDegisti('Tracker silindi');
+}
+
+async function kolonBlokSil(bid) {
+  const b = (S.kolon?.bloklar || []).find(x => x.id === bid);
+  if (!confirm(`Blok ${b ? b.ad : ''} ve içindeki tüm tracker/kolonlar silinecek. Emin misiniz?`)) return;
+  const res = await api('DELETE', `/api/sites/${S.site.id}/kolon/blok/${bid}`);
+  if (!res || res.error) return;
+  kolonYapiDegisti('Blok silindi');
 }
 
 function escHtml(s) {
