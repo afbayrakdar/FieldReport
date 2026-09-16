@@ -643,11 +643,6 @@ input:-webkit-autofill,input:-webkit-autofill:hover,input:-webkit-autofill:focus
 .kln-bar-btns{display:flex;gap:6px;flex-wrap:wrap;margin-left:auto}
 .kln-btn{font-family:inherit;font-size:0.78rem;font-weight:700;padding:8px 12px;border-radius:8px;border:1px solid var(--border);background:var(--surface);color:var(--text);cursor:pointer;white-space:nowrap}
 .kln-btn:hover{filter:brightness(1.2)}
-.kln-btn{display:inline-flex;align-items:center;justify-content:center;gap:6px}
-.kln-ikon{width:18px;height:18px;flex-shrink:0;display:inline-block;border-radius:4px}
-.kln-kart-et .kln-ikon{width:16px;height:16px}
-.kln-btn .kln-ikon{width:22px;height:22px}
-@media(max-width:640px){.hrt-et{display:none}}
 .kln-btn-temiz{background:none;border:none;color:var(--muted);cursor:pointer;font-size:1rem;padding:6px}
 .kln-bos{text-align:center;padding:40px 18px;border:1px dashed var(--border);border-radius:var(--radius);color:var(--text2)}
 .kln-bos > i{font-size:2.2rem;opacity:.4;display:block;margin-bottom:10px}
@@ -1687,10 +1682,9 @@ body.hed-acik{overflow:hidden}
     <div class="form-card" style="margin-top:18px">
       <div class="form-title" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
         <span><i class="ph ph-map-trifold"></i> Saha Haritası</span>
-        <span style="font-size:0.66rem;color:#f59e0b;font-weight:700">DENEME</span>
       </div>
       <div style="font-size:0.78rem;color:var(--muted);margin-bottom:12px;line-height:1.55">
-        Kolon Takibi için sahanın kareli haritası: tracker tiplerini (ör. 15 / 12 / 8 ayaklı) tanımlayın,
+        Harita modülü için sahanın kareli haritası: tracker tiplerini (ör. 15 / 12 / 8 ayaklı) tanımlayın,
         yerleştirin, blok ve section dikdörtgenlerini çizin. Saha ekibi kolon durumlarını bu harita üzerinde işaretler.
       </div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
@@ -2726,8 +2720,8 @@ body.hed-acik{overflow:hidden}
     </div>
     <div class="module-row">
       <div class="module-row-info">
-        <div class="module-row-label">Kolon Takibi <span style="font-size:0.66rem;color:#f59e0b;font-weight:700;margin-left:4px">DENEME</span></div>
-        <div class="module-row-desc">Kolon bazında işaretleme / delgi / beton / revize durumu — Yönetim'de çizilen saha haritası üzerinde toplu işaretleme. Montaj sayılarını etkilemez.</div>
+        <div class="module-row-label">Harita</div>
+        <div class="module-row-desc">Kolon bazında işaretleme / delgi / beton / tork tüp / revize durumu — Yönetim'de çizilen saha haritası üzerinde toplu işaretleme. Şimdilik Montaj sayılarını etkilemez.</div>
       </div>
       <label class="tog-wrap" style="margin-left:20px">
         <input type="checkbox" id="modKolonToggle" onchange="toggleModule('kolon')">
@@ -4314,7 +4308,7 @@ function renderTabs() {
   if (S.modules?.issues)       OPTIONAL_TABS.push({ id: 'issues',       label: 'Konu Takibi'      });
   if (S.modules?.meetings)     OPTIONAL_TABS.push({ id: 'meetings',     label: 'Toplantı Notları' });
   if (S.modules?.fotograf)     OPTIONAL_TABS.push({ id: 'fotograf',     label: 'Saha Fotoğrafları' });
-  if (S.modules?.kolon)        OPTIONAL_TABS.push({ id: 'kolon',        label: 'Kolon Takibi' });
+  if (S.modules?.kolon)        OPTIONAL_TABS.push({ id: 'kolon',        label: 'Harita' });
   const END_TABS = [{ id: 'reports', label: 'Rapor' }];
   let allTabs = [...BASE_TABS, ...OPTIONAL_TABS, ...END_TABS];
   // Kullanıcı yetkisine göre sekmeleri filtrele
@@ -10852,7 +10846,7 @@ function getReportModuleLabel(id) {
     issues: 'Konu Takibi',
     meetings: 'Toplantı Notları',
     fotograf: 'Saha Fotoğrafları',
-    kolon: 'Kolon Takibi',
+    kolon: 'Harita',
   };
   return labels[id] || id;
 }
@@ -10897,137 +10891,10 @@ const KOLON_DURUM = {
 };
 const KOLON_SIRA = ['bekliyor', 'isaretlendi', 'delindi', 'hazir', 'betonlandi', 'tork_tup', 'revize'];
 
-// ── Sembol görünümü ──
-// Her durum sahadaki görüntüsüne benzeyen bir simgeyle çizilir: çivi + ikaz
-// şeridi, delgi çukuru, tripodda kolon, beton tabanı, tork tüp + yatak.
-// Birim kare (0–1) koordinatında çizilir, hücre boyuna göre önbelleğe alınır.
-// Küçük hücrede simge okunmaz → o yakınlıkta renkli kareye dönülür.
-const HARITA_SEMBOL_MIN = 16;
-const _sembolOnbellek = new Map();
-const _sembolUrl = {};
-
-function haritaSembolCiz(c, durum) {
-  const elips = (x, y, rx, ry, renk) => { c.fillStyle = renk; c.beginPath(); c.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2); c.fill(); };
-  const cizgi = (x1, y1, x2, y2, gen, renk) => {
-    c.strokeStyle = renk; c.lineWidth = gen; c.lineCap = 'round';
-    c.beginPath(); c.moveTo(x1, y1); c.lineTo(x2, y2); c.stroke();
-  };
-  const kutu = (x, y, w, h, renk) => { c.fillStyle = renk; c.fillRect(x, y, w, h); };
-  const yuvarlak = (x, y, w, h, r) => { c.beginPath(); if (c.roundRect) c.roundRect(x, y, w, h, r); else c.rect(x, y, w, h); };
-  const cukur = () => { elips(0.5, 0.62, 0.36, 0.2, '#7c5530'); elips(0.5, 0.6, 0.25, 0.135, '#a4744a'); elips(0.5, 0.605, 0.19, 0.1, '#05080d'); };
-  const tripod = beton => {
-    // Hazır ile Betonlandı arasındaki fark taban: açık çukur (koyu) ↔ dökülmüş
-    // beton (açık gri). Küçük hücrede de seçilsin diye taban geniş çizilir.
-    if (beton) {
-      elips(0.5, 0.79, 0.44, 0.17, '#e7e2da');
-      c.strokeStyle = '#a8a29e'; c.lineWidth = 0.03;
-      c.beginPath(); c.ellipse(0.5, 0.79, 0.44, 0.17, 0, 0, Math.PI * 2); c.stroke();
-    } else {
-      elips(0.5, 0.8, 0.42, 0.16, '#7c5530');
-      elips(0.5, 0.79, 0.3, 0.105, '#05080d');
-    }
-    cizgi(0.5, 0.5, 0.37, 0.72, 0.055, '#8a3f0f');         // arka ayak
-    kutu(0.43, 0.12, 0.14, 0.67, '#b6c2d1');               // kolon
-    kutu(0.43, 0.12, 0.045, 0.67, '#e2e8f0');
-    kutu(0.39, 0.42, 0.22, 0.1, '#9a4a12');                // kelepçe
-    cizgi(0.46, 0.5, 0.2, 0.78, 0.055, '#c2621a');         // ön ayaklar
-    cizgi(0.54, 0.5, 0.8, 0.78, 0.055, '#c2621a');
-  };
-  yuvarlak(0.05, 0.05, 0.9, 0.9, 0.14);
-  c.fillStyle = '#132840';
-  c.fill();
-  switch (durum) {
-    case 'isaretlendi': {
-      cizgi(0.44, 0.34, 0.44, 0.88, 0.075, '#cbd5e1');     // çivi gövdesi
-      c.save();                                           // kırmızı-beyaz ikaz şeridi
-      c.beginPath(); c.moveTo(0.46, 0.38); c.lineTo(0.88, 0.2); c.lineTo(0.93, 0.36); c.lineTo(0.48, 0.53); c.closePath();
-      c.fillStyle = '#f8fafc'; c.fill(); c.clip();
-      c.translate(0.47, 0.455); c.rotate(Math.atan2(-0.17, 0.43));
-      c.fillStyle = '#ef4444';
-      for (let x = 0; x < 0.6; x += 0.2) c.fillRect(x, -0.2, 0.1, 0.4);
-      c.restore();
-      elips(0.44, 0.31, 0.15, 0.055, '#eab308');           // pul başı
-      elips(0.44, 0.295, 0.07, 0.028, '#fde68a');
-      break;
-    }
-    case 'delindi':
-      cukur();
-      break;
-    case 'hazir':
-      tripod(false);
-      break;
-    case 'betonlandi':
-      tripod(true);
-      break;
-    case 'tork_tup': {
-      // Üstten görünüş: tüp hücre boyunca uzanır, aynı tracker'daki komşu
-      // hücrelerle birleşip tamamlanan tüpü çizer
-      kutu(0.37, 0, 0.26, 1, '#c3ccd7');
-      kutu(0.37, 0, 0.035, 1, '#8391a3');
-      kutu(0.595, 0, 0.035, 1, '#8391a3');
-      yuvarlak(0.22, 0.3, 0.56, 0.4, 0.08);
-      c.fillStyle = '#c4913f'; c.fill();
-      elips(0.5, 0.5, 0.15, 0.15, '#8a6428');
-      elips(0.5, 0.5, 0.06, 0.06, '#e2e8f0');
-      [[0.29, 0.37], [0.71, 0.37], [0.29, 0.63], [0.71, 0.63]].forEach(([x, y]) => elips(x, y, 0.035, 0.035, '#f1f5f9'));
-      break;
-    }
-    case 'revize': {
-      cukur();
-      const r = '#f43f5e', th = 1.3 * Math.PI;
-      c.strokeStyle = r; c.lineWidth = 0.075; c.lineCap = 'round';
-      c.beginPath(); c.ellipse(0.5, 0.6, 0.38, 0.27, 0, -0.35 * Math.PI, th); c.stroke();
-      const ex = 0.5 + 0.38 * Math.cos(th), ey = 0.6 + 0.27 * Math.sin(th);
-      const dx = -0.38 * Math.sin(th), dy = 0.27 * Math.cos(th), L = Math.hypot(dx, dy), ux = dx / L, uy = dy / L;
-      c.fillStyle = r; c.beginPath();
-      c.moveTo(ex + ux * 0.13, ey + uy * 0.13); c.lineTo(ex - uy * 0.1, ey + ux * 0.1); c.lineTo(ex + uy * 0.1, ey - ux * 0.1);
-      c.fill();
-      break;
-    }
-    default:
-      c.strokeStyle = '#4b6280'; c.lineWidth = 0.06;
-      c.beginPath(); c.arc(0.5, 0.5, 0.11, 0, Math.PI * 2); c.stroke();
-  }
-}
-
-function haritaSembol(durum, px) {
-  px = Math.max(8, Math.round(px));
-  const anahtar = durum + '|' + px;
-  let cv = _sembolOnbellek.get(anahtar);
-  if (!cv) {
-    if (_sembolOnbellek.size > 80) _sembolOnbellek.clear();   // yakınlaştırırken boyut sürekli değişir
-    cv = document.createElement('canvas');
-    cv.width = cv.height = px;
-    const c = cv.getContext('2d');
-    c.scale(px, px);
-    haritaSembolCiz(c, durum);
-    _sembolOnbellek.set(anahtar, cv);
-  }
-  return cv;
-}
-
-function haritaSembolUrl(durum) {
-  if (!_sembolUrl[durum]) _sembolUrl[durum] = haritaSembol(durum, 48).toDataURL();
-  return _sembolUrl[durum];
-}
-
-// Kart, filtre ve düğmelerdeki durum işareti: seçili görünüme göre renk ya da sembol
+// Kart ve filtrelerdeki durum işareti. Sembol görünümü, kullanıcının
+// hazırlayacağı görsellerle eklenecek (HARITA_SEMBOL_GORSELLERI.md).
 function kolonIsaret(d) {
-  return S.hStil === 'sembol'
-    ? `<img class="kln-ikon" src="${haritaSembolUrl(d)}" alt="">`
-    : `<i class="kln-nokta" style="background:${KOLON_DURUM[d].renk}"></i>`;
-}
-
-function kolonStilOku() {
-  try { return localStorage.getItem('frKolonStil') === 'sembol' ? 'sembol' : 'renk'; } catch (e) { return 'renk'; }
-}
-
-function kolonStilAyarla(stil) {
-  S.hStil = stil === 'sembol' ? 'sembol' : 'renk';
-  try { localStorage.setItem('frKolonStil', S.hStil); } catch (e) {}
-  document.querySelectorAll('#klnTuval [data-stil]').forEach(b => b.classList.toggle('aktif', b.dataset.stil === S.hStil));
-  kolonSayilariGuncelle();
-  kolonSecimGuncelle();
+  return `<i class="kln-nokta" style="background:${KOLON_DURUM[d].renk}"></i>`;
 }
 const HARITA_TIP_RENK = ['#38bdf8', '#34d399', '#fbbf24', '#c084fc', '#f472b6', '#2dd4bf', '#fb923c', '#a3e635'];
 const HARITA_MAX_KOORD = 2000;
@@ -11121,6 +10988,12 @@ function haritaTuvali(kap, ayar) {
     cv.height = Math.round(g.yuk * g.dpr);
     cv.style.width = g.gen + 'px';
     cv.style.height = g.yuk + 'px';
+    // Boyut yokken istenen "sığdır" gerçek boyut gelince uygulanır
+    if (g._bekleyenSigdir && g.gen > 40 && g.yuk > 40) {
+      const s = g._bekleyenSigdir;
+      g._bekleyenSigdir = null;
+      g.sigdir(s);
+    }
     g.ciz();
   }
   const ro = new ResizeObserver(boyutla);
@@ -11137,6 +11010,9 @@ function haritaTuvali(kap, ayar) {
   };
   g.sigdir = sinir => {
     if (!sinir) { g.olcek = 22; g.ox = 30; g.oy = 40; bildir(); g.ciz(); return; }
+    // Sayfa arka plandayken / gizliyken tuvalin boyutu henüz yok (1×1):
+    // o an sığdırmak haritayı en küçük ölçeğe kilitler
+    if (g.gen <= 40 || g.yuk <= 40) { g._bekleyenSigdir = sinir; return; }
     const pay = 28;
     const w = Math.max(1, sinir.x1 - sinir.x0), h = Math.max(1, sinir.y1 - sinir.y0);
     g.olcek = Math.min(40, Math.max(MIN_O, Math.min((g.gen - pay * 2) / w, (g.yuk - pay * 2) / h)));
@@ -11401,7 +11277,7 @@ function simdiDamgasi() {
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
 }
 
-// ── SAHA KİPİ: Kolon Takibi sekmesi ─────────────────────────────────
+// ── SAHA KİPİ: Harita sekmesi ─────────────────────────────────
 function haritaTuvaliKapat() {
   if (S.hTuval) { S.hTuval.yokEt(); S.hTuval = null; }
 }
@@ -11419,7 +11295,7 @@ function kolonDurumuSifirla() {
 function renderKolonTab() {
   const el = document.getElementById('tabContent');
   haritaTuvaliKapat();
-  if (cevrimdisiVeriYok(S.harita)) { el.innerHTML = offlineBosEkran('Kolon takibi'); return; }
+  if (cevrimdisiVeriYok(S.harita)) { el.innerHTML = offlineBosEkran('Harita'); return; }
   const V = S.harita;
   if (!V || V.error || !Array.isArray(V.trackerlar)) {
     el.innerHTML = `<div class="offline-bos"><i class="ph ph-warning-circle"></i>${escHtml((V && V.error) || 'Kolon verisi alınamadı')}</div>`;
@@ -11444,7 +11320,6 @@ function renderKolonTab() {
     return;
   }
   if (!canEdit) S.hKip = 'kaydir';
-  if (!S.hStil) S.hStil = kolonStilOku();
   el.innerHTML = `
     <div class="kln-ust" id="klnKartlar"></div>
     <div id="klnKarsilastir"></div>
@@ -11460,10 +11335,6 @@ function renderKolonTab() {
             <button class="hrt-dugme" data-kip="sec" onclick="kolonKipAyarla('sec')" title="Sürükleyerek alan seç"><i class="ph ph-selection"></i> Seç</button>
             <button class="hrt-dugme" data-kip="kaydir" onclick="kolonKipAyarla('kaydir')" title="Sürükleyerek haritayı kaydır"><i class="ph ph-hand"></i> Kaydır</button>
           </div>` : ''}
-          <div class="hrt-grup">
-            <button class="hrt-dugme" data-stil="renk" onclick="kolonStilAyarla('renk')" title="Renkli kareler"><i class="ph ph-palette"></i><span class="hrt-et"> Renk</span></button>
-            <button class="hrt-dugme" data-stil="sembol" onclick="kolonStilAyarla('sembol')" title="Semboller"><i class="ph ph-shapes"></i><span class="hrt-et"> Sembol</span></button>
-          </div>
           <button class="hrt-dugme" onclick="kolonYakinlas(1.5)" title="Yakınlaş"><i class="ph ph-plus"></i></button>
           <button class="hrt-dugme" onclick="kolonYakinlas(1 / 1.5)" title="Uzaklaş"><i class="ph ph-minus"></i></button>
           <button class="hrt-dugme" onclick="kolonSigdir()" title="Tüm haritayı sığdır"><i class="ph ph-corners-out"></i></button>
@@ -11499,7 +11370,6 @@ function renderKolonTab() {
   });
   if (S.hGorunum) S.hTuval.gorunumUygula(S.hGorunum); else kolonSigdir();
   kolonKipAyarla(S.hKip, true);
-  document.querySelectorAll('#klnTuval [data-stil]').forEach(b => b.classList.toggle('aktif', b.dataset.stil === S.hStil));
   kolonSayilariGuncelle();
   kolonSecimGuncelle();
 }
@@ -11513,7 +11383,6 @@ function haritaSahaCiz(ctx, g) {
   const x0 = Math.floor(-g.ox / o) - 1, x1 = Math.ceil((g.gen - g.ox) / o) + 1;
   const y0 = Math.floor(-g.oy / o) - 1, y1 = Math.ceil((g.yuk - g.oy) / o) + 1;
   const filtreVar = !!S.hFiltre;
-  const sembol = S.hStil === 'sembol' && o >= HARITA_SEMBOL_MIN, dpr = g.dpr;
   const gorunen = [];
   V.trackerlar.forEach(t => {
     if (t.gx < x0 || t.gx > x1 || t.gy + t._n < y0 || t.gy - 1 > y1) return;
@@ -11524,13 +11393,8 @@ function haritaSahaCiz(ctx, g) {
       if (yy < y0 || yy > y1) return;
       const sy = yy * o + g.oy;
       ctx.globalAlpha = filtreVar && !kolonGorunur(k) ? 0.13 : 1;
-      if (sembol) {
-        ctx.drawImage(haritaSembol(KOLON_DURUM[k[2]] ? k[2] : 'bekliyor', o * dpr),
-                      Math.round(sx * dpr) / dpr, Math.round(sy * dpr) / dpr, o, o);
-      } else {
-        ctx.fillStyle = (KOLON_DURUM[k[2]] || KOLON_DURUM.bekliyor).renk;
-        ctx.fillRect(sx + pad, sy + pad, o - pad * 2, o - pad * 2);
-      }
+      ctx.fillStyle = (KOLON_DURUM[k[2]] || KOLON_DURUM.bekliyor).renk;
+      ctx.fillRect(sx + pad, sy + pad, o - pad * 2, o - pad * 2);
       if (o >= 8) {
         const r = Math.max(1.5, o * 0.12);
         // Daha önce revize görmüş (şu an revizede olmayan) kolon: kırmızı nokta
@@ -11574,7 +11438,7 @@ function haritaSahaCiz(ctx, g) {
   }
   gorunen.forEach(t => haritaNoCiz(ctx, g, t.no, t.gx, t.gy));
   haritaSatirHarfleriCiz(ctx, g, V.bolgeler);
-  if (o >= 34 && !sembol) {
+  if (o >= 34) {
     ctx.font = `700 ${Math.min(14, o * 0.34)}px 'Space Grotesk', Inter, sans-serif`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
@@ -11585,28 +11449,6 @@ function haritaSahaCiz(ctx, g) {
       ctx.fillText(satirEtiketi(V.bolgeler, t.gx, yy, k[1]), (t.gx + 0.5) * o + g.ox, (yy + 0.5) * o + g.oy);
     }));
     ctx.textAlign = 'left';
-  } else if (sembol && o >= 44) {
-    // Sembol görünümünde harf simgeyi kapatmasın: sol üst köşede küçük
-    ctx.font = `700 ${Math.min(12, o * 0.2)}px 'Space Grotesk', Inter, sans-serif`;
-    ctx.textAlign = 'left';
-    ctx.textBaseline = 'top';
-    ctx.fillStyle = 'rgba(148,163,184,0.95)';
-    gorunen.forEach(t => t.kolonlar.forEach(k => {
-      const yy = t.gy + k[1];
-      if (yy < y0 || yy > y1) return;
-      ctx.fillText(satirEtiketi(V.bolgeler, t.gx, yy, k[1]), t.gx * o + g.ox + o * 0.1, yy * o + g.oy + o * 0.08);
-    }));
-  }
-  if (S.hStil === 'sembol' && !sembol) {
-    const metin = 'Sembolleri görmek için yakınlaştırın';
-    ctx.font = '600 12px Inter, sans-serif';
-    const w = ctx.measureText(metin).width + 18;
-    ctx.fillStyle = 'rgba(19,32,51,0.92)';
-    ctx.fillRect(8, g.yuk - 34, w, 26);
-    ctx.fillStyle = '#cbd5e1';
-    ctx.textAlign = 'left';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(metin, 17, g.yuk - 21);
   }
   if (S.hDikdortgen) {
     const r = hucreDikdortgeni(S.hDikdortgen);
@@ -11765,7 +11607,7 @@ function kolonSayilariGuncelle() {
         ${m.rokdelgisi ? `<div class="kln-kar-satir">Rok Delgisi: <b>${sayiTR(m.rokdelgisi.yapilan)}</b> ↔ haritada delinmiş (revize dahil): <b>${sayiTR(delinmis)}</b></div>` : ''}
         ${m.kolonmontaji ? `<div class="kln-kar-satir">Kolon Montajı: <b>${sayiTR(m.kolonmontaji.yapilan)}</b> ↔ haritada hazır ve betonlanmış: <b>${sayiTR(T.hazir + betonlanmis)}</b></div>` : ''}
         ${m.torktupmontaji ? `<div class="kln-kar-satir">Tork Tüp Montajı: <b>${sayiTR(m.torktupmontaji.yapilan)}</b> ↔ haritada tork tüp takılmış kolon: <b>${sayiTR(T.tork_tup)}</b></div>` : ''}
-        <div class="kln-kar-not">Deneme süresince iki modül bağımsız — buradaki işaretlemeler Montaj sayılarını değiştirmez.</div>
+        <div class="kln-kar-not">Şimdilik iki modül bağımsız — buradaki işaretlemeler Montaj sayılarını değiştirmez.</div>
       </div>
     </div>` : '';
 
@@ -11846,7 +11688,7 @@ function kolonCubukCiz() {
   const n = S.hSec ? S.hSec.size : 0;
   if (!n || !userCan('kolon', 'edit')) { bar.hidden = true; bar.innerHTML = ''; return; }
   bar.hidden = false;
-  const btn = d => `<button class="kln-btn" style="border-color:${KOLON_DURUM[d].renk};background:${KOLON_DURUM[d].renk}2e" onclick="${d === 'revize' ? 'kolonRevize()' : `kolonDurumAta('${d}')`}">${S.hStil === 'sembol' && d !== 'bekliyor' ? kolonIsaret(d) : ''}${d === 'bekliyor' ? "Bekliyor'a al" : KOLON_DURUM[d].etiket}</button>`;
+  const btn = d => `<button class="kln-btn" style="border-color:${KOLON_DURUM[d].renk};background:${KOLON_DURUM[d].renk}2e" onclick="${d === 'revize' ? 'kolonRevize()' : `kolonDurumAta('${d}')`}">${d === 'bekliyor' ? "Bekliyor'a al" : KOLON_DURUM[d].etiket}</button>`;
   bar.innerHTML = `
     <span class="kln-bar-n"><b>${sayiTR(n)}</b> kolon seçili</span>
     <div class="kln-bar-btns">

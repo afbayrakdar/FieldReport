@@ -2700,7 +2700,7 @@ MODULE_LABELS_TR = {
     'parametreler': 'Parametreler', 'rapor': 'Rapor', 'puantaj': 'Puantaj',
     'muhasebe': 'Muhasebe', 'beton': 'Beton', 'makine': 'Makine', 'depo': 'Depo',
     'tutanak': 'Tutanak', 'extra_works': 'Ekstra İşler', 'issues': 'Konu Takibi',
-    'meetings': 'Toplantı Notları', 'fotograf': 'Saha Fotoğrafları', 'kolon': 'Kolon Takibi',
+    'meetings': 'Toplantı Notları', 'fotograf': 'Saha Fotoğrafları', 'kolon': 'Harita',
 }
 LEVEL_RANK = {'none': 0, 'view': 1, 'edit': 2}
 
