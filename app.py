@@ -6569,11 +6569,15 @@ def get_site_photo_image(sid, pid):
 # ─── KOLON TAKİBİ v2: SAHA HARİTASI (deneme modülü) ───────────────────
 # Kareli defter: sütun = tracker yeri, satır = kolon sırası. Düzen yönetim
 # sayfasında (yalnız admin) çizilir; saha ekibi aynı harita üzerinde durum
-# işaretler. Durumlar: bekliyor → işaretlendi → delindi → hazır → betonlandı;
-# revize gerçek bir durumdur (yeniden delinip betonlanır) ve her girişte
+# işaretler. Durumlar: bekliyor → işaretlendi → delindi → hazır → betonlandı →
+# tork tüp (montajlandı); revize gerçek bir durumdur (yeniden delinip betonlanır) ve her girişte
 # kolonun revize_sayisi artar. Montaj modülünden bağımsız: work_items /
 # production_log'a yazılmaz, yalnızca karşılaştırma için okunur.
-HARITA_DURUMLAR = ('bekliyor', 'isaretlendi', 'delindi', 'hazir', 'betonlandi', 'revize')
+HARITA_DURUMLAR = ('bekliyor', 'isaretlendi', 'delindi', 'hazir', 'betonlandi', 'tork_tup', 'revize')
+# Montaj karşılaştırması: iş kalemi adı (norm_tr) → karşılaştırma anahtarı.
+# Sahalar aynı kalemi farklı yazabiliyor (Viranşehir: "Rock delgisi").
+HARITA_MONTAJ_KALEMLERI = {'rokdelgisi': 'rokdelgisi', 'rockdelgisi': 'rokdelgisi',
+                           'kolonmontaji': 'kolonmontaji', 'torktupmontaji': 'torktupmontaji'}
 HARITA_MAX_AYAK = 60
 HARITA_MAX_KOORD = 2000
 HARITA_MAX_TRACKER = 8000
@@ -6617,8 +6621,8 @@ def get_harita(sid):
         (sid,)).fetchone()['s']
     montaj = {}
     for w in conn.execute('SELECT item_name, planned_qty, actual_qty FROM work_items WHERE site_id=?', (sid,)):
-        anahtar = norm_tr(w['item_name'] or '')
-        if anahtar in ('rokdelgisi', 'kolonmontaji'):
+        anahtar = HARITA_MONTAJ_KALEMLERI.get(norm_tr(w['item_name'] or ''))
+        if anahtar:
             montaj[anahtar] = {'ad': w['item_name'], 'planlanan': w['planned_qty'] or 0,
                                'yapilan': w['actual_qty'] or 0}
     son = conn.execute(
