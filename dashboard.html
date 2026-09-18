@@ -220,7 +220,10 @@ button{cursor:pointer;font-family:inherit}
 .sum-main-card-header{display:flex;align-items:center;gap:10px;margin-bottom:10px}
 /* ── Günün Özeti ve Aksaklıklar ── */
 .sum-note-card{display:flex;flex-direction:column}
-.sum-note-date{margin-left:auto;font-size:0.72rem;color:var(--muted);font-weight:600}
+.sum-note-date{margin-left:auto;display:flex;align-items:center;gap:8px;font-size:0.72rem;color:var(--muted);font-weight:600}
+/* Özet hangi güne yazılıyor: geçmişe dönük not için tarih seçilebilir */
+.sum-note-tarih{width:auto;padding:4px 8px;font-size:0.74rem;color:var(--text2);font-weight:600}
+.sum-note-tarih.gecmis{color:var(--warning);border-color:rgba(245,158,11,0.45)}
 /* Kayıtlı hâl: kutu değil, kartın kendi metniymiş gibi durur (çerçevesiz,
    zeminsiz). Üzerine gelince düzenlenebilir olduğu belli olur, tıklayınca
    tam bir giriş alanına dönüşür. */
@@ -246,7 +249,8 @@ button{cursor:pointer;font-family:inherit}
 .sum-note-input::-webkit-scrollbar-thumb{background:transparent;border-radius:3px;transition:background 0.18s}
 .sum-note-input:hover::-webkit-scrollbar-thumb,
 .sum-note-input:focus::-webkit-scrollbar-thumb{background:rgba(138,174,208,0.35)}
-.sum-note-foot{display:flex;align-items:center;justify-content:flex-end;gap:10px;margin-top:8px;min-height:24px}
+.sum-note-foot{display:flex;align-items:center;justify-content:flex-end;gap:10px;margin-top:8px;min-height:24px;flex-wrap:wrap}
+.sum-note-gecmis{margin-right:auto;font-size:0.72rem;color:var(--warning);display:flex;align-items:center;gap:5px}
 .sum-note-status{font-size:0.72rem;color:var(--muted)}
 .sum-note-status.ok{color:var(--success)}
 .sum-note-status.err{color:var(--danger)}
@@ -4240,6 +4244,7 @@ async function loadDetail(siteId) {
   haritaTuvaliKapat();
   document.getElementById('tabContent').innerHTML = '<div class="loader">Yükleniyor…</div>';
   S.workItems = null; S.bom = []; S.shipments = []; S.reports = []; S.reportModuleOptions = []; S.puantaj = null;
+  S.summaryNoteDate = null;   // başka sahaya geçince özet yine bugüne yazılsın
   [S.site, S.bom, S.workItems, S.modules] = await Promise.all([
     api('GET', `/api/sites/${siteId}`),
     api('GET', `/api/sites/${siteId}/bom`),
@@ -4519,17 +4524,23 @@ function renderSummaryTab() {
   const noteDate = S.summaryNoteDate || new Date().toISOString().slice(0, 10);
   S.summaryNoteDate = noteDate;
   const noteText = (S.summaryNote && S.summaryNote.summary) || '';
+  const bugunMu = noteDate === today();
   const noteCard = `
     <div class="sum-main-card sum-note-card">
       <div class="sum-main-card-header">
         <span class="sum-main-icon"><i class="ph ph-note-pencil"></i></span>
         <span class="sum-main-label">Günün Özeti ve Aksaklıklar</span>
-        <span class="sum-note-date">${fmtDate(noteDate)}</span>
+        <span class="sum-note-date">
+          <input type="date" class="sum-note-tarih${bugunMu ? '' : ' gecmis'}" value="${noteDate}"
+                 max="${today()}" onchange="changeSumNoteDate(this.value)" title="Özetin yazılacağı gün">
+          ${bugunMu ? '' : `<button class="btn-ghost btn-xs" onclick="changeSumNoteDate('${today()}')">Bugüne dön</button>`}
+        </span>
       </div>
       <textarea id="sumNoteInput" class="sum-note-input ${noteText ? '' : 'is-empty'}"
-                placeholder="Bugün sahada olan biten, karşılaşılan aksaklıklar, dikkat edilmesi gerekenler…"
+                placeholder="${bugunMu ? 'Bugün' : escHtml(fmtDate(noteDate)) + ' günü'} sahada olan biten, karşılaşılan aksaklıklar, dikkat edilmesi gerekenler…"
                 oninput="onSumNoteInput()" onblur="saveSumNote()">${escHtml(noteText)}</textarea>
       <div class="sum-note-foot">
+        ${bugunMu ? '' : `<span class="sum-note-gecmis"><i class="ph ph-clock-counter-clockwise"></i> ${escHtml(fmtDate(noteDate))} gününe yazıyorsunuz</span>`}
         <span id="sumNoteStatus" class="sum-note-status"></span>
         <button id="sumNoteSaveBtn" class="btn-primary btn-xs" onclick="saveSumNote()" disabled>
           <i class="ph ph-check"></i> Kaydet
@@ -4601,9 +4612,9 @@ async function saveSumNote() {
   const el  = document.getElementById('sumNoteInput');
   const btn = document.getElementById('sumNoteSaveBtn');
   const st  = document.getElementById('sumNoteStatus');
-  if (!el) return;
+  if (!el) return true;
   const saved = (S.summaryNote && S.summaryNote.summary) || '';
-  if (el.value === saved) return;                 // değişiklik yoksa istek atma
+  if (el.value === saved) return true;            // değişiklik yoksa istek atma
   if (st) { st.textContent = 'Kaydediliyor…'; st.className = 'sum-note-status'; }
   const res = await api('POST', `/api/sites/${S.site.id}/daily-summary`,
                         { date: S.summaryNoteDate, summary: el.value });
@@ -4614,9 +4625,34 @@ async function saveSumNote() {
     if (btn) btn.disabled = true;
     if (st) { st.textContent = 'Kaydedildi ✓'; st.className = 'sum-note-status ok'; }
     setTimeout(() => { const s2 = document.getElementById('sumNoteStatus'); if (s2 && s2.classList.contains('ok')) s2.textContent = ''; }, 2500);
-  } else if (st) {
-    st.textContent = 'Kaydedilemedi'; st.className = 'sum-note-status err';
+    return true;
   }
+  if (st) { st.textContent = 'Kaydedilemedi'; st.className = 'sum-note-status err'; }
+  return false;
+}
+
+// Özet başka bir güne yazılabilir: tarih değişmeden önce o güne yazılan not
+// kaydedilir, sonra seçilen günün notu getirilir.
+async function changeSumNoteDate(tarih) {
+  if (!tarih || tarih === S.summaryNoteDate) return;
+  const el = document.getElementById('sumNoteInput');
+  const kayitli = (S.summaryNote && S.summaryNote.summary) || '';
+  const eskiTarih = S.summaryNoteDate;
+  if (el && el.value !== kayitli) {
+    if (await saveSumNote()) {
+      // Metin yazıldığı güne kaydedilir; kullanıcı tarihi sonradan değiştirdiyse
+      // notun nereye gittiğini görsün
+      toast(`<i class="ph ph-check"></i> Not ${fmtDate(eskiTarih)} gününe kaydedildi`);
+    } else if (!confirm('Bu güne yazdıklarınız kaydedilemedi. Tarihi yine de değiştirirseniz yazdıklarınız kaybolur. Devam edilsin mi?')) {
+      const inp = document.querySelector('.sum-note-tarih');
+      if (inp) inp.value = S.summaryNoteDate;
+      return;
+    }
+  }
+  S.summaryNoteDate = tarih;
+  const veri = await api('GET', `/api/sites/${S.site.id}/daily-summary?date=${tarih}`);
+  S.summaryNote = (veri && !veri.error) ? veri : { date: tarih, summary: '' };
+  renderSummaryTab();
 }
 
 // ── TAB: GÖREV TAKİBİ ─────────────────────────────────────────────────
