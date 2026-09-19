@@ -1463,12 +1463,15 @@ body.hed-acik{overflow:hidden}
 .btn-ghost.aktif-sira{border-color:var(--primary);color:var(--text);background:var(--primary-dim)}
 .wi-sira-bilgi{font-size:0.75rem;color:var(--muted);padding:2px 0 8px;line-height:1.5}
 .wi-sira-satir{display:flex;align-items:center;gap:8px;padding:8px 6px;border-bottom:1px solid var(--border2);
-  background:var(--surface);border-radius:8px;transition:background .15s,box-shadow .15s}
+  background:var(--surface);border-radius:8px;position:relative;
+  transition:background .15s,box-shadow .15s,transform .13s ease}
 .wi-sira-satir:last-child{border-bottom:none}
 .wi-sira-satir:hover{background:var(--surface2)}
 /* Sürüklenen satır kalkık dursun, bırakılacağı yer belli olsun */
 .wi-sira-satir.suruk{background:var(--surface2);box-shadow:0 10px 24px rgba(0,0,0,.45);
-  border:1px solid var(--primary);border-radius:10px;opacity:.96}
+  border:1px solid var(--primary);border-radius:10px;opacity:.96;z-index:5;transition:none}
+.wi-sira-liste{position:relative}
+.wi-sira-liste.suruk-aktif{user-select:none;-webkit-user-select:none}
 .wi-sira-tut{display:flex;align-items:center;gap:4px;flex-shrink:0;padding:6px 4px;border-radius:8px;
   color:var(--muted);cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none}
 .wi-sira-tut:hover{color:var(--text2);background:rgba(255,255,255,0.05)}
@@ -4691,56 +4694,85 @@ let _suruk = null;
 function wiSiraTutBas(e, secId) {
   if (e.button !== undefined && e.button > 0) return;
   if (!userCan('montaj', 'edit')) return;
-  const tut = e.currentTarget;
-  const satir = tut.closest('.wi-sira-satir');
+  const satir = e.currentTarget.closest('.wi-sira-satir');
   const kap = satir && satir.closest('.wi-sira-liste');
   if (!kap) return;
   e.preventDefault();
-  try { tut.setPointerCapture(e.pointerId); } catch (_) {}
-  _suruk = { secId, satir, kap, tut, basY: e.clientY, tasindi: false };
-  tut.addEventListener('pointermove', wiSirakHareket);
-  tut.addEventListener('pointerup', wiSiraBirak);
-  tut.addEventListener('pointercancel', wiSiraBirak);
+  const satirlar = [...kap.querySelectorAll('.wi-sira-satir')];
+  _suruk = {
+    secId, kap, satirlar,
+    yerler: satirlar.map(x => {
+      const r = x.getBoundingClientRect();
+      return { orta: r.top + r.height / 2, yukseklik: r.height };
+    }),
+    baslangic: satirlar.indexOf(satir),
+    hedef: satirlar.indexOf(satir),
+    basY: e.clientY,
+    tasindi: false,
+  };
+  kap.classList.add('suruk-aktif');
+  // Olaylar pencereye bağlanıyor ve satırlar DOM'da taşınmıyor: düğüm yerinde
+  // kaldığı için işaretçi yakalaması kopmuyor, imleç satırdan çıksa da sürer.
+  window.addEventListener('pointermove', wiSirakHareket, true);
+  window.addEventListener('pointerup', wiSiraBirak, true);
+  window.addEventListener('pointercancel', wiSiraBirak, true);
 }
 
 function wiSirakHareket(e) {
-  if (!_suruk) return;
-  const { satir, kap } = _suruk;
-  const y = e.clientY;
-  if (!_suruk.tasindi) {
-    if (Math.abs(y - _suruk.basY) < 4) return;       // tıklamayı sürükleme sanma
-    _suruk.tasindi = true;
-    satir.classList.add('suruk');
+  const d = _suruk;
+  if (!d) return;
+  const dy = e.clientY - d.basY;
+  if (!d.tasindi) {
+    if (Math.abs(dy) < 4) return;                 // küçük titremeyi sürükleme sayma
+    d.tasindi = true;
+    d.satirlar[d.baslangic].classList.add('suruk');
   }
-  const digerleri = [...kap.querySelectorAll('.wi-sira-satir')].filter(x => x !== satir);
-  let hedef = null;
-  for (const x of digerleri) {
-    const r = x.getBoundingClientRect();
-    if (y < r.top + r.height / 2) { hedef = x; break; }
-  }
-  if (hedef) kap.insertBefore(satir, hedef); else kap.appendChild(satir);
-  kap.querySelectorAll('.wi-sira-no').forEach((n, i) => { n.textContent = i + 1; });
-  // Uzun listede kenara çok yaklaşınca sayfayı kaydır. Bölge dar tutuldu:
-  // üstteki sabit başlığın altındaki satırı tutmak kaydırmayı tetiklemesin.
-  if (y < 40) window.scrollBy(0, -10);
-  else if (y > window.innerHeight - 40) window.scrollBy(0, 10);
+  e.preventDefault();
+  const h = d.yerler[d.baslangic].yukseklik;
+  // Yer değişimi, sürüklenen satırın KENARI komşunun ortasını geçince olur:
+  // yarım satır kaydırmak yetiyor, tam satır beklemek gerekmiyor.
+  const ust = d.yerler[d.baslangic].orta - h / 2 + dy;
+  let hedef = d.baslangic;
+  while (hedef > 0 && ust < d.yerler[hedef - 1].orta) hedef--;
+  while (hedef < d.satirlar.length - 1 && ust + h > d.yerler[hedef + 1].orta) hedef++;
+  d.hedef = hedef;
+  d.satirlar.forEach((x, i) => {
+    if (i === d.baslangic) {
+      x.style.transform = `translateY(${dy}px)`;
+      return;
+    }
+    let kay = 0;
+    if (i > d.baslangic && i <= hedef) kay = -h;          // üstteki boşluğu doldur
+    else if (i < d.baslangic && i >= hedef) kay = h;      // yer aç
+    x.style.transform = kay ? `translateY(${kay}px)` : '';
+  });
+  // Numaralar bırakılacak sırayı göstersin
+  d.satirlar.forEach((x, i) => {
+    const yeni = i === d.baslangic ? hedef
+               : (i > d.baslangic && i <= hedef) ? i - 1
+               : (i < d.baslangic && i >= hedef) ? i + 1
+               : i;
+    const n = x.querySelector('.wi-sira-no');
+    if (n) n.textContent = yeni + 1;
+  });
 }
 
 function wiSiraBirak() {
-  if (!_suruk) return;
-  const { secId, satir, kap, tut, tasindi } = _suruk;
-  tut.removeEventListener('pointermove', wiSirakHareket);
-  tut.removeEventListener('pointerup', wiSiraBirak);
-  tut.removeEventListener('pointercancel', wiSiraBirak);
-  satir.classList.remove('suruk');
+  const d = _suruk;
   _suruk = null;
-  if (!tasindi) return;
-  const ids = [...kap.querySelectorAll('.wi-sira-satir')].map(x => +x.dataset.wid);
-  const liste = (S.workItems?.sections?.[secId]?.items) || [];
-  if (ids.join() === liste.map(x => x.id).join()) return;   // sıra değişmediyse istek yok
-  liste.sort((a, b) => ids.indexOf(a.id) - ids.indexOf(b.id));
+  window.removeEventListener('pointermove', wiSirakHareket, true);
+  window.removeEventListener('pointerup', wiSiraBirak, true);
+  window.removeEventListener('pointercancel', wiSiraBirak, true);
+  if (!d) return;
+  d.kap.classList.remove('suruk-aktif');
+  d.satirlar.forEach(x => { x.style.transform = ''; x.classList.remove('suruk'); });
+  if (!d.tasindi) return;
+  if (d.hedef === d.baslangic) { renderTasksTab(); return; }   // yer değişmedi
+  const liste = (S.workItems?.sections?.[d.secId]?.items) || [];
+  const [tasinan] = liste.splice(d.baslangic, 1);
+  liste.splice(d.hedef, 0, tasinan);
   renderTasksTab();
-  wiSiraKaydet(secId);
+  wiSiraKaydet(d.secId);
 }
 
 const _siraZamanlayici = {};
