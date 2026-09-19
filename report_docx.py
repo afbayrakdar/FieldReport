@@ -14,6 +14,8 @@ Tasarım paleti:
   Açık gri (zemin)   : F3F4F6
 """
 import io
+import json
+import math
 import os
 from datetime import datetime, timedelta
 
@@ -31,6 +33,7 @@ VERGO_LOGO_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'stat
 import matplotlib
 matplotlib.use('Agg')
 import matplotlib.pyplot as plt
+from PIL import Image, ImageDraw, ImageFont
 
 # ── Renk paleti ─────────────────────────────────────────────────────────
 C_NAVY   = '1B3A6B'
@@ -1011,17 +1014,299 @@ def _render_meetings(doc, conn, sid, date):
             _para(doc, '• ' + prefix + (n['note'] or ''), size=9.5, color=C_DARKTX, space_after=1)
 
 
+# ── HARİTA (kolon durumları) ────────────────────────────────────────────
+# Harita modülü kolon bazında durum tutuyor; rapora hem o günün işi hem
+# gün sonu durumu giriyor. Harita görseli burada Pillow ile çiziliyor:
+# uygulamadaki renklerin kâğıt (beyaz zemin) karşılığı.
+HARITA_SIRA = ['bekliyor', 'isaretlendi', 'delindi', 'hazir', 'betonlandi', 'tork_tup', 'revize']
+HARITA_ETIKET = {'bekliyor': 'Bekliyor', 'isaretlendi': 'İşaretlendi', 'delindi': 'Delindi',
+                 'hazir': 'Hazır', 'betonlandi': 'Betonlandı', 'tork_tup': 'Tork tüp', 'revize': 'Revize'}
+HARITA_RENK = {'bekliyor': '#CBD5E1', 'isaretlendi': '#A855F7', 'delindi': '#F59E0B', 'hazir': '#3B82F6',
+               'betonlandi': '#10B981', 'tork_tup': '#0891B2', 'revize': '#EF4444'}
+# Aşama sırası: yalnız ileri geçişler "bugün yapılan iş" sayılır
+HARITA_ASAMA = {'bekliyor': 0, 'isaretlendi': 1, 'delindi': 2, 'revize': 2, 'hazir': 3,
+                'betonlandi': 4, 'tork_tup': 5}
+
+
+def _harita_harf(i):
+    s = ''
+    i = max(0, i)
+    while True:
+        s = chr(65 + i % 26) + s
+        i = i // 26 - 1
+        if i < 0:
+            return s
+
+
+def _harita_satir_etiketi(bolgeler, x, y, yedek):
+    """Kolon harfi: içinde bulunduğu section'ın (yoksa bloğun) üst satırına göre."""
+    hedef = None
+    for b in bolgeler:
+        if not (b['x'] <= x < b['x'] + b['w'] and b['y'] <= y < b['y'] + b['h']):
+            continue
+        if (hedef is None or (b['tur'] == 'section' and hedef['tur'] != 'section')
+                or (b['tur'] == hedef['tur'] and b['w'] * b['h'] < hedef['w'] * hedef['h'])):
+            hedef = b
+    if not hedef:
+        return _harita_harf(yedek)
+    i = y - hedef['y']
+    ham = hedef['satir_etiketleri'] or ''
+    liste = [p.strip() for p in ham.split(',')] if ham else []
+    return liste[i] if i < len(liste) and liste[i] else _harita_harf(i)
+
+
+def harita_gun_ozeti(conn, sid, date):
+    """(bolgeler, trackerlar, T, B, acik_revizeler)
+
+    T: gün sonu durum sayıları, B: o gün yapılan geçişler.
+    """
+    bolgeler = [dict(r) for r in conn.execute(
+        'SELECT * FROM harita_bolgeleri WHERE site_id=?', (sid,))]
+    trackerlar = [dict(r) for r in conn.execute(
+        'SELECT * FROM harita_trackerlari WHERE site_id=? ORDER BY gx, gy', (sid,))]
+    kmap = {}
+    for k in conn.execute('SELECT id, tracker_id, sira, durum, revize_sayisi, revize_notu '
+                          'FROM harita_kolonlari WHERE site_id=? ORDER BY tracker_id, sira', (sid,)):
+        kmap.setdefault(k['tracker_id'], []).append(dict(k))
+    for t in trackerlar:
+        t['kolonlar'] = kmap.get(t['id'], [])
+
+    T = {d: 0 for d in HARITA_SIRA}
+    T.update(toplam=0, toplam_revize=0, revize_gormus=0)
+    for t in trackerlar:
+        for k in t['kolonlar']:
+            T['toplam'] += 1
+            T[k['durum']] = T.get(k['durum'], 0) + 1
+            T['toplam_revize'] += k['revize_sayisi'] or 0
+            if k['revize_sayisi']:
+                T['revize_gormus'] += 1
+
+    # Aynı kolon gün içinde ileri-geri işaretlenebiliyor (düzeltme); iş sayısı
+    # kolon bazında tekil tutulur, yoksa aynı kolon iki kez sayılırdı.
+    B = {k: set() for k in ('isaretlendi', 'delgi_ilk', 'delgi_yeniden', 'hazir',
+                            'betonlandi', 'tork_tup', 'revize_yeni')}
+    for op in conn.execute("SELECT durum, kolon_ids, onceki FROM harita_islemleri "
+                           "WHERE site_id=? AND geri_alindi=0 AND substr(zaman,1,10)=?", (sid, date)):
+        try:
+            ids = json.loads(op['kolon_ids'] or '[]')
+            onceki = json.loads(op['onceki'] or '{}')
+        except ValueError:
+            continue
+        for kid in ids:
+            eski = (onceki.get(str(kid)) or ['bekliyor'])[0]
+            yeni = op['durum']
+            if eski == yeni:
+                continue
+            if yeni == 'revize':
+                kova = 'revize_yeni'
+            elif yeni == 'delindi' and eski == 'revize':
+                kova = 'delgi_yeniden'                       # rokçunun yeniden delgisi
+            elif HARITA_ASAMA.get(yeni, 0) > HARITA_ASAMA.get(eski, 0):
+                kova = 'delgi_ilk' if yeni == 'delindi' else yeni
+            else:
+                continue                                     # geri alma / düzeltme iş değildir
+            B[kova].add(kid)
+
+    acik = []
+    for t in trackerlar:
+        for k in t['kolonlar']:
+            if k['durum'] != 'revize':
+                continue
+            y = t['gy'] + k['sira']
+            bolge = next((b['ad'] for b in bolgeler
+                          if b['x'] <= t['gx'] < b['x'] + b['w'] and b['y'] <= y < b['y'] + b['h']), '—')
+            acik.append((f"{t['no'] or '?'}-{_harita_satir_etiketi(bolgeler, t['gx'], y, k['sira'])}",
+                         bolge, k['revize_sayisi'] or 0, k['revize_notu'] or '—'))
+    return bolgeler, trackerlar, T, {k: len(v) for k, v in B.items()}, acik
+
+
+def _harita_font(px, kalin=True):
+    yol = os.path.join(matplotlib.get_data_path(), 'fonts', 'ttf',
+                       'DejaVuSans-Bold.ttf' if kalin else 'DejaVuSans.ttf')
+    return ImageFont.truetype(yol, max(8, int(px)))
+
+
+def _harita_kare(durum, px):
+    """Kolon karesi — 4 kat çizilip küçültülerek kenarları yumuşatılır."""
+    P = max(4, px) * 4
+    im = Image.new('RGBA', (P, P), (0, 0, 0, 0))
+    ImageDraw.Draw(im).rounded_rectangle(
+        [P * 0.08, P * 0.08, P * 0.92, P * 0.92], radius=P * 0.12,
+        fill=HARITA_RENK.get(durum, HARITA_RENK['bekliyor']))
+    return im.resize((max(4, px), max(4, px)), Image.LANCZOS)
+
+
+def _harita_png(bolgeler, trackerlar, T):
+    """Gün sonu durum haritası. Büyük sahada hücre küçülür, görsel sayfaya sığar."""
+    if not trackerlar:
+        return None
+    x0 = min([b['x'] for b in bolgeler] + [t['gx'] for t in trackerlar]) - 1.2
+    y0 = min([b['y'] for b in bolgeler] + [t['gy'] for t in trackerlar]) - 1.3
+    x1 = max([b['x'] + b['w'] for b in bolgeler] + [t['gx'] + 1 for t in trackerlar]) + 0.5
+    y1 = max([b['y'] + b['h'] for b in bolgeler] + [t['gy'] + len(t['kolonlar']) for t in trackerlar]) + 1.1
+    genis, yuksek = max(1.0, x1 - x0), max(1.0, y1 - y0)
+    H = int(max(5, min(56, 2000 / genis, 2400 / yuksek)))
+
+    lejant_satir, lejant_yuk = 44, 108
+    W, Hh = int(genis * H), int(yuksek * H)
+    im = Image.new('RGB', (W, Hh + lejant_yuk), 'white')
+    d = ImageDraw.Draw(im)
+    X = lambda gx: (gx - x0) * H          # noqa: E731
+    Y = lambda gy: (gy - y0) * H          # noqa: E731
+
+    if H >= 8:
+        for gx in range(int(math.ceil(x0)), int(math.floor(x1)) + 1):
+            d.line([X(gx), 0, X(gx), Hh], fill='#E5E7EB' if gx % 10 == 0 else '#F3F4F6',
+                   width=2 if gx % 10 == 0 else 1)
+        for gy in range(int(math.ceil(y0)), int(math.floor(y1)) + 1):
+            d.line([0, Y(gy), W, Y(gy)], fill='#E5E7EB' if gy % 10 == 0 else '#F3F4F6',
+                   width=2 if gy % 10 == 0 else 1)
+
+    for b in bolgeler:
+        blok = b['tur'] == 'blok'
+        d.rectangle([X(b['x']), Y(b['y']), X(b['x'] + b['w']), Y(b['y'] + b['h'])],
+                    outline='#F59E0B' if blok else '#0EA5E9', width=4 if blok else 3)
+        d.text((X(b['x']) + 4, Y(b['y'] + b['h']) + 6), b['ad'] or '',
+               font=_harita_font(max(14, H * 0.42)), fill='#B45309' if blok else '#0369A1')
+        if H >= 14:
+            for i in range(b['h']):
+                d.text((X(b['x']) - 6, Y(b['y'] + i + 0.5)),
+                       _harita_satir_etiketi(bolgeler, b['x'], b['y'] + i, i),
+                       font=_harita_font(H * 0.3, kalin=False), fill='#64748B', anchor='rm')
+
+    kareler = {s: _harita_kare(s, H) for s in HARITA_SIRA}
+    nokta = max(2, H * 0.13)
+    for t in trackerlar:
+        if H >= 16 and t['no']:
+            d.text((X(t['gx'] + 0.5), Y(t['gy'] - 0.5)), str(t['no']),
+                   font=_harita_font(H * 0.36), fill='#334155', anchor='mm')
+        for k in t['kolonlar']:
+            px, py = int(round(X(t['gx']))), int(round(Y(t['gy'] + k['sira'])))
+            kare = kareler.get(k['durum'], kareler['bekliyor'])
+            im.paste(kare, (px, py), kare)
+            if k['revize_sayisi'] and k['durum'] != 'revize' and H >= 10:
+                cx, cy = px + H * 0.8, py + H * 0.2
+                d.ellipse([cx - nokta, cy - nokta, cx + nokta, cy + nokta],
+                          fill='#EF4444', outline='white', width=2)
+
+    # Lejant
+    d.line([0, Hh + 6, W, Hh + 6], fill='#E5E7EB', width=2)
+    ogeler = [(s, f"{HARITA_ETIKET[s]}  {_fmt(T.get(s, 0), 0)}") for s in HARITA_SIRA]
+    ogeler.append((None, f"Revize görmüş  {_fmt(T.get('revize_gormus', 0), 0)}"))
+    sutun, ikon = 4, 30
+    gen = max(1, W // sutun)
+    for i, (s, metin) in enumerate(ogeler):
+        cx = (i % sutun) * gen + 10
+        cy = Hh + 16 + (i // sutun) * lejant_satir
+        if s:
+            k = _harita_kare(s, ikon)
+            im.paste(k, (cx, cy), k)
+        else:
+            r = ikon * 0.25
+            d.ellipse([cx + ikon / 2 - r, cy + ikon / 2 - r, cx + ikon / 2 + r, cy + ikon / 2 + r], fill='#EF4444')
+        d.text((cx + ikon + 10, cy + ikon / 2), metin, font=_harita_font(22, kalin=False),
+               fill='#1F2937', anchor='lm')
+
+    cikti = io.BytesIO()
+    im.save(cikti, 'PNG', dpi=(300, 300))
+    cikti.seek(0)
+    return cikti
+
+
+def _harita_hucre_ikonu(cell, durum, mm=3.2):
+    """Tablo satırının başına durum karesi koyar."""
+    p = cell.paragraphs[0]
+    akis = io.BytesIO()
+    _harita_kare(durum, 96).save(akis, 'PNG')
+    akis.seek(0)
+    run = p.add_run()
+    run.add_picture(akis, height=Mm(mm))
+    bosluk = p.add_run('  ')
+    yer = 1 if p._p.pPr is not None else 0
+    p._p.remove(run._r); p._p.insert(yer, run._r)
+    p._p.remove(bosluk._r); p._p.insert(yer + 1, bosluk._r)
+
+
+def _render_harita(doc, conn, sid, date):
+    bolgeler, trackerlar, T, B, acik = harita_gun_ozeti(conn, sid, date)
+    if not trackerlar:
+        _none(doc, 'Bu saha için harita henüz çizilmedi (Yönetim → Saha Haritası).')
+        return
+    delgi = B['delgi_ilk'] + B['delgi_yeniden']
+    _kpi_row(doc, [
+        (_fmt(B['isaretlendi'], 0), 'İşaretleme', HARITA_RENK['isaretlendi'].lstrip('#')),
+        (_fmt(delgi, 0), f"Delgi ({B['delgi_yeniden']} yeniden)" if B['delgi_yeniden'] else 'Delgi',
+         HARITA_RENK['delindi'].lstrip('#')),
+        (_fmt(B['betonlandi'], 0), 'Betonlama', HARITA_RENK['betonlandi'].lstrip('#')),
+        (_fmt(B['tork_tup'], 0), 'Tork tüp', HARITA_RENK['tork_tup'].lstrip('#')),
+        (_fmt(B['revize_yeni'], 0), 'Yeni revize', HARITA_RENK['revize'].lstrip('#')),
+        (_fmt(T['hazir'], 0), 'Yarın betonlanabilir', HARITA_RENK['hazir'].lstrip('#')),
+    ])
+
+    toplam = T['toplam']
+    isaretli = toplam - T['bekliyor']
+    delinmis = T['delindi'] + T['hazir'] + T['betonlandi'] + T['tork_tup'] + T['revize']
+    hazirlanmis = T['hazir'] + T['betonlandi'] + T['tork_tup']
+    betonlanmis = T['betonlandi'] + T['tork_tup']
+    satirlar = [
+        ('isaretlendi', 'İşaretleme', _fmt(B['isaretlendi'], 0), isaretli),
+        ('delindi', 'Delgi', (f"{_fmt(delgi, 0)} ({B['delgi_yeniden']} yeniden)"
+                              if B['delgi_yeniden'] else _fmt(delgi, 0)), delinmis),
+        ('hazir', 'Tripod / beton hazırlığı', _fmt(B['hazir'], 0), hazirlanmis),
+        ('betonlandi', 'Betonlama', _fmt(B['betonlandi'], 0), betonlanmis),
+        ('tork_tup', 'Tork tüp montajı', _fmt(B['tork_tup'], 0), T['tork_tup']),
+    ]
+    govde = [[ad, bugun, _fmt(top, 0), _fmt(toplam - top, 0),
+              f"%{round(top / toplam * 100) if toplam else 0}"] for _d, ad, bugun, top in satirlar]
+    hp = _para(doc, 'Proje ilerlemesi', size=10, bold=True, color=C_NAVY, space_before=8, space_after=3)
+    _keep_with_next(hp)
+    t = _data_table(doc, ['İş kalemi', 'Bugün', 'Toplam', 'Kalan', 'İlerleme'], govde,
+                    [62, 32, 26, 26, 30],
+                    aligns=[None, WD_ALIGN_PARAGRAPH.RIGHT, WD_ALIGN_PARAGRAPH.RIGHT,
+                            WD_ALIGN_PARAGRAPH.RIGHT, WD_ALIGN_PARAGRAPH.RIGHT])
+    for i, (durum, *_r) in enumerate(satirlar, start=1):
+        _harita_hucre_ikonu(t.rows[i].cells[0], durum)
+    _para(doc, f"Tanımlı kolon {_fmt(toplam, 0)} · Revize: bugün {B['revize_yeni']} yeni, "
+               f"{B['delgi_yeniden']} kapandı (yeniden delindi) · açık {T['revize']} · "
+               f"proje toplamı {_fmt(T['toplam_revize'], 0)}.",
+          size=9, color=C_GRAY, space_before=3)
+
+    if acik:
+        hr = _para(doc, 'Açık revizeler', size=10, bold=True, color=C_NAVY, space_before=8, space_after=3)
+        _keep_with_next(hr)
+        gosterilen = acik[:12]
+        tr2 = _data_table(doc, ['Kolon', 'Bölge', 'Revize', 'Not'],
+                          [[k, b, str(n), (not_ or '—')[:70]] for k, b, n, not_ in gosterilen],
+                          [30, 30, 18, 98],
+                          aligns=[None, None, WD_ALIGN_PARAGRAPH.CENTER, None])
+        for i in range(1, len(gosterilen) + 1):
+            _harita_hucre_ikonu(tr2.rows[i].cells[0], 'revize')
+        if len(acik) > len(gosterilen):
+            _para(doc, f"… ve {len(acik) - len(gosterilen)} revize daha.", size=9, color=C_GRAY, space_before=2)
+
+    gorsel = _harita_png(bolgeler, trackerlar, T)
+    if gorsel:
+        hm = _para(doc, 'Gün sonu durum haritası', size=10, bold=True, color=C_NAVY,
+                   space_before=8, space_after=3)
+        _keep_with_next(hm)
+        pm = doc.add_paragraph()
+        pm.alignment = WD_ALIGN_PARAGRAPH.CENTER
+        pm.add_run().add_picture(gorsel, width=Mm(172))
+
+
 _MODULE_RENDERERS = {
     'tasks': _render_tasks, 'shipments': _render_shipments, 'finance': _render_finance,
     'puantaj': _render_puantaj, 'makine': _render_makine, 'beton': _render_beton,
     'muhasebe': _render_muhasebe, 'depo': _render_depo, 'extra_works': _render_extra_works,
     'tutanak': _render_tutanak, 'issues': _render_issues, 'meetings': _render_meetings,
+    'kolon': _render_harita,
 }
 _MODULE_TITLES = {
     'tasks': 'Montaj / İmalat', 'shipments': 'Sevkiyat', 'finance': 'Finans',
     'puantaj': 'Puantaj (Personel)', 'makine': 'Makine', 'beton': 'Beton',
     'muhasebe': 'Muhasebe (Harcamalar)', 'depo': 'Depo', 'extra_works': 'Ekstra İşler',
     'tutanak': 'Tutanaklar', 'issues': 'Konu Takibi', 'meetings': 'Toplantı Notları',
+    'kolon': 'Harita',
 }
 
 

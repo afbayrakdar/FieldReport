@@ -398,10 +398,7 @@ def compact_photos(limit=500):
 
 
 AVAILABLE_MODULES = ['puantaj', 'muhasebe', 'beton', 'makine', 'depo', 'tutanak', 'extra_works', 'issues', 'meetings', 'fotograf', 'kolon']
-# Deneme aşamasındaki modüller rapor özet seçicisinde gösterilmez; bu modüllerin
-# rapor özeti henüz yok ve 'veri yok' diye boş bir satır basılırdı.
-RAPOR_DISI_MODULLER = {'kolon'}
-REPORT_SUMMARY_OPTIONS = ['tasks', 'shipments', 'finance', 'puantaj', 'muhasebe', 'beton', 'makine', 'depo', 'tutanak', 'extra_works', 'issues', 'meetings', 'fotograf']
+REPORT_SUMMARY_OPTIONS = ['tasks', 'shipments', 'finance', 'puantaj', 'muhasebe', 'beton', 'makine', 'depo', 'tutanak', 'extra_works', 'issues', 'meetings', 'fotograf', 'kolon']
 
 REPORT_MODULE_LABELS = {
     'tasks': 'Montaj',
@@ -417,6 +414,7 @@ REPORT_MODULE_LABELS = {
     'issues':      'Konu Takibi',
     'meetings':    'Toplantı Notları',
     'fotograf':    'Saha Fotoğrafları',
+    'kolon':       'Harita',
 }
 
 DEFAULT_PUANTAJ_CATEGORIES = [
@@ -2088,7 +2086,7 @@ def get_report_summary_options(conn, sid):
     options.extend(
         {'id': name, 'label': REPORT_MODULE_LABELS.get(name, name.title())}
         for name in AVAILABLE_MODULES
-        if enabled_modules.get(name) and name not in RAPOR_DISI_MODULLER
+        if enabled_modules.get(name)
     )
     return options
 
@@ -2494,6 +2492,34 @@ def summarize_report_module(conn, sid, module_name, date):
             f"{d} fotoğraf", 'Bugün eklenen' if d else 'Bugün fotoğraf yok',
             f"{t} fotoğraf", 'Başından beri toplam' if t else 'Toplam fotoğraf yok',
             caps, [],
+        )
+
+    if module_name == 'kolon':
+        # Harita özeti rapor bölümüyle aynı hesaptan gelsin (ileri geçişler,
+        # revizeden yeniden delgi ayrımı) — kural tek yerde dursun.
+        from report_docx import harita_gun_ozeti
+        _bolgeler, trackerlar, T, B, acik = harita_gun_ozeti(conn, sid, date)
+        if not trackerlar:
+            return build_module_summary(
+                module_name, label, '—', 'Harita henüz çizilmedi', '—', 'Yönetim → Saha Haritası')
+        delgi = B['delgi_ilk'] + B['delgi_yeniden']
+        betonlanmis = T['betonlandi'] + T['tork_tup']
+        gun = []
+        for ad, n in (('İşaretleme', B['isaretlendi']), ('Delgi', delgi),
+                      ('Betonlama', B['betonlandi']), ('Tork tüp', B['tork_tup'])):
+            if n:
+                gun.append(f"{ad}: {fmt_report_number(n, 0)}")
+        if B['revize_yeni']:
+            gun.append(f"Yeni revize: {B['revize_yeni']}")
+        return build_module_summary(
+            module_name, label,
+            f"{fmt_report_number(delgi, 0)} delgi",
+            (f"{B['delgi_yeniden']} yeniden delgi" if B['delgi_yeniden'] else 'Bugün yapılan'),
+            f"{fmt_report_number(betonlanmis, 0)} / {fmt_report_number(T['toplam'], 0)}",
+            'Betonlanmış kolon / tanımlı kolon',
+            gun or ['Bugün harita işareti yok'],
+            [f"Yarın betonlanabilir: {fmt_report_number(T['hazir'], 0)}",
+             f"Açık revize: {len(acik)}"],
         )
 
     return build_module_summary(
