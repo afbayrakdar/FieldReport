@@ -329,7 +329,7 @@ def _gather(conn, sid, date, report_row=None):
 
     # İlerleme bölümleri
     wi_rows = conn.execute(
-        'SELECT * FROM work_items WHERE site_id=? ORDER BY section_id, id', (sid,)
+        'SELECT * FROM work_items WHERE site_id=? ORDER BY section_id, sort_order, id', (sid,)
     ).fetchall()
     sections = {}
     for r in wi_rows:
@@ -586,7 +586,7 @@ def _render_tasks(doc, conn, sid, date):
                             WHERE work_item_id=w.id AND date=?),0) today,
                   COALESCE((SELECT SUM(quantity) FROM production_log
                             WHERE work_item_id=w.id AND date<?),0) onceki
-           FROM work_items w WHERE w.site_id=? ORDER BY w.section_id, w.id''',
+           FROM work_items w WHERE w.site_id=? ORDER BY w.section_id, w.sort_order, w.id''',
         (date, date, sid)
     ).fetchall()
     todays = [r for r in rows if (r['today'] or 0) > 0]

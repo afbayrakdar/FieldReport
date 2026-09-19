@@ -1296,6 +1296,19 @@ def migrate_db():
             conn.execute(f"ALTER TABLE beton_entries ADD COLUMN {col} {sql}")
 
     # Mevcut sahalara 'Elektrik' kategorisi BOM kalemlerini bir kez ekle
+    # İş kalemi sıralaması sahaya göre yönetiliyor (her işveren farklı sıra
+    # isteyebiliyor). Mevcut kayıtlar bugünkü sıralarını korusun diye bir kez
+    # numaralanır; sıralanmamış (0) kalemler eskisi gibi ekleme sırasına düşer.
+    wi_cols = [r[1] for r in conn.execute("PRAGMA table_info(work_items)").fetchall()]
+    if 'sort_order' not in wi_cols:
+        conn.execute("ALTER TABLE work_items ADD COLUMN sort_order INTEGER DEFAULT 0")
+        sira = {}
+        for r in conn.execute('SELECT id, site_id, section_id FROM work_items '
+                              'ORDER BY site_id, section_id, id').fetchall():
+            anahtar = (r[1], r[2])
+            sira[anahtar] = sira.get(anahtar, 0) + 1
+            conn.execute('UPDATE work_items SET sort_order=? WHERE id=?', (sira[anahtar], r[0]))
+
     site_cols = [r[1] for r in conn.execute("PRAGMA table_info(sites)").fetchall()]
     if 'elektrik_seeded' not in site_cols:
         conn.execute("ALTER TABLE sites ADD COLUMN elektrik_seeded INTEGER DEFAULT 0")
@@ -2087,7 +2100,7 @@ def summarize_report_module(conn, sid, module_name, date):
             SELECT item_name, item_type, planned_qty, actual_qty
             FROM work_items
             WHERE site_id=?
-            ORDER BY section_id, id
+            ORDER BY section_id, sort_order, id
         ''', (sid,)).fetchall()
         total_planned = 0.0
         total_actual = 0.0
@@ -3094,7 +3107,7 @@ def delete_site(sid):
 def get_work_items(sid):
     conn = get_db()
     rows = conn.execute(
-        'SELECT * FROM work_items WHERE site_id=? ORDER BY section_id, id', (sid,)
+        'SELECT * FROM work_items WHERE site_id=? ORDER BY section_id, sort_order, id', (sid,)
     ).fetchall()
     bom_cache = conn.execute(
         'SELECT id, material_name, category, part_code FROM bom_items WHERE site_id=?', (sid,)
@@ -3137,8 +3150,10 @@ def add_work_item(sid):
     d = request.json
     conn = get_db()
     c = conn.cursor()
-    c.execute('INSERT INTO work_items (site_id, section_id, item_name, item_type, planned_qty) VALUES (?,?,?,?,?)',
-              (sid, d['section_id'], d['item_name'], d.get('item_type', 'adet'), d.get('planned_qty', 0)))
+    son = c.execute("SELECT COALESCE(MAX(MAX(sort_order, id)), 0) + 1 FROM work_items WHERE site_id=? AND section_id=?", (sid, d['section_id'])).fetchone()[0]
+    c.execute('INSERT INTO work_items (site_id, section_id, item_name, item_type, planned_qty, sort_order) '
+              'VALUES (?,?,?,?,?,?)',
+              (sid, d['section_id'], d['item_name'], d.get('item_type', 'adet'), d.get('planned_qty', 0), son))
     conn.commit()
     item_id = c.lastrowid
     conn.close()
@@ -3160,6 +3175,34 @@ def update_work_item(sid, wid):
         conn.commit()
     conn.close()
     return jsonify({'ok': True})
+
+@app.route('/api/sites/<int:sid>/work-items/order', methods=['PUT'])
+def set_work_items_order(sid):
+    """İş kalemlerinin görünme sırası: gönderilen id dizisi sırayla numaralanır.
+
+    Sıra hem Montaj ekranında hem günlük raporda geçerli. Her işveren farklı
+    sıralama istediği için rapor koduna gömülü değil, sahanın verisinde durur.
+    """
+    d = request.json or {}
+    try:
+        ids = [int(x) for x in (d.get('ids') or [])]
+    except (TypeError, ValueError):
+        return jsonify({'error': 'Geçersiz liste'}), 400
+    if not ids or len(set(ids)) != len(ids):
+        return jsonify({'error': 'Sıralanacak kalem listesi geçersiz'}), 400
+    conn = get_db()
+    q = ','.join('?' * len(ids))
+    gecerli = {r['id'] for r in conn.execute(
+        f'SELECT id FROM work_items WHERE site_id=? AND id IN ({q})', (sid, *ids))}
+    if len(gecerli) != len(ids):
+        conn.close()
+        return jsonify({'error': 'Bu sahaya ait olmayan iş kalemi'}), 400
+    for i, wid in enumerate(ids, start=1):
+        conn.execute('UPDATE work_items SET sort_order=? WHERE id=? AND site_id=?', (i, wid, sid))
+    conn.commit()
+    conn.close()
+    return jsonify({'ok': True, 'sayi': len(ids)})
+
 
 @app.route('/api/sites/<int:sid>/work-items/<int:wid>', methods=['DELETE'])
 def delete_work_item(sid, wid):
@@ -3193,7 +3236,7 @@ def work_items_template(sid):
     conn = get_db()
     site  = conn.execute('SELECT * FROM sites WHERE id=?', (sid,)).fetchone()
     items = conn.execute(
-        'SELECT * FROM work_items WHERE site_id=? ORDER BY section_id, id', (sid,)
+        'SELECT * FROM work_items WHERE site_id=? ORDER BY section_id, sort_order, id', (sid,)
     ).fetchall()
     conn.close()
 
@@ -3288,9 +3331,11 @@ def upload_work_items(sid):
                 # Yeni kalem — ekle
                 p = planned_val if planned_val is not None else 0
                 a = actual_val  if actual_val  is not None else 0
+                son = conn.execute("SELECT COALESCE(MAX(MAX(sort_order, id)), 0) + 1 FROM work_items WHERE site_id=? AND section_id=?", (sid, sec_id)).fetchone()[0]
                 conn.execute(
-                    'INSERT INTO work_items (site_id, section_id, item_name, item_type, planned_qty, actual_qty) VALUES (?,?,?,?,?,?)',
-                    (sid, sec_id, item_name, item_type, p, a)
+                    'INSERT INTO work_items (site_id, section_id, item_name, item_type, planned_qty, actual_qty, sort_order) '
+                    'VALUES (?,?,?,?,?,?,?)',
+                    (sid, sec_id, item_name, item_type, p, a, son)
                 )
                 updated += 1
 
@@ -5970,7 +6015,7 @@ def get_production_day(sid):
                             WHERE work_item_id=w.id AND date=?), 0) AS today_qty
            FROM work_items w
            WHERE w.site_id=?
-           ORDER BY w.section_id, w.id''',
+           ORDER BY w.section_id, w.sort_order, w.id''',
         (date, sid)
     ).fetchall()
     logs = conn.execute(
@@ -6120,7 +6165,7 @@ def get_production_monthly(sid):
         (sid, start, end)
     ).fetchall()
     items = conn.execute(
-        'SELECT id, section_id, item_name, planned_qty, actual_qty FROM work_items WHERE site_id=? ORDER BY section_id, id',
+        'SELECT id, section_id, item_name, planned_qty, actual_qty FROM work_items WHERE site_id=? ORDER BY section_id, sort_order, id',
         (sid,)
     ).fetchall()
     conn.close()

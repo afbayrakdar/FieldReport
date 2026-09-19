@@ -1460,6 +1460,16 @@ body.hed-acik{overflow:hidden}
 }
 
 /* ── GÖREV TAKİBİ — YENİ SÜTUNLAR ── */
+.btn-ghost.aktif-sira{border-color:var(--primary);color:var(--text);background:var(--primary-dim)}
+.wi-sira-bilgi{font-size:0.75rem;color:var(--muted);padding:2px 0 8px;line-height:1.5}
+.wi-sira-satir{display:flex;align-items:center;gap:8px;padding:8px 6px;border-bottom:1px solid var(--border2)}
+.wi-sira-satir:last-child{border-bottom:none}
+.wi-sira-no{width:22px;text-align:right;font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:0.8rem;color:var(--muted);flex-shrink:0}
+.wi-sira-ad{flex:1;min-width:0;font-size:0.85rem;color:var(--text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.wi-sira-btn{width:38px;height:34px;flex-shrink:0;display:inline-flex;align-items:center;justify-content:center;
+  border:1px solid var(--border);background:var(--surface);color:var(--text2);border-radius:8px;cursor:pointer;font-size:1rem}
+.wi-sira-btn:hover:not(:disabled){color:var(--text);border-color:var(--primary)}
+.wi-sira-btn:disabled{opacity:.3;cursor:default}
 .wi-hdr{font-size:0.62rem;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:0.05em;padding-bottom:2px}
 .wi-hdr-c{text-align:center}
 .wi-today-cell{
@@ -4655,6 +4665,42 @@ async function changeSumNoteDate(tarih) {
   renderSummaryTab();
 }
 
+// ── Montaj: iş kalemi sıralaması ─────────────────────────────────────
+// Sıra sunucuda saha verisinde tutulur (work_items.sort_order); Montaj
+// ekranı, günlük imalat girişi ve rapor aynı sırayı kullanır.
+function tasksSiralaAcKapa() {
+  if (!userCan('montaj', 'edit')) { toast('Sıralamayı değiştirme yetkiniz yok', 'error'); return; }
+  S.tasksSirala = !S.tasksSirala;
+  renderTasksTab();
+}
+
+const _siraZamanlayici = {};
+function wiSiraTasi(secId, wid, yon) {
+  const liste = (S.workItems?.sections?.[secId]?.items) || [];
+  const i = liste.findIndex(x => x.id === wid);
+  const j = i + yon;
+  if (i < 0 || j < 0 || j >= liste.length) return;
+  [liste[i], liste[j]] = [liste[j], liste[i]];
+  renderTasksTab();
+  // Arka arkaya tıklamalarda tek istek gitsin
+  clearTimeout(_siraZamanlayici[secId]);
+  _siraZamanlayici[secId] = setTimeout(() => wiSiraKaydet(secId), 600);
+}
+
+async function wiSiraKaydet(secId) {
+  const ids = ((S.workItems?.sections?.[secId]?.items) || []).map(x => x.id);
+  if (!ids.length) return;
+  const sid = S.site.id;
+  const res = await api('PUT', `/api/sites/${sid}/work-items/order`, { ids });
+  if (res && res.ok) {
+    toast('<i class="ph ph-check"></i> Sıralama kaydedildi');
+    return;
+  }
+  // Kaydedilemedi: ekran sunucudaki gerçek sırayı göstersin
+  const taze = await api('GET', `/api/sites/${sid}/work-items`);
+  if (taze && !taze.error && S.site?.id === sid) { S.workItems = taze; renderTasksTab(); }
+}
+
 // ── TAB: GÖREV TAKİBİ ─────────────────────────────────────────────────
 function renderTasksTab() {
   const wi  = S.workItems;
@@ -4700,6 +4746,10 @@ function renderTasksTab() {
                 onclick="document.getElementById('tasksDatePicker').showPicker?.() || document.getElementById('tasksDatePicker').click()"><i class="ph ph-calendar-blank"></i></button>
       </div>
       <div style="display:flex;gap:6px;margin-left:auto;flex-wrap:wrap">
+        <button class="btn-ghost btn-sm${S.tasksSirala ? ' aktif-sira' : ''}" onclick="tasksSiralaAcKapa()"
+                title="İş kalemlerinin ekrandaki ve rapordaki sırasını değiştir">
+          <i class="ph ph-list-numbers"></i> ${S.tasksSirala ? 'Sıralamayı bitir' : 'Sırala'}
+        </button>
         <a href="/api/sites/${sid}/work-items/template" class="btn-ghost btn-sm" download><i class="ph ph-download-simple"></i> Şablon</a>
         <button class="btn-ghost btn-sm" onclick="document.getElementById('workItemsUpload').click()"><i class="ph ph-upload-simple"></i> Excel</button>
         <input type="file" id="workItemsUpload" accept=".xlsx,.xls" style="display:none"
@@ -4722,6 +4772,17 @@ function renderTasksTab() {
           <div class="tasks-list-inner">
             ${!items.length
               ? `<div style="color:var(--muted);font-size:0.8rem;padding:4px 0">Henüz iş kalemi yok. "+ Ekle" ile başlayın.</div>`
+              : S.tasksSirala ? `
+                <div class="wi-sira-bilgi">Okları kullanarak sırayı değiştirin. Bu sıra günlük raporda da aynen geçerli olur.</div>
+                ${items.map((it, i) => `
+                  <div class="wi-sira-satir">
+                    <span class="wi-sira-no">${i + 1}</span>
+                    <span class="wi-sira-ad" title="${escHtml(it.item_name)}">${escHtml(it.item_name)}</span>
+                    <button class="wi-sira-btn" ${i === 0 ? 'disabled' : ''} title="Yukarı taşı"
+                            onclick="wiSiraTasi('${sec.id}', ${it.id}, -1)"><i class="ph ph-arrow-up"></i></button>
+                    <button class="wi-sira-btn" ${i === items.length - 1 ? 'disabled' : ''} title="Aşağı taşı"
+                            onclick="wiSiraTasi('${sec.id}', ${it.id}, 1)"><i class="ph ph-arrow-down"></i></button>
+                  </div>`).join('')}`
               : `${hasNum ? `
                 <div style="display:grid;grid-template-columns:${HDR_GRID};gap:8px;padding:0 0 7px;border-bottom:1px solid rgba(255,255,255,0.07);margin-bottom:4px;align-items:end">
                   <div class="wi-hdr">İş Kalemi</div>
