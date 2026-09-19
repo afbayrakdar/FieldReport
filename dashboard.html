@@ -1462,9 +1462,19 @@ body.hed-acik{overflow:hidden}
 /* ── GÖREV TAKİBİ — YENİ SÜTUNLAR ── */
 .btn-ghost.aktif-sira{border-color:var(--primary);color:var(--text);background:var(--primary-dim)}
 .wi-sira-bilgi{font-size:0.75rem;color:var(--muted);padding:2px 0 8px;line-height:1.5}
-.wi-sira-satir{display:flex;align-items:center;gap:8px;padding:8px 6px;border-bottom:1px solid var(--border2)}
+.wi-sira-satir{display:flex;align-items:center;gap:8px;padding:8px 6px;border-bottom:1px solid var(--border2);
+  background:var(--surface);border-radius:8px;transition:background .15s,box-shadow .15s}
 .wi-sira-satir:last-child{border-bottom:none}
-.wi-sira-no{width:22px;text-align:right;font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:0.8rem;color:var(--muted);flex-shrink:0}
+.wi-sira-satir:hover{background:var(--surface2)}
+/* Sürüklenen satır kalkık dursun, bırakılacağı yer belli olsun */
+.wi-sira-satir.suruk{background:var(--surface2);box-shadow:0 10px 24px rgba(0,0,0,.45);
+  border:1px solid var(--primary);border-radius:10px;opacity:.96}
+.wi-sira-tut{display:flex;align-items:center;gap:4px;flex-shrink:0;padding:6px 4px;border-radius:8px;
+  color:var(--muted);cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none}
+.wi-sira-tut:hover{color:var(--text2);background:rgba(255,255,255,0.05)}
+.wi-sira-tut:active{cursor:grabbing}
+.wi-sira-tut i{font-size:1.05rem}
+.wi-sira-no{width:20px;text-align:right;font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:0.8rem;color:var(--muted);flex-shrink:0}
 .wi-sira-ad{flex:1;min-width:0;font-size:0.85rem;color:var(--text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .wi-sira-btn{width:38px;height:34px;flex-shrink:0;display:inline-flex;align-items:center;justify-content:center;
   border:1px solid var(--border);background:var(--surface);color:var(--text2);border-radius:8px;cursor:pointer;font-size:1rem}
@@ -4674,6 +4684,65 @@ function tasksSiralaAcKapa() {
   renderTasksTab();
 }
 
+// Numara hücresindeki tutamaktan sürükleme. Satırlar sürüklendikçe yer
+// değiştirir (DOM üzerinde), bırakılınca yeni sıra tek istekte kaydedilir.
+let _suruk = null;
+
+function wiSiraTutBas(e, secId) {
+  if (e.button !== undefined && e.button > 0) return;
+  if (!userCan('montaj', 'edit')) return;
+  const tut = e.currentTarget;
+  const satir = tut.closest('.wi-sira-satir');
+  const kap = satir && satir.closest('.wi-sira-liste');
+  if (!kap) return;
+  e.preventDefault();
+  try { tut.setPointerCapture(e.pointerId); } catch (_) {}
+  _suruk = { secId, satir, kap, tut, basY: e.clientY, tasindi: false };
+  tut.addEventListener('pointermove', wiSirakHareket);
+  tut.addEventListener('pointerup', wiSiraBirak);
+  tut.addEventListener('pointercancel', wiSiraBirak);
+}
+
+function wiSirakHareket(e) {
+  if (!_suruk) return;
+  const { satir, kap } = _suruk;
+  const y = e.clientY;
+  if (!_suruk.tasindi) {
+    if (Math.abs(y - _suruk.basY) < 4) return;       // tıklamayı sürükleme sanma
+    _suruk.tasindi = true;
+    satir.classList.add('suruk');
+  }
+  const digerleri = [...kap.querySelectorAll('.wi-sira-satir')].filter(x => x !== satir);
+  let hedef = null;
+  for (const x of digerleri) {
+    const r = x.getBoundingClientRect();
+    if (y < r.top + r.height / 2) { hedef = x; break; }
+  }
+  if (hedef) kap.insertBefore(satir, hedef); else kap.appendChild(satir);
+  kap.querySelectorAll('.wi-sira-no').forEach((n, i) => { n.textContent = i + 1; });
+  // Uzun listede kenara çok yaklaşınca sayfayı kaydır. Bölge dar tutuldu:
+  // üstteki sabit başlığın altındaki satırı tutmak kaydırmayı tetiklemesin.
+  if (y < 40) window.scrollBy(0, -10);
+  else if (y > window.innerHeight - 40) window.scrollBy(0, 10);
+}
+
+function wiSiraBirak() {
+  if (!_suruk) return;
+  const { secId, satir, kap, tut, tasindi } = _suruk;
+  tut.removeEventListener('pointermove', wiSirakHareket);
+  tut.removeEventListener('pointerup', wiSiraBirak);
+  tut.removeEventListener('pointercancel', wiSiraBirak);
+  satir.classList.remove('suruk');
+  _suruk = null;
+  if (!tasindi) return;
+  const ids = [...kap.querySelectorAll('.wi-sira-satir')].map(x => +x.dataset.wid);
+  const liste = (S.workItems?.sections?.[secId]?.items) || [];
+  if (ids.join() === liste.map(x => x.id).join()) return;   // sıra değişmediyse istek yok
+  liste.sort((a, b) => ids.indexOf(a.id) - ids.indexOf(b.id));
+  renderTasksTab();
+  wiSiraKaydet(secId);
+}
+
 const _siraZamanlayici = {};
 function wiSiraTasi(secId, wid, yon) {
   const liste = (S.workItems?.sections?.[secId]?.items) || [];
@@ -4773,16 +4842,21 @@ function renderTasksTab() {
             ${!items.length
               ? `<div style="color:var(--muted);font-size:0.8rem;padding:4px 0">Henüz iş kalemi yok. "+ Ekle" ile başlayın.</div>`
               : S.tasksSirala ? `
-                <div class="wi-sira-bilgi">Okları kullanarak sırayı değiştirin. Bu sıra günlük raporda da aynen geçerli olur.</div>
+                <div class="wi-sira-bilgi">Soldaki tutamaktan tutup sürükleyerek sırayı değiştirin${isMobile ? ' (ya da okları kullanın)' : ''}. Bu sıra günlük raporda da aynen geçerli olur.</div>
+                <div class="wi-sira-liste" data-sec="${sec.id}">
                 ${items.map((it, i) => `
-                  <div class="wi-sira-satir">
-                    <span class="wi-sira-no">${i + 1}</span>
+                  <div class="wi-sira-satir" data-wid="${it.id}">
+                    <span class="wi-sira-tut" title="Sürükleyerek taşı" onpointerdown="wiSiraTutBas(event, '${sec.id}')">
+                      <i class="ph ph-dots-six-vertical"></i><span class="wi-sira-no">${i + 1}</span>
+                    </span>
                     <span class="wi-sira-ad" title="${escHtml(it.item_name)}">${escHtml(it.item_name)}</span>
+                    ${isMobile ? `
                     <button class="wi-sira-btn" ${i === 0 ? 'disabled' : ''} title="Yukarı taşı"
                             onclick="wiSiraTasi('${sec.id}', ${it.id}, -1)"><i class="ph ph-arrow-up"></i></button>
                     <button class="wi-sira-btn" ${i === items.length - 1 ? 'disabled' : ''} title="Aşağı taşı"
-                            onclick="wiSiraTasi('${sec.id}', ${it.id}, 1)"><i class="ph ph-arrow-down"></i></button>
-                  </div>`).join('')}`
+                            onclick="wiSiraTasi('${sec.id}', ${it.id}, 1)"><i class="ph ph-arrow-down"></i></button>` : ''}
+                  </div>`).join('')}
+                </div>`
               : `${hasNum ? `
                 <div style="display:grid;grid-template-columns:${HDR_GRID};gap:8px;padding:0 0 7px;border-bottom:1px solid rgba(255,255,255,0.07);margin-bottom:4px;align-items:end">
                   <div class="wi-hdr">İş Kalemi</div>
