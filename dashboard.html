@@ -1287,6 +1287,51 @@ body.hed-acik{overflow:hidden}
 .depo-hist-qty{font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:0.95rem;min-width:60px;text-align:right}
 .depo-hist-qty.in{color:#10B981}
 .depo-hist-qty.out{color:var(--danger)}
+.depo-ara{flex:1 1 180px;max-width:300px;padding:7px 12px!important;font-size:0.82rem!important}
+.depo-header-sag{display:flex;gap:8px;margin-left:auto;flex-wrap:wrap}
+.depo-sevk-bilgi{font-size:0.75rem;color:var(--muted);margin:-4px 0 12px;display:flex;gap:6px;align-items:center}
+.depo-sevk-tablo th.sayi,.depo-sevk-tablo td.sayi{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.depo-sevk-tablo .mob-ozet{display:none}
+.depo-sevk-tablo td.aks{white-space:nowrap;text-align:right;width:1%}
+.depo-ad{color:var(--text);font-weight:600;cursor:pointer}
+.depo-ad:hover{color:var(--accent)}
+.depo-stok{font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:0.95rem;color:var(--text)}
+.depo-stok.eksi{color:var(--danger)}
+.depo-yok{color:var(--muted)}
+.depo-g{color:#10B981;font-weight:600}
+.depo-c{color:#F59E0B;font-weight:600}
+.depo-mini-out{padding:4px 10px;border:1px solid var(--border);background:none;border-radius:6px;font-size:0.72rem;font-weight:600;color:var(--danger);cursor:pointer;margin-right:4px}
+.depo-mini-out:hover{background:rgba(239,68,68,0.08);border-color:var(--danger)}
+.depo-gelmedi{font-size:0.78rem;color:var(--muted);padding:2px 2px 14px}
+.depo-gelmedi button{background:none;border:none;color:var(--accent);cursor:pointer;font-size:0.78rem;font-weight:600;padding:0}
+.depo-card-tr{font-size:0.7rem;color:#A855F7;font-weight:600}
+.depo-tx-stok{font-size:0.78rem;color:var(--text2);margin-bottom:14px}
+.depo-tx-tur{display:flex;gap:4px;background:var(--surface2);border-radius:8px;padding:3px;margin-bottom:14px}
+.depo-tx-tur button{flex:1;border:none;background:none;border-radius:6px;padding:8px 10px;font-size:0.8rem;font-weight:600;color:var(--muted);cursor:pointer;display:flex;gap:6px;align-items:center;justify-content:center}
+.depo-tx-tur button.active{background:var(--surface);color:var(--text);box-shadow:0 1px 3px rgba(0,0,0,0.15)}
+.depo-hist-ikon{width:30px;height:30px;border-radius:8px;display:flex;align-items:center;justify-content:center;flex-shrink:0;background:var(--surface2);color:var(--muted);font-size:0.95rem}
+.depo-hist-ikon.sevk{color:#3B82F6;background:rgba(59,130,246,0.12)}
+.depo-hist-ikon.tr{color:#A855F7;background:rgba(168,85,247,0.12)}
+.depo-hist-meta{font-size:0.72rem;color:var(--muted);display:block;margin-top:2px}
+.depo-hist-not{font-size:0.78rem;color:var(--text2);display:block;margin-top:3px;white-space:pre-wrap;word-break:break-word}
+.depo-hist-foto{margin-left:6px;color:var(--accent);font-size:0.72rem;white-space:nowrap}
+.depo-hist-sil{background:none;border:none;color:var(--muted);cursor:pointer;padding:4px 2px;opacity:0.6;flex-shrink:0}
+.depo-hist-sil:hover{color:var(--danger);opacity:1}
+.depo-hist-ozet{font-size:0.78rem;color:var(--text2);padding:4px 0 8px;border-bottom:1px solid var(--border2)}
+@media (max-width:640px){
+  .depo-ara{max-width:none;order:3;flex-basis:100%}
+  .depo-header-sag{margin-left:0}
+  .depo-sevk-tablo thead{display:none}
+  .depo-sevk-tablo,.depo-sevk-tablo tbody{display:block;width:100%;min-width:0!important}
+  .depo-sevk-tablo tr{display:grid;grid-template-columns:1fr auto;gap:4px 10px;padding:10px 12px;border-bottom:1px solid var(--border2)}
+  .depo-sevk-tablo tr:last-child{border-bottom:none}
+  .depo-sevk-tablo td{border:none;padding:0;background:none!important}
+  .depo-sevk-tablo td.ad{grid-column:1/-1;white-space:normal;word-break:break-word}
+  .depo-sevk-tablo td.mob-gizle{display:none}
+  .depo-sevk-tablo td.mob-ozet{display:block;font-size:0.74rem;color:var(--muted);align-self:center}
+  .depo-sevk-tablo td.aks{grid-column:1/-1;width:auto}
+  .depo-tx-tur button{font-size:0.74rem;padding:8px 6px}
+}
 .puan-cat-item{display:flex;align-items:center;justify-content:space-between;padding:9px 0;border-bottom:1px solid var(--border2)}
 .puan-cat-item:last-child{border-bottom:none}
 .puan-cat-item-name{font-size:0.85rem;color:var(--text2)}
@@ -2545,12 +2590,24 @@ body.hed-acik{overflow:hidden}
 <!-- ── MODAL: DEPO İŞLEM ── -->
 <div class="modal-overlay" id="modalDepoTx">
   <div class="modal">
-    <div class="modal-title" id="depoTxTitle">Stok Girişi</div>
-    <div style="font-size:0.85rem;color:var(--muted);margin-bottom:16px" id="depoTxItemName"></div>
+    <div class="modal-title">
+      <span id="depoTxTitle">Stok Girişi</span>
+      <button class="modal-close" onclick="closeModal('modalDepoTx')"><i class="ph ph-x"></i></button>
+    </div>
+    <div style="font-size:0.88rem;color:var(--text);font-weight:600;margin-bottom:4px" id="depoTxItemName"></div>
+    <div class="depo-tx-stok" id="depoTxStok"></div>
+    <div class="depo-tx-tur" id="depoTxTurKutu">
+      <button type="button" data-tur="kullanim" onclick="depoTxTurSec('kullanim')"><i class="ph ph-arrow-up"></i> Kullanım / Çıkış</button>
+      <button type="button" data-tur="transfer" onclick="depoTxTurSec('transfer')"><i class="ph ph-arrows-left-right"></i> Başka sahaya gönder</button>
+    </div>
+    <div class="form-group" id="depoTxHedefKutu" style="display:none">
+      <label>Gönderilecek saha *</label>
+      <select id="dTxHedef"></select>
+    </div>
     <div class="form-row">
       <div class="form-group">
         <label>Miktar *</label>
-        <input type="number" id="dTxQty" placeholder="1" min="0.5" step="0.5">
+        <input type="number" id="dTxQty" placeholder="1" min="0" step="any" inputmode="decimal">
       </div>
       <div class="form-group">
         <label>Tarih</label>
@@ -2558,16 +2615,16 @@ body.hed-acik{overflow:hidden}
       </div>
     </div>
     <div class="form-group">
-      <label>Fiş / Fatura No *</label>
-      <input type="text" id="dTxReceiptNo" placeholder="ör. F-2024-001, FIŞ-452…">
+      <label id="dTxFisEtiket">Fiş / Fatura No *</label>
+      <input type="text" id="dTxReceiptNo" maxlength="60" placeholder="ör. F-2024-001, FİŞ-452…">
     </div>
     <div class="form-group">
-      <label>Fiş / Fatura Fotoğrafı <span style="color:var(--muted);font-weight:400">(opsiyonel)</span></label>
+      <label id="dTxFotoEtiket">Fiş / Fatura Fotoğrafı</label>
       <input type="file" id="dTxReceiptPhoto" accept="image/*,.pdf" style="color:var(--text)">
     </div>
     <div class="form-group">
-      <label>Not <span style="color:var(--muted);font-weight:400">(opsiyonel)</span></label>
-      <input type="text" id="dTxNotes" placeholder="Tedarikçi, teslim eden, kullanım yeri…">
+      <label id="dTxNotEtiket">Not</label>
+      <textarea id="dTxNotes" rows="2" maxlength="500" style="resize:vertical"></textarea>
     </div>
     <div class="modal-footer">
       <button class="btn-ghost" onclick="closeModal('modalDepoTx')">İptal</button>
@@ -2578,12 +2635,12 @@ body.hed-acik{overflow:hidden}
 
 <!-- ── MODAL: DEPO GEÇMİŞ ── -->
 <div class="modal-overlay" id="modalDepoHistory">
-  <div class="modal" style="max-width:480px">
+  <div class="modal" style="max-width:560px">
     <div class="modal-title">
       <span id="depoHistTitle">Hareket Geçmişi</span>
       <button class="modal-close" onclick="closeModal('modalDepoHistory')"><i class="ph ph-x"></i></button>
     </div>
-    <div id="depoHistList" style="max-height:360px;overflow-y:auto"></div>
+    <div id="depoHistList" style="max-height:60vh;overflow-y:auto"></div>
     <div class="modal-footer">
       <button class="btn-ghost" onclick="closeModal('modalDepoHistory')">Kapat</button>
     </div>
@@ -3646,6 +3703,30 @@ async function yerelUygula(path, body) {
   } catch (e) { /* önbellek yazılamazsa kuyruk yine de sağlam */ }
 }
 
+// Depo hareketi: önbellekteki stok hemen güncellensin
+async function yerelDepoUygula(path, form) {
+  const sid = _sidCikar(path);
+  const m = path.match(/\/depo\/items\/(\d+)\/transaction/);
+  if (!sid || !m) return;
+  const iid = +m[1];
+  const al = k => (form.alanlar.find(([a]) => a === k) || [])[1];
+  const q = Math.abs(parseFloat(al('quantity')) || 0);
+  const out = al('direction') === 'out', transfer = out && !!al('hedef_site_id');
+  const hedef = `/api/sites/${sid}/depo`;
+  try {
+    const c = await onbellektenOku(hedef);
+    if (!Array.isArray(c)) return;
+    const it = c.find(x => x.id === iid);
+    if (!it) return;
+    it.stock = (it.stock || 0) + (out ? -q : q);
+    if (transfer) it.transfer_cikis = (it.transfer_cikis || 0) + q;
+    else if (out) it.cikis = (it.cikis || 0) + q;
+    else it.giris = (it.giris || 0) + q;
+    it._bekliyor = true;
+    await onbellegeYaz(hedef, c);
+  } catch (e) { /* önbellek yazılamazsa kuyruk yine de sağlam */ }
+}
+
 // Fotoğraflar ayrı: dosyanın kendisi kuyrukta, önizleme için yerel URL
 async function yerelFotoUygula(path, form) {
   const sid = _sidCikar(path);
@@ -4002,7 +4083,11 @@ async function apiUpload(path, formData) {
     const adet = form.dosyalar.length;
     await kuyrugaEkle({ kind: 'form', method: 'POST', path, form,
                         etiket: `${kural.etiket}${adet ? ' · ' + adet + ' dosya' : ''}` });
-    await yerelFotoUygula(path, form);
+    // Yol ayrımı şart: fotoğraf yaması 'date' alanı olan her formu
+    // fotoğraf sanıp depo fişini saha fotoğraflarına ekliyordu
+    const temizYol = path.split('?')[0];
+    if (/\/photos$/.test(temizYol)) await yerelFotoUygula(path, form);
+    else if (/\/depo\/items\/\d+\/transaction$/.test(temizYol)) await yerelDepoUygula(path, form);
     cevrimdisiIsaretle();
     return { ok: true, count: adet, _queued: true };
   }
@@ -9319,42 +9404,139 @@ async function deleteTutanakFromModal() {
 }
 
 // ── TAB: DEPO ─────────────────────────────────────────────────────────
+// Sevkiyat kalemleri sunucuda sevkiyat kayıtlarından türetilir (kaynak:
+// 'sevkiyat'); gelen miktar elle girilmez. Saha/Genel kalemleri eskisi gibi.
 
 let bomView    = 'adet'; // 'adet' | 'ton'
-let depoFilter = 'all';  // 'all' | 'site' | 'general'
-let depoTxDirection = 'in';
-let depoTxItemId = null;
+let depoFilter = 'all';  // 'all' | 'sevkiyat' | 'site' | 'general'
+let depoAra = '';
+let depoGelmeyenler = false;
+let depoTx = { yon: 'in', tur: 'kullanim', item: null };
+let depoHedefler = null; // [{id, name}] — Depo modülü açık diğer sahalar
+
+const depoSayi = n => sayiTR(Math.round((n || 0) * 1000) / 1000);
+function depoKalemi(iid) { return (S.depo || []).find(i => i.id === iid); }
+// Yerel tarih (toISOString UTC verir; gece yarısından sonra bir gün geri kalırdı)
+function depoBugun() {
+  const d = new Date();
+  d.setMinutes(d.getMinutes() - d.getTimezoneOffset());
+  return d.toISOString().slice(0, 10);
+}
 
 function renderDepoTab() {
   const items = S.depo || [];
-  const filtered = depoFilter === 'all' ? items
-    : items.filter(i => i.item_type === depoFilter);
+  const sevkVar = items.some(i => i.item_type === 'sevkiyat');
+  if (depoFilter === 'sevkiyat' && !sevkVar) depoFilter = 'all';
+  const duzenle = userCan('depo', 'edit');
+  const filtreler = [['all', 'Tümü'], ...(sevkVar ? [['sevkiyat', 'Sevkiyat']] : []), ['site', 'Saha'], ['general', 'Genel']];
+  const filterBtns = filtreler.map(([f, lbl]) =>
+    `<button class="depo-filter-btn${depoFilter === f ? ' active' : ''}" onclick="setDepoFilter('${f}')">${lbl}</button>`).join('');
 
-  const siteItems    = filtered.filter(i => i.item_type === 'site');
-  const generalItems = filtered.filter(i => i.item_type === 'general');
+  document.getElementById('tabContent').innerHTML = `
+    <div class="depo-header">
+      <div class="depo-filter">${filterBtns}</div>
+      <input type="text" class="depo-ara" placeholder="Malzeme ya da parça kodu ara…" value="${escHtml(depoAra)}"
+        oninput="depoAraDegisti(this.value)">
+      <div class="depo-header-sag">
+        <button class="btn-ghost btn-sm" onclick="openDepoTransferler()" title="Sahalar arası transferler"><i class="ph ph-arrows-left-right"></i> Transferler</button>
+        ${duzenle ? `<button class="btn-primary btn-sm" onclick="openDepoItem()">+ Malzeme Ekle</button>` : ''}
+      </div>
+    </div>
+    <div id="depoGovde"></div>`;
+  depoGovdeCiz();
+}
+
+function depoGovdeCiz() {
+  const kap = document.getElementById('depoGovde');
+  if (!kap) return;
+  const items = S.depo || [];
+  const duzenle = userCan('depo', 'edit');
+  const q = depoAra.trim().toLocaleLowerCase('tr');
+  const eslesir = it => !q || (it.name || '').toLocaleLowerCase('tr').includes(q)
+    || (it.part_code || '').toLocaleLowerCase('tr').includes(q);
+  const goster = f => depoFilter === 'all' || depoFilter === f;
+  const hareketli = i => i.sevk || i.giris || i.cikis || i.transfer_giris || i.transfer_cikis;
+
+  const sevkEslesen = goster('sevkiyat') ? items.filter(i => i.item_type === 'sevkiyat' && eslesir(i)) : [];
+  const gelmeyen = sevkEslesen.filter(i => !hareketli(i));
+  // Aramada gelmemiş kalemler de görünsün; aksi hâlde yalnız hareketi olanlar
+  const sevk = (depoGelmeyenler || q) ? sevkEslesen : sevkEslesen.filter(hareketli);
+  const siteItems    = goster('site')    ? items.filter(i => i.item_type === 'site'    && eslesir(i)) : [];
+  const generalItems = goster('general') ? items.filter(i => i.item_type === 'general' && eslesir(i)) : [];
 
   function card(it) {
     const stockClass = it.stock <= 0 ? 'zero'
       : (it.min_stock > 0 && it.stock <= it.min_stock ? 'low' : '');
-    const cardClass  = stockClass === 'zero' ? 'zero-stock'
-      : (stockClass === 'low' ? 'low-stock' : '');
+    const cardClass  = stockClass === 'zero' ? 'zero-stock' : (stockClass === 'low' ? 'low-stock' : '');
     const typeLabel  = it.item_type === 'site' ? 'Saha' : 'Genel';
-    const typeClass  = it.item_type;
     const minWarn    = (it.min_stock > 0 && it.stock <= it.min_stock)
-      ? `<div class="depo-card-min"><i class="ph ph-warning"></i> Min: ${it.min_stock} ${it.unit}</div>` : '';
+      ? `<div class="depo-card-min"><i class="ph ph-warning"></i> Min: ${it.min_stock} ${escHtml(it.unit)}</div>` : '';
+    const trBilgi = (it.transfer_giris || it.transfer_cikis)
+      ? `<div class="depo-card-tr"><i class="ph ph-arrows-left-right"></i>${it.transfer_giris ? ` +${depoSayi(it.transfer_giris)} geldi` : ''}${it.transfer_cikis ? ` −${depoSayi(it.transfer_cikis)} gitti` : ''}</div>` : '';
     return `
       <div class="depo-card ${cardClass}">
-        <button class="depo-card-del" onclick="deleteDepoItem(${it.id})" title="Malzemeyi sil"><i class="ph ph-x"></i></button>
-        <span class="depo-card-type ${typeClass}">${typeLabel}</span>
-        <div class="depo-card-name" onclick="openDepoHistory(${it.id},'${it.name.replace(/'/g,"\\'")} ')" style="cursor:pointer" title="Geçmişi gör">${it.name}</div>
-        <div class="depo-card-stock ${stockClass}">${fmt(it.stock,0)}</div>
-        <div class="depo-card-unit">${it.unit}</div>
-        ${minWarn}
-        <div class="depo-card-actions">
-          <button class="depo-btn-out" onclick="openDepoTx(${it.id},'${it.name.replace(/'/g,"\\'")}','out')">− Çıkış</button>
-          <button class="depo-btn-in"  onclick="openDepoTx(${it.id},'${it.name.replace(/'/g,"\\'")}','in')">+ Giriş</button>
-        </div>
+        ${duzenle ? `<button class="depo-card-del" onclick="deleteDepoItem(${it.id})" title="Malzemeyi sil"><i class="ph ph-x"></i></button>` : ''}
+        <span class="depo-card-type ${it.item_type}">${typeLabel}</span>
+        <div class="depo-card-name" onclick="openDepoHistory(${it.id})" style="cursor:pointer" title="Hareketleri gör">${escHtml(it.name)}${it._bekliyor ? ' <i class="ph ph-cloud-arrow-up" title="Gönderilmeyi bekliyor"></i>' : ''}</div>
+        ${it.part_code ? `<span class="part-code" style="align-self:flex-start">${escHtml(it.part_code)}</span>` : ''}
+        <div class="depo-card-stock ${stockClass}">${depoSayi(it.stock)}</div>
+        <div class="depo-card-unit">${escHtml(it.unit)}</div>
+        ${minWarn}${trBilgi}
+        ${duzenle ? `<div class="depo-card-actions">
+          <button class="depo-btn-out" onclick="openDepoTx(${it.id},'out')">− Çıkış</button>
+          <button class="depo-btn-in"  onclick="openDepoTx(${it.id},'in')">+ Giriş</button>
+        </div>` : ''}
       </div>`;
+  }
+
+  function sevkSatir(it) {
+    const trG = it.transfer_giris, trC = it.transfer_cikis;
+    const tr = (trG || trC)
+      ? `${trG ? `<span class="depo-g">+${depoSayi(trG)}</span>` : ''}${trG && trC ? ' / ' : ''}${trC ? `<span class="depo-c">−${depoSayi(trC)}</span>` : ''}`
+      : '<span class="depo-yok">—</span>';
+    const elle = it.giris ? ` <span class="depo-yok" title="Elle girilen">(+${depoSayi(it.giris)})</span>` : '';
+    const ozet = [`Gelen ${depoSayi(it.sevk)}`];
+    if (it.cikis) ozet.push(`Çıkış ${depoSayi(it.cikis)}`);
+    if (trG) ozet.push(`Transfer +${depoSayi(trG)}`);
+    if (trC) ozet.push(`Transfer −${depoSayi(trC)}`);
+    return `<tr>
+      <td class="ad"><span class="depo-ad" onclick="openDepoHistory(${it.id})" title="Hareketleri gör">${escHtml(it.name)}</span>${it.part_code ? ` <span class="part-code">${escHtml(it.part_code)}</span>` : ''}${it._bekliyor ? ' <i class="ph ph-cloud-arrow-up" title="Gönderilmeyi bekliyor"></i>' : ''}</td>
+      <td class="sayi mob-gizle">${depoSayi(it.sevk)}${elle}</td>
+      <td class="sayi mob-gizle">${tr}</td>
+      <td class="sayi mob-gizle">${it.cikis ? depoSayi(it.cikis) : '<span class="depo-yok">—</span>'}</td>
+      <td class="mob-ozet">${ozet.join(' · ')}</td>
+      <td class="sayi stok"><span class="depo-stok${it.stock < 0 ? ' eksi' : ''}">${depoSayi(it.stock)}</span> <span class="depo-yok">${escHtml(it.unit)}</span></td>
+      <td class="aks">
+        ${duzenle ? `<button class="depo-mini-out" onclick="openDepoTx(${it.id},'out')">− Çıkış</button>` : ''}
+        <button class="btn-ghost btn-xs" onclick="openDepoHistory(${it.id})" title="Hareketler"><i class="ph ph-clock-counter-clockwise"></i></button>
+      </td>
+    </tr>`;
+  }
+
+  function sevkBolum() {
+    if (!sevk.length && !gelmeyen.length) return '';
+    const CAT = bomCatOrder(), gr = {};
+    sevk.forEach(i => { const c = i.category || 'Diğer'; (gr[c] = gr[c] || []).push(i); });
+    const sira = [...CAT.filter(c => gr[c]), ...Object.keys(gr).filter(c => !CAT.includes(c))];
+    const gizli = !depoGelmeyenler && !q ? gelmeyen.length : 0;
+    return `<div class="depo-section-title">Sevkiyatla Gelen Malzemeler</div>
+      <div class="depo-sevk-bilgi"><i class="ph ph-truck"></i> Sevkiyat kayıtlarından otomatik gelir; sevkiyat düzeltilince burası da güncellenir. Stok = gelen − çıkış ± transfer.</div>
+      ${sira.map(c => `
+        <div class="bom-category">
+          <div class="bom-cat-header" style="cursor:default">
+            <span class="bom-cat-icon">${BOM_CAT_ICONS[c] || '<i class="ph ph-tag"></i>'}</span>
+            <span class="bom-cat-title">${escHtml(c)}</span>
+            <span class="bom-cat-meta">${gr[c].length} kalem</span>
+          </div>
+          <div class="bom-table-wrap">
+            <table class="depo-sevk-tablo">
+              <thead><tr><th>Malzeme</th><th class="sayi">Gelen</th><th class="sayi">Transfer</th><th class="sayi">Çıkış</th><th class="mob-ozet"></th><th class="sayi">Stokta</th><th></th></tr></thead>
+              <tbody>${gr[c].map(sevkSatir).join('')}</tbody>
+            </table>
+          </div>
+        </div>`).join('')}
+      ${gizli ? `<div class="depo-gelmedi">${gizli} kalem henüz sahaya gelmedi · <button onclick="depoGelmeyenAc(true)">göster</button></div>`
+        : (depoGelmeyenler && gelmeyen.length && !q ? `<div class="depo-gelmedi"><button onclick="depoGelmeyenAc(false)">Gelmeyenleri gizle</button></div>` : '')}`;
   }
 
   function section(title, list) {
@@ -9363,29 +9545,18 @@ function renderDepoTab() {
             <div class="depo-grid">${list.map(card).join('')}</div>`;
   }
 
-  const bodyHtml = filtered.length
-    ? (depoFilter === 'all'
-        ? section('Saha Malzemeleri', siteItems) + section('Genel Depo', generalItems)
-        : `<div class="depo-grid">${filtered.map(card).join('')}</div>`)
+  const govde = sevkBolum() + section('Saha Malzemeleri', siteItems) + section('Genel Depo', generalItems);
+  kap.innerHTML = govde || (q
+    ? `<div class="depo-empty">“${escHtml(depoAra)}” ile eşleşen malzeme yok.</div>`
     : `<div class="depo-empty">
         <div style="font-size:2.5rem;opacity:0.25;margin-bottom:12px"><i class="ph ph-inbox"></i></div>
-        Henüz malzeme eklenmedi.<br><br>
-        <button class="btn-primary btn-sm" onclick="openDepoItem()">+ Malzeme Ekle</button>
-       </div>`;
-
-  const filterBtns = ['all','site','general'].map(f => {
-    const lbl = f === 'all' ? 'Tümü' : f === 'site' ? 'Saha' : 'Genel';
-    return `<button class="depo-filter-btn${depoFilter===f?' active':''}" onclick="setDepoFilter('${f}')">${lbl}</button>`;
-  }).join('');
-
-  document.getElementById('tabContent').innerHTML = `
-    <div class="depo-header">
-      <div class="depo-filter">${filterBtns}</div>
-      <button class="btn-primary btn-sm" style="margin-left:auto" onclick="openDepoItem()">+ Malzeme Ekle</button>
-    </div>
-    ${bodyHtml}
-  `;
+        Henüz malzeme yok.<br><br>
+        ${duzenle ? '<button class="btn-primary btn-sm" onclick="openDepoItem()">+ Malzeme Ekle</button>' : ''}
+       </div>`);
 }
+
+function depoAraDegisti(v) { depoAra = v; depoGovdeCiz(); }
+function depoGelmeyenAc(ac) { depoGelmeyenler = ac; depoGovdeCiz(); }
 
 function setDepoFilter(f) {
   depoFilter = f;
@@ -9417,85 +9588,195 @@ async function submitDepoItem() {
 
 async function deleteDepoItem(iid) {
   if (!confirm('Bu malzeme ve tüm hareket geçmişi silinsin mi?')) return;
-  await api('DELETE', `/api/sites/${S.site.id}/depo/items/${iid}`);
+  const res = await api('DELETE', `/api/sites/${S.site.id}/depo/items/${iid}`);
+  if (!res || res.error) { toast((res && res.error) || 'Silinemedi', 'error'); return; }
   S.depo = await api('GET', `/api/sites/${S.site.id}/depo`);
   renderDepoTab();
 }
 
-function openDepoTx(iid, name, direction) {
-  depoTxDirection = direction;
-  depoTxItemId    = iid;
-  document.getElementById('depoTxTitle').textContent     = direction === 'in' ? 'Stok Girişi' : 'Stok Çıkışı';
-  document.getElementById('depoTxItemName').textContent  = name;
-  document.getElementById('depoTxSubmitBtn').textContent = direction === 'in' ? '+ Giriş Kaydet' : '− Çıkış Kaydet';
+async function depoHedefleriYukle() {
+  if (depoHedefler && depoHedefler._sid === S.site.id) return depoHedefler;
+  const r = await api('GET', `/api/sites/${S.site.id}/depo/transfer-hedefleri`);
+  depoHedefler = Array.isArray(r) ? r : [];
+  depoHedefler._sid = S.site.id;
+  return depoHedefler;
+}
+
+async function openDepoTx(iid, direction) {
+  const it = depoKalemi(iid);
+  if (!it) return;
+  depoTx = { yon: direction, tur: 'kullanim', item: iid };
+  document.getElementById('depoTxTitle').textContent    = direction === 'in' ? 'Stok Girişi' : 'Stok Çıkışı';
+  document.getElementById('depoTxItemName').innerHTML   = escHtml(it.name) + (it.part_code ? ` <span class="part-code">${escHtml(it.part_code)}</span>` : '');
+  document.getElementById('depoTxStok').innerHTML       = `Stokta: <b>${depoSayi(it.stock)} ${escHtml(it.unit)}</b>`
+    + (it.item_type === 'sevkiyat' ? ` · sevkiyatla gelen ${depoSayi(it.sevk)}` : '');
   document.getElementById('dTxQty').value        = '';
-  document.getElementById('dTxDate').value       = new Date().toISOString().slice(0,10);
+  document.getElementById('dTxDate').value       = depoBugun();
   document.getElementById('dTxReceiptNo').value  = '';
   document.getElementById('dTxReceiptPhoto').value = '';
   document.getElementById('dTxNotes').value      = '';
+  document.getElementById('depoTxTurKutu').style.display = direction === 'out' ? '' : 'none';
+  depoTxTurSec('kullanim');
   openModal('modalDepoTx');
   setTimeout(() => document.getElementById('dTxQty').focus(), 100);
+  if (direction === 'out') {
+    const sel = document.getElementById('dTxHedef');
+    sel.innerHTML = '<option value="">Yükleniyor…</option>';
+    const liste = await depoHedefleriYukle();
+    sel.innerHTML = liste.length
+      ? '<option value="">— Saha seçin —</option>' + liste.map(s => `<option value="${s.id}">${escHtml(s.name)}</option>`).join('')
+      : '<option value="">Depo modülü açık başka saha yok</option>';
+  }
+}
+
+function depoTxTurSec(tur) {
+  depoTx.tur = tur;
+  const out = depoTx.yon === 'out', transfer = out && tur === 'transfer';
+  document.querySelectorAll('#depoTxTurKutu button').forEach(b => b.classList.toggle('active', b.dataset.tur === tur));
+  document.getElementById('depoTxHedefKutu').style.display = transfer ? '' : 'none';
+  const opsiyonel = ' <span style="color:var(--muted);font-weight:400">(opsiyonel)</span>';
+  document.getElementById('dTxFisEtiket').innerHTML = !out ? 'Fiş / Fatura No *'
+    : (transfer ? 'İrsaliye / Belge No' : 'Belge No') + opsiyonel;
+  document.getElementById('dTxReceiptNo').placeholder = !out ? 'ör. F-2024-001, FİŞ-452…' : (transfer ? 'Sevk irsaliyesi no…' : 'Çıkış fişi no…');
+  document.getElementById('dTxFotoEtiket').innerHTML = (out ? 'Belge Fotoğrafı' : 'Fiş / Fatura Fotoğrafı') + opsiyonel;
+  document.getElementById('dTxNotEtiket').innerHTML = out ? 'Açıklama' + opsiyonel : 'Not' + opsiyonel;
+  document.getElementById('dTxNotes').placeholder = transfer ? 'Neden gönderildi, taşıyan araç / plaka…'
+    : out ? 'Kime verildi, nerede / ne için kullanıldı…' : 'Tedarikçi, teslim eden…';
+  document.getElementById('depoTxSubmitBtn').textContent = !out ? '+ Giriş Kaydet' : transfer ? 'Sahaya Gönder' : '− Çıkış Kaydet';
 }
 
 async function submitDepoTx() {
+  const it = depoKalemi(depoTx.item);
+  if (!it) return;
   const qty       = parseFloat(document.getElementById('dTxQty').value);
   const receiptNo = document.getElementById('dTxReceiptNo').value.trim();
+  const out = depoTx.yon === 'out', transfer = out && depoTx.tur === 'transfer';
   if (!qty || qty <= 0) { toast('Miktar gerekli', 'error'); return; }
-  if (!receiptNo)        { toast('Fiş / Fatura No zorunludur', 'error'); return; }
+  if (!out && !receiptNo) { toast('Fiş / Fatura No zorunludur', 'error'); return; }
+  let hedef = null, hedefAd = '';
+  if (transfer) {
+    hedef = parseInt(document.getElementById('dTxHedef').value, 10);
+    if (!hedef) { toast('Gönderilecek sahayı seçin', 'error'); return; }
+    hedefAd = ((depoHedefler || []).find(s => s.id === hedef) || {}).name || 'seçilen saha';
+  }
+  if (out && qty > (it.stock || 0) + 1e-9 &&
+      !confirm(`Stokta ${depoSayi(it.stock)} ${it.unit} görünüyor, ${depoSayi(qty)} ${it.unit} çıkış yapılacak.\nYine de kaydedilsin mi?`)) return;
+  if (transfer &&
+      !confirm(`${depoSayi(qty)} ${it.unit} ${it.name}\n${S.site.name} → ${hedefAd}\n\nKarşı sahanın deposuna giriş olarak işlenecek. Gönderilsin mi?`)) return;
 
   const fd = new FormData();
   fd.append('quantity',   qty);
-  fd.append('direction',  depoTxDirection);
-  fd.append('date',       document.getElementById('dTxDate').value);
+  fd.append('direction',  depoTx.yon);
+  fd.append('date',       document.getElementById('dTxDate').value || depoBugun());
   fd.append('receipt_no', receiptNo);
   fd.append('notes',      document.getElementById('dTxNotes').value.trim());
+  if (transfer) fd.append('hedef_site_id', hedef);
   const photoFile = document.getElementById('dTxReceiptPhoto').files[0];
   if (photoFile) fd.append('receipt_photo', photoFile);
 
-  const res = await fetch(`/api/sites/${S.site.id}/depo/items/${depoTxItemId}/transaction`, {
-    method: 'POST', body: fd
-  });
-  const json = await res.json();
-  if (!json.ok) { toast(json.error || 'Hata oluştu', 'error'); return; }
+  const btn = document.getElementById('depoTxSubmitBtn');
+  btn.disabled = true;
+  let res;
+  try { res = await apiUpload(`/api/sites/${S.site.id}/depo/items/${depoTx.item}/transaction`, fd); }
+  catch (e) { res = { error: 'Kaydedilemedi' }; }
+  finally { btn.disabled = false; }
+  if (!res || res.error || res.ok === false) { toast((res && res.error) || 'Hata oluştu', 'error'); return; }
 
   closeModal('modalDepoTx');
   S.depo = await api('GET', `/api/sites/${S.site.id}/depo`);
   renderDepoTab();
+  if (res._queued) toast('<i class="ph ph-cloud-arrow-up"></i> Çevrimdışı: kuyruğa alındı, bağlantı gelince gönderilecek');
+  else toast(`<i class="ph ph-check"></i> ${transfer ? `${escHtml(hedefAd)} sahasına gönderildi` : 'Kaydedildi'}`);
 }
 
-async function openDepoHistory(iid, name) {
-  document.getElementById('depoHistTitle').textContent = name.trim() + ' — Hareketler';
+function depoFotoLinki(r) {
+  return r.has_photo ? `<a href="/api/sites/${S.site.id}/depo/transactions/${r.id}/photo" target="_blank" download
+    class="depo-hist-foto"><i class="ph ph-image"></i> Fotoğraf</a>` : '';
+}
+
+async function openDepoHistory(iid) {
+  const it = depoKalemi(iid);
+  document.getElementById('depoHistTitle').textContent = (it ? it.name : 'Malzeme') + ' — Hareketler';
   document.getElementById('depoHistList').innerHTML = '<p style="color:var(--muted);padding:16px 0">Yükleniyor…</p>';
   openModal('modalDepoHistory');
   const rows = await api('GET', `/api/sites/${S.site.id}/depo/items/${iid}/history`);
-  if (!rows.length) {
-    document.getElementById('depoHistList').innerHTML = '<p style="color:var(--muted);padding:16px 0;text-align:center">Henüz hareket yok.</p>';
-    return;
-  }
-  const html = rows.map(r => {
-    const isIn  = r.quantity > 0;
-    const qty   = Math.abs(r.quantity);
-    const sign  = isIn ? '+' : '−';
-    const cls   = isIn ? 'in' : 'out';
-    const notes = r.notes ? `<span style="color:var(--muted);font-size:0.75rem"> · ${r.notes}</span>` : '';
-    const receipt = r.receipt_no
-      ? `<span style="font-size:0.75rem;color:var(--text2);margin-top:2px;display:block">
-           <i class="ph ph-receipt"></i> ${r.receipt_no}
-           ${r.has_photo ? `<a href="/api/sites/${S.site.id}/depo/transactions/${r.id}/photo"
-               target="_blank" download
-               style="margin-left:8px;color:var(--accent);font-size:0.72rem">
-               <i class="ph ph-image"></i> Fotoğrafı İndir</a>` : ''}
-         </span>` : '';
+  const el = document.getElementById('depoHistList');
+  if (!Array.isArray(rows)) { el.innerHTML = '<p style="color:var(--danger);padding:16px 0">Hareketler alınamadı.</p>'; return; }
+  if (!rows.length) { el.innerHTML = '<p style="color:var(--muted);padding:16px 0;text-align:center">Henüz hareket yok.</p>'; return; }
+  const sil = userCan('depo', 'edit');
+  el.innerHTML = rows.map(r => {
+    const isIn = r.quantity > 0, qty = Math.abs(r.quantity);
+    let ikon, cls = '', baslik;
+    if (r.tur === 'sevkiyat') {
+      ikon = 'ph-truck'; cls = 'sevk';
+      baslik = 'Sevkiyat' + (r.receipt_no ? ` · İrsaliye ${escHtml(r.receipt_no)}` : '') + (r.plate ? ` · ${escHtml(r.plate)}` : '');
+    } else if (r.tur === 'transfer') {
+      ikon = isIn ? 'ph-arrow-down-left' : 'ph-arrow-up-right'; cls = 'tr';
+      baslik = isIn ? `${escHtml(r.karsi_site || 'Başka saha')} sahasından geldi` : `${escHtml(r.karsi_site || 'Başka saha')} sahasına gönderildi`;
+    } else {
+      ikon = isIn ? 'ph-arrow-down' : 'ph-arrow-up';
+      baslik = isIn ? 'Giriş' : 'Çıkış';
+    }
+    const meta = [fmtDate(r.date), r.kullanici ? escHtml(r.kullanici) : '',
+                  r.tur !== 'sevkiyat' && r.receipt_no ? `<i class="ph ph-receipt"></i> ${escHtml(r.receipt_no)}` : '']
+      .filter(Boolean).join(' · ');
     return `
       <div class="depo-hist-row">
-        <div style="flex:1">
-          <span style="font-size:0.78rem;color:var(--text2)">${r.date}</span>${notes}
-          ${receipt}
+        <div class="depo-hist-ikon ${cls}"><i class="ph ${ikon}"></i></div>
+        <div style="flex:1;min-width:0">
+          <div style="color:var(--text);font-weight:600">${baslik}</div>
+          <span class="depo-hist-meta">${meta} ${depoFotoLinki(r)}</span>
+          ${r.notes ? `<span class="depo-hist-not">${escHtml(r.notes)}</span>` : ''}
         </div>
-        <div class="depo-hist-qty ${cls}">${sign}${fmt(qty,0)}</div>
+        <div class="depo-hist-qty ${isIn ? 'in' : 'out'}">${isIn ? '+' : '−'}${depoSayi(qty)}</div>
+        ${sil && r.tur !== 'sevkiyat' ? `<button class="depo-hist-sil" title="Hareketi sil" onclick="depoHareketSil(${r.id}, ${r.tur === 'transfer'}, ${iid})"><i class="ph ph-trash"></i></button>` : ''}
       </div>`;
   }).join('');
-  document.getElementById('depoHistList').innerHTML = html;
+}
+
+async function openDepoTransferler() {
+  document.getElementById('depoHistTitle').textContent = 'Sahalar arası transferler';
+  const el = document.getElementById('depoHistList');
+  el.innerHTML = '<p style="color:var(--muted);padding:16px 0">Yükleniyor…</p>';
+  openModal('modalDepoHistory');
+  const rows = await api('GET', `/api/sites/${S.site.id}/depo/transferler`);
+  if (!Array.isArray(rows)) { el.innerHTML = '<p style="color:var(--danger);padding:16px 0">Transferler alınamadı.</p>'; return; }
+  if (!rows.length) {
+    el.innerHTML = `<p style="color:var(--muted);padding:16px 0;text-align:center">Henüz transfer yok.<br>
+      <span style="font-size:0.78rem">Bir malzemede <b>− Çıkış</b> → <b>Başka sahaya gönder</b> ile yapılır.</span></p>`;
+    return;
+  }
+  const giden = rows.filter(r => r.quantity < 0).length, gelen = rows.length - giden;
+  const sil = userCan('depo', 'edit');
+  el.innerHTML = `<div class="depo-hist-ozet">Gönderilen <b>${giden}</b> · Gelen <b>${gelen}</b></div>` + rows.map(r => {
+    const isIn = r.quantity > 0;
+    const meta = [fmtDate(r.date), `${isIn ? '←' : '→'} ${escHtml(r.karsi_site || 'Başka saha')}`,
+                  r.kullanici ? escHtml(r.kullanici) : '',
+                  r.receipt_no ? `<i class="ph ph-receipt"></i> ${escHtml(r.receipt_no)}` : ''].filter(Boolean).join(' · ');
+    return `
+      <div class="depo-hist-row">
+        <div class="depo-hist-ikon tr"><i class="ph ${isIn ? 'ph-arrow-down-left' : 'ph-arrow-up-right'}"></i></div>
+        <div style="flex:1;min-width:0">
+          <div style="color:var(--text);font-weight:600">${escHtml(r.ad || '')}${r.kod ? ` <span class="part-code">${escHtml(r.kod)}</span>` : ''}</div>
+          <span class="depo-hist-meta">${meta}</span>
+          ${r.notes ? `<span class="depo-hist-not">${escHtml(r.notes)}</span>` : ''}
+        </div>
+        <div class="depo-hist-qty ${isIn ? 'in' : 'out'}">${isIn ? '+' : '−'}${depoSayi(Math.abs(r.quantity))}<span class="depo-yok" style="font-size:0.7rem;font-weight:500"> ${escHtml(r.birim || '')}</span></div>
+        ${sil ? `<button class="depo-hist-sil" title="Transferi sil" onclick="depoHareketSil(${r.id}, true, null)"><i class="ph ph-trash"></i></button>` : ''}
+      </div>`;
+  }).join('');
+}
+
+async function depoHareketSil(tid, transfer, iid) {
+  if (!confirm(transfer
+      ? 'Bu transfer iki sahanın deposundan da silinecek. Emin misiniz?'
+      : 'Bu hareket silinecek ve stok buna göre düzelecek. Emin misiniz?')) return;
+  const res = await api('DELETE', `/api/sites/${S.site.id}/depo/transactions/${tid}`);
+  if (!res || res.error) { toast((res && res.error) || 'Silinemedi', 'error'); return; }
+  S.depo = await api('GET', `/api/sites/${S.site.id}/depo`);
+  renderDepoTab();
+  if (iid == null) openDepoTransferler(); else openDepoHistory(iid);
+  toast('<i class="ph ph-check"></i> Silindi');
 }
 
 // ── TAB: MUHASEBE ─────────────────────────────────────────────────────
@@ -11123,6 +11404,32 @@ function harfUret(i) {
 
 function bolgeIcinde(b, x, y) { return x >= b.x && x < b.x + b.w && y >= b.y && y < b.y + b.h; }
 
+// Hücreyi içeren blok (iç içe bloklarda en küçüğü)
+function haritaBlokBul(bolgeler, x, y) {
+  let en = null;
+  bolgeler.forEach(b => { if (b.tur === 'blok' && bolgeIcinde(b, x, y) && (!en || b.w * b.h < en.w * en.h)) en = b; });
+  return en;
+}
+
+// Sıra numarası düzenden türetilir: her blokta 1'den başlar, blok içinde
+// soldan sağa her dolu sütun bir sıradır. Aynı sütundaki trackerlar farklı
+// section'da olsa da aynı sırayı paylaşır (sahadaki "sıra" budur). Blok
+// dışındaki trackerlar kendi aralarında numaralanır. Sunucudaki
+// harita_sira_numaralari ile aynı kural.
+function haritaSiraNumarala(bolgeler, trackerlar) {
+  const sutunlar = new Map(), grup = new Map();
+  trackerlar.forEach(t => {
+    const b = haritaBlokBul(bolgeler, t.gx, t.gy);
+    const a = b ? 'b' + b.id : '_';
+    grup.set(t, a);
+    if (!sutunlar.has(a)) sutunlar.set(a, new Set());
+    sutunlar.get(a).add(t.gx);
+  });
+  const sira = new Map();
+  sutunlar.forEach((set, a) => [...set].sort((x, y) => x - y).forEach((gx, i) => sira.set(a + '|' + gx, i + 1)));
+  trackerlar.forEach(t => { t.no = String(sira.get(grup.get(t) + '|' + t.gx)); });
+}
+
 function hucreDikdortgeni(c) {
   return { x: Math.min(c.x0, c.x1), y: Math.min(c.y0, c.y1),
            w: Math.abs(c.x1 - c.x0) + 1, h: Math.abs(c.y1 - c.y0) + 1 };
@@ -11368,14 +11675,78 @@ function haritaBolgeCiz(ctx, g, bolgeler, seciliId) {
     ctx.strokeStyle = secili ? '#ffffff' : (blok ? 'rgba(245,158,11,0.85)' : 'rgba(56,189,248,0.8)');
     ctx.strokeRect(Math.round(s.x) + 0.5, Math.round(s.y) + 0.5, Math.round(w), Math.round(h));
     ctx.setLineDash([]);
-    const fs = Math.max(10, Math.min(14, o * 0.6));
-    ctx.font = `700 ${fs}px Inter, sans-serif`;
-    ctx.fillStyle = blok ? '#fbbf24' : '#7dd3fc';
-    ctx.textAlign = 'left';
-    // Blok adı üst kenarın üstünde, section adı alt kenarın altında
-    // (tracker numaraları section'ın üst kenarı boyunca yazılıyor)
-    if (blok) { ctx.textBaseline = 'bottom'; ctx.fillText(b.ad, s.x + 2, s.y - 3); }
-    else { ctx.textBaseline = 'top'; ctx.fillText(b.ad, s.x + 2, s.y + h + 3); }
+  });
+}
+
+// Bölge adlarının yeri (hücre birimi). Blok adı üst kenarın üstüne, section
+// adı alt kenarın altına yazılır; o yer kolon, tracker numarası, satır harfi
+// ya da başka bir bölgenin adıyla çakışıyorsa önce bir satır öteye, sonra
+// kenar boyunca sağa, en son iç köşeye alınır. Blok ile section'ın köşesi
+// çakıştığında adlar üst üste binmiyordu değil, binerdi — bu yüzden var.
+// Yalnızca ölçek eşiği ya da düzen değişince yeniden hesaplanır.
+function haritaEtiketYerleri(ctx, g, bolgeler, trackerlar, ayak, surum) {
+  const o = g.olcek, fs = Math.max(10, Math.min(14, o * 0.6));
+  ctx.font = `700 ${fs}px Inter, sans-serif`;
+  const olcu = bolgeler.map(b => [Math.max(1, Math.ceil((ctx.measureText(b.ad || '').width + 6) / o)),
+                                  Math.max(1, Math.ceil((fs + 4) / o))]);
+  const noVar = o >= 9, harfVar = o >= 11;
+  const anahtar = `${surum}|${noVar}${harfVar}|${olcu.map(x => x.join('x')).join(',')}|` +
+    bolgeler.map(b => `${b.id}:${b.tur}:${b.x},${b.y},${b.w},${b.h}`).join(';');
+  const onb = haritaEtiketYerleri._onb;
+  if (onb && onb.anahtar === anahtar) return onb.yerler;
+
+  const dolu = new Set();
+  trackerlar.forEach(t => {
+    const n = ayak(t);
+    for (let i = 0; i < n; i++) dolu.add(hKey(t.gx, t.gy + i));
+    if (noVar) dolu.add(hKey(t.gx, t.gy - 1));
+  });
+  if (harfVar) {
+    const sectionVar = bolgeler.some(b => b.tur === 'section');
+    bolgeler.forEach(b => {
+      if (sectionVar && b.tur !== 'section') return;
+      for (let i = 0; i < b.h; i++) dolu.add(hKey(b.x - 1, b.y + i));
+    });
+  }
+  const bos = (x, y, w, h) => {
+    for (let i = 0; i < w; i++) for (let j = 0; j < h; j++) if (dolu.has(hKey(x + i, y + j))) return false;
+    return true;
+  };
+  const yerler = new Map();
+  bolgeler.map((b, i) => [b, olcu[i]])
+    .sort((a, b) => (a[0].tur === 'blok' ? 0 : 1) - (b[0].tur === 'blok' ? 0 : 1))
+    .forEach(([b, [w, h]]) => {
+      const ust = k => ({ x: b.x, y: b.y - h - k, hiza: 'alt' });      // üst kenarın üstü
+      const alt = k => ({ x: b.x, y: b.y + b.h + k, hiza: 'ust' });    // alt kenarın altı
+      const ic = [{ x: b.x, y: b.y, hiza: 'ust' }, { x: b.x, y: b.y + b.h - h, hiza: 'alt' }];
+      const tara = yer => { const l = []; for (let dx = 1; dx <= Math.min(80, b.w - w); dx++) l.push({ ...yer, x: b.x + dx }); return l; };
+      // Sıra önemli. Blok: üst kenarın dışı (sol köşe, sonra kenar boyunca).
+      // Section: alt kenarın dışı, sonra iç sol köşe (kısa trackerların
+      // bıraktığı boşluk), sonra üst kenar; en son bir satır daha dışarısı.
+      const aday = b.tur === 'blok'
+        ? [ust(0), ust(1), alt(0), ...tara(ust(0)), ...tara(ust(1)), ...tara(alt(0)), ...ic, ...tara(ic[0]), alt(1), ust(2)]
+        : [alt(0), ...tara(alt(0)), ...ic, ...tara(ic[0]), ust(0), ...tara(ust(0)), alt(1), ust(1), ...tara(alt(1)), ...tara(ust(1))];
+      const yer = aday.find(a => bos(a.x, a.y, w, h)) || (b.tur === 'blok' ? ust(noVar ? 1 : 0) : alt(0));
+      yer.w = w; yer.h = h;
+      for (let i = 0; i < w; i++) for (let j = 0; j < h; j++) dolu.add(hKey(yer.x + i, yer.y + j));
+      yerler.set(b.id, yer);
+    });
+  haritaEtiketYerleri._onb = { anahtar, yerler };
+  return yerler;
+}
+
+function haritaBolgeAdlariCiz(ctx, g, bolgeler, yerler) {
+  const o = g.olcek, fs = Math.max(10, Math.min(14, o * 0.6));
+  ctx.font = `700 ${fs}px Inter, sans-serif`;
+  ctx.textAlign = 'left';
+  bolgeler.forEach(b => {
+    const y = yerler.get(b.id);
+    if (!y) return;
+    const sx = y.x * o + g.ox + 2, sy0 = y.y * o + g.oy, sy1 = (y.y + y.h) * o + g.oy;
+    if (sx > g.gen || sy0 > g.yuk || sy1 < 0 || sx + y.w * o < 0) return;
+    ctx.fillStyle = b.tur === 'blok' ? '#fbbf24' : '#7dd3fc';
+    if (y.hiza === 'alt') { ctx.textBaseline = 'bottom'; ctx.fillText(b.ad, sx, sy1 - 3); }
+    else { ctx.textBaseline = 'top'; ctx.fillText(b.ad, sx, sy0 + 3); }
   });
 }
 
@@ -11429,6 +11800,9 @@ function haritaVeriyeIsle(veri, ids, degisim, gonderilmedi) {
 }
 
 function haritaIndeksKur(V) {
+  // Eski önbellekteki veri de aynı kuralla numaralansın
+  haritaSiraNumarala(V.bolgeler, V.trackerlar);
+  V._surum = (V._surum || 0) + 1;
   const hucre = new Map(), etiket = new Map(), kolonById = new Map();
   let sinir = null;
   const genislet = (x0, y0, x1, y1) => {
@@ -11641,6 +12015,8 @@ function haritaSahaCiz(ctx, g) {
   }
   gorunen.forEach(t => haritaNoCiz(ctx, g, t.no, t.gx, t.gy));
   haritaSatirHarfleriCiz(ctx, g, V.bolgeler);
+  haritaBolgeAdlariCiz(ctx, g, V.bolgeler,
+    haritaEtiketYerleri(ctx, g, V.bolgeler, V.trackerlar, t => t._n || 0, 's' + V._surum));
   if (o >= 34) {
     ctx.font = `700 ${Math.min(14, o * 0.34)}px 'Space Grotesk', Inter, sans-serif`;
     ctx.textAlign = 'center';
@@ -12042,6 +12418,8 @@ function hedAnlikGoruntu() {
 function hedDegisti() { return !!HED && hedAnlikGoruntu() !== HED.kayitli; }
 
 function hedIndeks() {
+  haritaSiraNumarala(HED.bolgeler, HED.trackerlar);
+  HED._surum = (HED._surum || 0) + 1;
   HED.tipMap = new Map(HED.tipler.map(t => [t.id, t]));
   HED.trMap = new Map(HED.trackerlar.map(t => [t.id, t]));
   HED.dolu = new Map();
@@ -12148,10 +12526,6 @@ function hedAlandakiTrackerlar(r) {
   return HED.trackerlar.filter(t => t.gx >= r.x && t.gx < r.x + r.w && t.gy < r.y + r.h && t.gy + hedAyak(t) > r.y).map(t => t.id);
 }
 
-function hedSonrakiNo() {
-  return HED.trackerlar.reduce((m, t) => { const n = parseInt(t.no, 10); return Number.isFinite(n) && n > m ? n : m; }, 0) + 1;
-}
-
 function hedSiraKolonlari(bas, son) {
   const yon = son >= bas ? 1 : -1, adim = Math.max(1, HED.adim || 1), liste = [];
   for (let x = bas; yon > 0 ? x <= son : x >= son; x += yon * adim) liste.push(x);
@@ -12165,9 +12539,8 @@ function hedTrackerYerlestir(bas, son, gy) {
   hedSiraKolonlari(bas, son).forEach(x => (hedYerUygun(x, gy, tip.ayak) ? yerler : atlanan).push(x));
   if (!yerler.length) { haritaUyari(atlanan.length > 1 ? 'Seçilen yerlerin hepsi dolu' : 'Bu hücre dolu ya da harita sınırı dışında'); return; }
   hedDegistir(() => {
-    let no = hedSonrakiNo();
     yerler.sort((a, b) => a - b).forEach(x => {
-      HED.trackerlar.push({ id: 'y' + (++HED.sayac), tip_id: tip.id, no: String(no++), gx: x, gy });
+      HED.trackerlar.push({ id: 'y' + (++HED.sayac), tip_id: tip.id, no: '', gx: x, gy });
     });
   });
   if (atlanan.length) haritaUyari(`${atlanan.length} yer dolu olduğu için atlandı`);
@@ -12427,6 +12800,8 @@ function hedCiz(ctx, g) {
     numaralar.push([t.no, gx, gy]);
   });
   numaralar.forEach(([no, gx, gy]) => haritaNoCiz(ctx, g, no, gx, gy));
+  haritaBolgeAdlariCiz(ctx, g, bolgeler,
+    haritaEtiketYerleri(ctx, g, bolgeler, HED.trackerlar, hedAyak, 'e' + HED._surum));
 
   if (HED.hayalet && HED.arac === 'tracker') {
     const tip = HED.tipMap.get(HED.aktifTip);
@@ -12517,14 +12892,13 @@ function hedPanelCiz() {
     const kolon = liste.reduce((a, t) => a + hedAyak(t), 0);
     secHTML = `
       <div class="hed-satir" style="justify-content:space-between"><b style="color:var(--text)">${tek ? 'Tracker' : sayiTR(liste.length) + ' tracker'}</b><span class="hed-tip-n">${sayiTR(kolon)} kolon${tek ? ` · hücre ${tek.gx}, ${tek.gy}` : ''}</span></div>
-      ${tek ? `<div><label>Numara</label><input type="text" value="${escHtml(tek.no)}" maxlength="12" onchange="hedTrackerNo(${idJ(tek.id)}, this.value)"></div>` : ''}
+      ${tek ? `<div class="hed-not">Sıra no <b style="color:var(--text)">${escHtml(tek.no)}</b> — bloktaki sütununa göre otomatik verilir.</div>` : ''}
       <div><label>Tip</label><select onchange="hedSecimTipi(this.value)">
         ${ortakTip == null ? '<option value="">— karışık —</option>' : ''}
         ${HED.tipler.map(t => `<option value="${idJ(t.id)}"${t.id === ortakTip ? ' selected' : ''}>${escHtml(t.ad)} (${t.ayak} ayak)</option>`).join('')}
       </select></div>
       ${kilitli ? `<div class="hed-not" style="color:#fbbf24"><i class="ph ph-lock-simple"></i> ${kilitli} tracker'da işaretlenmiş kolon var — silinemez, ayak sayısı azaltılamaz. Taşınabilir.</div>` : ''}
       <div class="hed-satir">
-        <button class="btn-ghost btn-sm" onclick="hedNumarala()"><i class="ph ph-list-numbers"></i> Numarala</button>
         <button class="btn-danger btn-sm" onclick="hedSecimiSil()"><i class="ph ph-trash"></i> Sil</button>
       </div>`;
   } else if (HED.secB != null) {
@@ -12577,7 +12951,7 @@ function hedPanelCiz() {
         <div><span>Bölge</span><b>${HED.bolgeler.length}</b></div>
       </div>
       ${HED.bom && kolonToplam > HED.bom ? `<div class="hed-not" style="color:#fbbf24">Tanımlı kolon sayısı BOM'u ${sayiTR(kolonToplam - HED.bom)} aşıyor.</div>` : ''}
-      ${!HED.secT.size && HED.trackerlar.length ? `<button class="btn-ghost btn-sm" onclick="hedNumarala()" title="Her blokta yeniden başlar; section sırasıyla soldan sağa"><i class="ph ph-list-numbers"></i> Tümünü otomatik numarala</button>` : ''}
+      ${HED.trackerlar.length ? `<div class="hed-not"><i class="ph ph-list-numbers"></i> Sıra numaraları otomatik: her blokta 1'den başlar, soldan sağa artar; aynı sütundaki trackerlar (farklı section'da olsalar da) aynı numarayı alır.</div>` : ''}
     </div>`;
   document.getElementById('hedKirli').textContent = hedDegisti() ? '● Kaydedilmedi' : '';
 }
@@ -12633,11 +13007,6 @@ function hedTipSil(id) {
   hedPanelCiz();
 }
 
-function hedTrackerNo(id, deger) {
-  const t = HED.trMap.get(id);
-  if (t) hedDegistir(() => { t.no = String(deger).trim().slice(0, 12); });
-}
-
 function hedSecimTipi(deger) {
   if (!deger) return;
   const tipId = JSON.parse(deger), tip = HED.tipMap.get(tipId);
@@ -12648,34 +13017,6 @@ function hedSecimTipi(deger) {
   const cakisan = liste.filter(t => !hedYerUygun(t.gx, t.gy, tip.ayak, t.id));
   if (cakisan.length) { haritaUyari(`${cakisan.length} tracker bu tipte başka trackerla çakışıyor`); hedPanelCiz(); return; }
   hedDegistir(() => liste.forEach(t => { t.tip_id = tipId; }));
-}
-
-// Otomatik numara: her blokta baştan; blok içinde section sırası (soldan
-// sağa), section içinde soldan sağa. Çizimdeki 1–20 / 21–33 düzeni.
-function hedNumarala() {
-  const hedef = HED.secT.size ? HED.trackerlar.filter(t => HED.secT.has(t.id)) : HED.trackerlar.slice();
-  if (!hedef.length) return;
-  const cevap = prompt(`${hedef.length} tracker numaralanacak.\nBaşlangıç numarası (her blokta yeniden başlar):`, '1');
-  if (cevap === null) return;
-  const bas = parseInt(cevap, 10);
-  if (!Number.isFinite(bas)) { haritaUyari('Geçerli bir sayı girin'); return; }
-  const bloklar = HED.bolgeler.filter(b => b.tur === 'blok');
-  const sectionlar = HED.bolgeler.filter(b => b.tur === 'section').sort((a, b) => a.x - b.x || a.y - b.y);
-  const gruplar = new Map();
-  hedef.forEach(t => {
-    const blok = bloklar.find(b => bolgeIcinde(b, t.gx, t.gy));
-    const anahtar = blok ? blok.id : '_';
-    if (!gruplar.has(anahtar)) gruplar.set(anahtar, []);
-    gruplar.get(anahtar).push(t);
-  });
-  const secSira = t => { const i = sectionlar.findIndex(s => bolgeIcinde(s, t.gx, t.gy)); return i < 0 ? 1e9 : i; };
-  hedDegistir(() => {
-    gruplar.forEach(liste => {
-      liste.sort((a, b) => secSira(a) - secSira(b) || a.gx - b.gx || a.gy - b.gy);
-      liste.forEach((t, i) => { t.no = String(bas + i); });
-    });
-  });
-  toast(`<i class="ph ph-check"></i> ${hedef.length} tracker numaralandı${gruplar.size > 1 ? ` (${gruplar.size} grup)` : ''}`);
 }
 
 // ── Bölge modalı ──

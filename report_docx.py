@@ -875,11 +875,27 @@ def _render_muhasebe(doc, conn, sid, date):
                 total_row=['TOPLAM', '', f"{_fmt(total, 2)} ₺"])
 
 
+def _fmt_miktar(v):
+    """Tam sayıda ondalık yok; kesirde Türkçe biçim (1.243,5). _fmt(v, 1)
+    binlik ve ondalığı ikisini de noktayla yazıyordu: '1.243.0'."""
+    v = float(v or 0)
+    if abs(v - round(v)) < 1e-9:
+        return _fmt(v, 0)
+    return f"{v:,.3f}".rstrip('0').rstrip('.').replace(',', ' ').replace('.', ',').replace(' ', '.')
+
+
 def _render_depo(doc, conn, sid, date):
+    # Sevkiyatla gelenler Sevkiyat bölümünde; burada depo hareketleri
+    # (giriş, çıkış, transfer). Kalan stok o günün sonundaki stoktur ve
+    # sevkiyat kalemlerinde sevkiyatla geleni de içerir.
     rows = conn.execute(
-        '''SELECT di.id AS item_id, di.name, di.unit, dt.quantity, dt.receipt_no
+        '''SELECT di.id AS item_id, COALESCE(b.material_name, di.name) AS name,
+                  COALESCE(b.unit, di.unit) AS unit, b.id AS bom_id,
+                  dt.quantity, dt.receipt_no, dt.notes, dt.karsi_site_id, s.name AS karsi
            FROM depo_transactions dt JOIN depo_items di ON di.id=dt.item_id
-           WHERE dt.site_id=? AND dt.date=? ORDER BY di.name, dt.id''', (sid, date)
+           LEFT JOIN bom_items b ON b.id=di.bom_item_id AND b.site_id=di.site_id
+           LEFT JOIN sites s ON s.id=dt.karsi_site_id
+           WHERE dt.site_id=? AND dt.date=? ORDER BY name, dt.id''', (sid, date)
     ).fetchall()
     if not rows:
         _none(doc, 'Bu tarihte depo hareketi yok.')
@@ -887,18 +903,29 @@ def _render_depo(doc, conn, sid, date):
     body = []
     for r in rows:
         q = r['quantity'] or 0
-        giris = _fmt(q, 1) if q > 0 else '—'
-        cikis = _fmt(abs(q), 1) if q < 0 else '—'
+        giris = _fmt_miktar(q) if q > 0 else '—'
+        cikis = _fmt_miktar(abs(q)) if q < 0 else '—'
         stock = conn.execute(
-            'SELECT COALESCE(SUM(quantity),0) s FROM depo_transactions WHERE item_id=?',
-            (r['item_id'],)
+            'SELECT COALESCE(SUM(quantity),0) s FROM depo_transactions WHERE item_id=? AND date<=?',
+            (r['item_id'], date)
         ).fetchone()['s']
+        if r['bom_id']:
+            stock += conn.execute(
+                'SELECT COALESCE(SUM(quantity),0) s FROM shipments WHERE bom_item_id=? AND date<=?',
+                (r['bom_id'], date)).fetchone()['s']
         unit = r['unit'] or ''
+        aciklama = []
+        if r['karsi_site_id']:
+            aciklama.append(f"{'→' if q < 0 else '←'} {r['karsi'] or 'Başka saha'} (transfer)")
+        if r['notes']:
+            aciklama.append(r['notes'])
+        if r['receipt_no']:
+            aciklama.append(f"Fiş: {r['receipt_no']}")
         body.append([r['name'], f"{giris} {unit}".strip() if giris != '—' else '—',
                      f"{cikis} {unit}".strip() if cikis != '—' else '—',
-                     r['receipt_no'] or '—', f"{_fmt(stock, 1)} {unit}".strip()])
-    _data_table(doc, ['Malzeme', 'Giriş', 'Çıkış', 'Fiş/Fatura No', 'Kalan Stok'],
-                body, [50, 28, 28, 40, 30],
+                     ' · '.join(aciklama) or '—', f"{_fmt_miktar(stock)} {unit}".strip()])
+    _data_table(doc, ['Malzeme', 'Giriş', 'Çıkış', 'Açıklama / Fiş No', 'Kalan Stok'],
+                body, [46, 24, 24, 52, 30],
                 aligns=[None, WD_ALIGN_PARAGRAPH.RIGHT, WD_ALIGN_PARAGRAPH.RIGHT, None, WD_ALIGN_PARAGRAPH.RIGHT])
 
 
@@ -1055,6 +1082,44 @@ def _harita_satir_etiketi(bolgeler, x, y, yedek):
     return liste[i] if i < len(liste) and liste[i] else _harita_harf(i)
 
 
+def _harita_blok_bul(bolgeler, x, y):
+    en = None
+    for b in bolgeler:
+        if (b['tur'] == 'blok' and b['x'] <= x < b['x'] + b['w'] and b['y'] <= y < b['y'] + b['h']
+                and (en is None or b['w'] * b['h'] < en['w'] * en['h'])):
+            en = b
+    return en
+
+
+def harita_sira_numaralari(bolgeler, trackerlar):
+    """{tracker_id: 'n'} — sıra numarası düzenden türetilir.
+
+    Her blokta 1'den başlar; blok içinde soldan sağa her dolu sütun bir
+    sıradır. Aynı sütundaki trackerlar farklı section'da olsa da aynı sırayı
+    paylaşır. Blok dışındakiler kendi aralarında numaralanır. Arayüzdeki
+    haritaSiraNumarala ile aynı kural.
+    """
+    grup, sutunlar = {}, {}
+    for t in trackerlar:
+        b = _harita_blok_bul(bolgeler, t['gx'], t['gy'])
+        a = b['id'] if b else None
+        grup[t['id']] = a
+        sutunlar.setdefault(a, set()).add(t['gx'])
+    sira = {}
+    for a, kume in sutunlar.items():
+        for i, gx in enumerate(sorted(kume)):
+            sira[(a, gx)] = str(i + 1)
+    return {t['id']: sira[(grup[t['id']], t['gx'])] for t in trackerlar}
+
+
+def harita_bolge_adi(bolgeler, x, y):
+    """Hücrenin 'Blok · Section' adı — sıra numarası blokta yeniden başladığı
+    için kolon kimliği bloksuz belirsizdir."""
+    icinde = [b for b in bolgeler if b['x'] <= x < b['x'] + b['w'] and b['y'] <= y < b['y'] + b['h']]
+    icinde.sort(key=lambda b: (0 if b['tur'] == 'blok' else 1, b['w'] * b['h']))
+    return ' · '.join(b['ad'] for b in icinde) or '—'
+
+
 def harita_gun_ozeti(conn, sid, date):
     """(bolgeler, trackerlar, T, B, acik_revizeler)
 
@@ -1070,6 +1135,9 @@ def harita_gun_ozeti(conn, sid, date):
         kmap.setdefault(k['tracker_id'], []).append(dict(k))
     for t in trackerlar:
         t['kolonlar'] = kmap.get(t['id'], [])
+    numara = harita_sira_numaralari(bolgeler, trackerlar)
+    for t in trackerlar:
+        t['no'] = numara[t['id']]
 
     T = {d: 0 for d in HARITA_SIRA}
     T.update(toplam=0, toplam_revize=0, revize_gormus=0)
@@ -1113,8 +1181,7 @@ def harita_gun_ozeti(conn, sid, date):
             if k['durum'] != 'revize':
                 continue
             y = t['gy'] + k['sira']
-            bolge = next((b['ad'] for b in bolgeler
-                          if b['x'] <= t['gx'] < b['x'] + b['w'] and b['y'] <= y < b['y'] + b['h']), '—')
+            bolge = harita_bolge_adi(bolgeler, t['gx'], y)
             acik.append((f"{t['no'] or '?'}-{_harita_satir_etiketi(bolgeler, t['gx'], y, k['sira'])}",
                          bolge, k['revize_sayisi'] or 0, k['revize_notu'] or '—'))
     return bolgeler, trackerlar, T, {k: len(v) for k, v in B.items()}, acik
@@ -1136,6 +1203,64 @@ def _harita_kare(durum, px):
     return im.resize((max(4, px), max(4, px)), Image.LANCZOS)
 
 
+def _harita_bolge_font(H):
+    return _harita_font(max(14, H * 0.42))
+
+
+def _harita_etiket_yerleri(bolgeler, trackerlar, H):
+    """Bölge adlarının yeri (hücre birimi): {bolge_id: (x, y, w, h, hiza)}.
+
+    Blok adı üst kenarın üstüne, section adı alt kenarın altına; o yer kolon,
+    tracker numarası, satır harfi ya da başka bir adla çakışıyorsa bir satır
+    öteye, kenar boyunca sağa, en son iç köşeye alınır. Arayüzdeki
+    haritaEtiketYerleri ile aynı kural (blok ile section köşesi çakışınca
+    adlar üst üste biniyordu).
+    """
+    font = _harita_bolge_font(H)
+    no_var, harf_var = H >= 16, H >= 14
+    dolu = set()
+    for t in trackerlar:
+        for k in t['kolonlar']:
+            dolu.add((t['gx'], t['gy'] + k['sira']))
+        if no_var:
+            dolu.add((t['gx'], t['gy'] - 1))
+    if harf_var:
+        section_var = any(b['tur'] == 'section' for b in bolgeler)
+        for b in bolgeler:
+            if section_var and b['tur'] != 'section':
+                continue
+            for i in range(b['h']):
+                dolu.add((b['x'] - 1, b['y'] + i))
+
+    def bos(x, y, w, h):
+        return all((x + i, y + j) not in dolu for i in range(w) for j in range(h))
+
+    yerler = {}
+    for b in sorted(bolgeler, key=lambda b: 0 if b['tur'] == 'blok' else 1):
+        w = max(1, math.ceil((font.getlength(b['ad'] or '') + 8) / H))
+        h = max(1, math.ceil((font.size + 2) / H))
+        ust = lambda k: (b['x'], b['y'] - h - k, 'alt')           # noqa: E731
+        alt = lambda k: (b['x'], b['y'] + b['h'] + k, 'ust')      # noqa: E731
+        ic = [(b['x'], b['y'], 'ust'), (b['x'], b['y'] + b['h'] - h, 'alt')]
+
+        def tara(yer):
+            return [(b['x'] + dx, yer[1], yer[2]) for dx in range(1, min(80, b['w'] - w) + 1)]
+        if b['tur'] == 'blok':
+            aday = ([ust(0), ust(1), alt(0)] + tara(ust(0)) + tara(ust(1)) + tara(alt(0))
+                    + ic + tara(ic[0]) + [alt(1), ust(2)])
+            yedek = ust(1 if no_var else 0)
+        else:
+            aday = ([alt(0)] + tara(alt(0)) + ic + tara(ic[0]) + [ust(0)] + tara(ust(0))
+                    + [alt(1), ust(1)] + tara(alt(1)) + tara(ust(1)))
+            yedek = alt(0)
+        x, y, hiza = next((a for a in aday if bos(a[0], a[1], w, h)), yedek)
+        for i in range(w):
+            for j in range(h):
+                dolu.add((x + i, y + j))
+        yerler[b['id']] = (x, y, w, h, hiza)
+    return yerler
+
+
 def _harita_png(bolgeler, trackerlar, T):
     """Gün sonu durum haritası. Büyük sahada hücre küçülür, görsel sayfaya sığar."""
     if not trackerlar:
@@ -1144,8 +1269,25 @@ def _harita_png(bolgeler, trackerlar, T):
     y0 = min([b['y'] for b in bolgeler] + [t['gy'] for t in trackerlar]) - 1.3
     x1 = max([b['x'] + b['w'] for b in bolgeler] + [t['gx'] + 1 for t in trackerlar]) + 0.5
     y1 = max([b['y'] + b['h'] for b in bolgeler] + [t['gy'] + len(t['kolonlar']) for t in trackerlar]) + 1.1
+
+    def olcek(x0, y0, x1, y1):
+        return int(max(5, min(56, 2000 / max(1.0, x1 - x0), 2400 / max(1.0, y1 - y0))))
+
+    # Adların yeri hücre boyuna, hücre boyu da adlarla genişleyen sınıra bağlı:
+    # iki tur yeterli (ikinci turda hücre ancak küçülür).
+    H = olcek(x0, y0, x1, y1)
+    for _tur in range(2):
+        yerler = _harita_etiket_yerleri(bolgeler, trackerlar, H)
+        ex0 = min([x0] + [x - 0.2 for x, y, w, h, _ in yerler.values()])
+        ey0 = min([y0] + [y - 0.2 for x, y, w, h, _ in yerler.values()])
+        ex1 = max([x1] + [x + w + 0.2 for x, y, w, h, _ in yerler.values()])
+        ey1 = max([y1] + [y + h + 0.2 for x, y, w, h, _ in yerler.values()])
+        H2 = olcek(ex0, ey0, ex1, ey1)
+        if H2 >= H:
+            break
+        H = H2
+    x0, y0, x1, y1 = ex0, ey0, ex1, ey1
     genis, yuksek = max(1.0, x1 - x0), max(1.0, y1 - y0)
-    H = int(max(5, min(56, 2000 / genis, 2400 / yuksek)))
 
     lejant_satir, lejant_yuk = 44, 108
     W, Hh = int(genis * H), int(yuksek * H)
@@ -1162,13 +1304,12 @@ def _harita_png(bolgeler, trackerlar, T):
             d.line([0, Y(gy), W, Y(gy)], fill='#E5E7EB' if gy % 10 == 0 else '#F3F4F6',
                    width=2 if gy % 10 == 0 else 1)
 
+    section_var = any(b['tur'] == 'section' for b in bolgeler)
     for b in bolgeler:
         blok = b['tur'] == 'blok'
         d.rectangle([X(b['x']), Y(b['y']), X(b['x'] + b['w']), Y(b['y'] + b['h'])],
                     outline='#F59E0B' if blok else '#0EA5E9', width=4 if blok else 3)
-        d.text((X(b['x']) + 4, Y(b['y'] + b['h']) + 6), b['ad'] or '',
-               font=_harita_font(max(14, H * 0.42)), fill='#B45309' if blok else '#0369A1')
-        if H >= 14:
+        if H >= 14 and not (section_var and blok):
             for i in range(b['h']):
                 d.text((X(b['x']) - 6, Y(b['y'] + i + 0.5)),
                        _harita_satir_etiketi(bolgeler, b['x'], b['y'] + i, i),
@@ -1188,6 +1329,18 @@ def _harita_png(bolgeler, trackerlar, T):
                 cx, cy = px + H * 0.8, py + H * 0.2
                 d.ellipse([cx - nokta, cy - nokta, cx + nokta, cy + nokta],
                           fill='#EF4444', outline='white', width=2)
+
+    # Bölge adları en son: kolonların ve numaraların üstüne binmesin
+    font_bolge = _harita_bolge_font(H)
+    for b in bolgeler:
+        if b['id'] not in yerler:
+            continue
+        x, y, w, h, hiza = yerler[b['id']]
+        renk = '#B45309' if b['tur'] == 'blok' else '#0369A1'
+        if hiza == 'alt':
+            d.text((X(x) + 4, Y(y + h) - 5), b['ad'] or '', font=font_bolge, fill=renk, anchor='ld')
+        else:
+            d.text((X(x) + 4, Y(y) + 5), b['ad'] or '', font=font_bolge, fill=renk, anchor='la')
 
     # Lejant
     d.line([0, Hh + 6, W, Hh + 6], fill='#E5E7EB', width=2)

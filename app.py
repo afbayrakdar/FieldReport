@@ -1378,6 +1378,24 @@ def migrate_db():
         conn.execute("ALTER TABLE depo_transactions ADD COLUMN receipt_photo BLOB")
     if 'receipt_mime' not in depo_tx_cols:
         conn.execute("ALTER TABLE depo_transactions ADD COLUMN receipt_mime TEXT DEFAULT ''")
+    # Sahalar arası transfer: iki sahada birer satır, ortak transfer_id ile
+    # bağlı; karsi_site_id karşı taraftır (dolu = transfer).
+    if 'karsi_site_id' not in depo_tx_cols:
+        conn.execute("ALTER TABLE depo_transactions ADD COLUMN karsi_site_id INTEGER")
+    if 'transfer_id' not in depo_tx_cols:
+        conn.execute("ALTER TABLE depo_transactions ADD COLUMN transfer_id TEXT DEFAULT ''")
+    if 'kullanici' not in depo_tx_cols:
+        conn.execute("ALTER TABLE depo_transactions ADD COLUMN kullanici TEXT DEFAULT ''")
+    conn.execute("CREATE INDEX IF NOT EXISTS ix_depo_tx_transfer ON depo_transactions(transfer_id) "
+                 "WHERE transfer_id IS NOT NULL AND transfer_id != ''")
+    # Sevkiyat (BOM) kalemine bağlı depo kalemi. Sevkiyatla gelen miktar
+    # depoya kopyalanmaz, stokta shipments tablosundan okunur.
+    depo_item_cols = [r[1] for r in conn.execute("PRAGMA table_info(depo_items)").fetchall()]
+    if 'bom_item_id' not in depo_item_cols:
+        conn.execute("ALTER TABLE depo_items ADD COLUMN bom_item_id INTEGER")
+    if 'part_code' not in depo_item_cols:
+        conn.execute("ALTER TABLE depo_items ADD COLUMN part_code TEXT DEFAULT ''")
+    conn.execute("CREATE INDEX IF NOT EXISTS ix_depo_items_bom ON depo_items(site_id, bom_item_id)")
 
     # Saha sistem tipi (fixed / tracker)
     site_cols2 = [r[1] for r in conn.execute("PRAGMA table_info(sites)").fetchall()]
@@ -6390,23 +6408,125 @@ def delete_tutanak_attachment(sid, aid):
     return jsonify({'ok': True})
 
 # ─── DEPO ──────────────────────────────────────────────────────────────
+# Stok = sevkiyatla gelen (sevkiyat kalemleri için, shipments'tan canlı) +
+# depo hareketleri (giriş +, çıkış −, transfer ±). Sevkiyat depoya
+# kopyalanmaz: sevkiyat düzeltilince ya da silinince depo kendiliğinden
+# doğru kalır, geçmiş sevkiyatlar da ek işlem olmadan görünür.
+
+_BIRIM_ES = {'metre': 'm', 'mt': 'm', 'mtr': 'm', 'adet': 'adet', 'ad': 'adet', 'pcs': 'adet'}
+
+
+def _depo_birim(b):
+    b = (b or '').strip().lower()
+    return _BIRIM_ES.get(b, b)
+
+
+def _depo_kod(k):
+    return (k or '').strip().upper()
+
+
+def _depo_sevkiyat_esitle(conn, sid):
+    """Her sevkiyat (BOM) kalemine bağlı bir depo kalemi olmasını sağlar.
+
+    Depo kalemi yalnız çıkış/transfer hareketlerini bağlamak için var.
+    BOM Excel'i yeniden yüklenince kalemlerin id'si değişir: eski bağlar
+    parça kodu (yoksa ad + birim) ile yenilerine taşınır; eşleşmeyen ve
+    hareketi olan kalem silinmez, 'Saha' kalemi olarak kalır.
+    """
+    bom = conn.execute('SELECT id, part_code, material_name, unit FROM bom_items WHERE site_id=?',
+                       (sid,)).fetchall()
+    bagli = conn.execute('SELECT id, bom_item_id, part_code, name, unit FROM depo_items '
+                         'WHERE site_id=? AND bom_item_id IS NOT NULL', (sid,)).fetchall()
+    bom_ids = {b['id'] for b in bom}
+    bagli_bom = {d['bom_item_id'] for d in bagli if d['bom_item_id'] in bom_ids}
+    eksik = [b for b in bom if b['id'] not in bagli_bom]
+    yetim = [d for d in bagli if d['bom_item_id'] not in bom_ids]
+    if not eksik and not yetim:
+        return False
+    eksik_kod, eksik_ad = {}, {}
+    for b in eksik:
+        if _depo_kod(b['part_code']):
+            eksik_kod.setdefault(_depo_kod(b['part_code']), b)
+        eksik_ad.setdefault((norm_tr(b['material_name']), _depo_birim(b['unit'])), b)
+    kullanilan = set()
+    for d in yetim:
+        hedef = eksik_kod.get(_depo_kod(d['part_code'])) if _depo_kod(d['part_code']) else None
+        if hedef is None or hedef['id'] in kullanilan:
+            hedef = eksik_ad.get((norm_tr(d['name']), _depo_birim(d['unit'])))
+        if hedef is not None and hedef['id'] not in kullanilan:
+            kullanilan.add(hedef['id'])
+            conn.execute('UPDATE depo_items SET bom_item_id=? WHERE id=?', (hedef['id'], d['id']))
+        elif conn.execute('SELECT 1 FROM depo_transactions WHERE item_id=? LIMIT 1', (d['id'],)).fetchone():
+            conn.execute("UPDATE depo_items SET bom_item_id=NULL, item_type='site' WHERE id=?", (d['id'],))
+        else:
+            conn.execute('DELETE FROM depo_items WHERE id=?', (d['id'],))
+    for b in eksik:
+        if b['id'] in kullanilan:
+            continue
+        conn.execute('INSERT INTO depo_items (site_id, name, unit, item_type, bom_item_id, part_code) '
+                     'VALUES (?,?,?,?,?,?)',
+                     (sid, b['material_name'], b['unit'] or 'adet', 'sevkiyat', b['id'], b['part_code'] or ''))
+    conn.commit()
+    return True
+
+
+def _depo_kalemleri(conn, sid, tarih=None):
+    """Depo kalemleri ve stokları. tarih verilirse o günün sonundaki stok."""
+    kosul, ek = ('', ()) if not tarih else (' AND date<=?', (tarih,))
+    items = conn.execute('''
+        SELECT d.id, d.site_id, d.name, d.unit, d.item_type, d.min_stock, d.created_at,
+               d.bom_item_id, d.part_code,
+               b.id AS b_id, b.material_name AS b_ad, b.unit AS b_birim, b.part_code AS b_kod,
+               b.category AS b_kategori, b.planned_qty AS b_plan
+        FROM depo_items d
+        LEFT JOIN bom_items b ON b.id = d.bom_item_id AND b.site_id = d.site_id
+        WHERE d.site_id=?
+        ORDER BY CASE d.item_type WHEN 'sevkiyat' THEN 0 WHEN 'site' THEN 1 ELSE 2 END,
+                 COALESCE(d.bom_item_id, 0), d.created_at, d.id''', (sid,)).fetchall()
+    hareket = {r['item_id']: r for r in conn.execute(f'''
+        SELECT item_id, SUM(quantity) AS toplam,
+               SUM(CASE WHEN quantity > 0 AND karsi_site_id IS NULL THEN quantity ELSE 0 END) AS giris,
+               SUM(CASE WHEN quantity < 0 AND karsi_site_id IS NULL THEN -quantity ELSE 0 END) AS cikis,
+               SUM(CASE WHEN quantity > 0 AND karsi_site_id IS NOT NULL THEN quantity ELSE 0 END) AS tr_giris,
+               SUM(CASE WHEN quantity < 0 AND karsi_site_id IS NOT NULL THEN -quantity ELSE 0 END) AS tr_cikis
+        FROM depo_transactions WHERE site_id=?{kosul} GROUP BY item_id''', (sid, *ek))}
+    sevk = {r['bom_item_id']: r['s'] or 0 for r in conn.execute(
+        f'SELECT bom_item_id, SUM(quantity) s FROM shipments WHERE site_id=?{kosul} GROUP BY bom_item_id',
+        (sid, *ek))}
+    sonuc = []
+    for it in items:
+        h = hareket.get(it['id'])
+        bagli = it['b_id'] is not None
+        gelen = sevk.get(it['b_id'], 0) if bagli else 0
+        d = {'id': it['id'], 'site_id': it['site_id'], 'min_stock': it['min_stock'] or 0,
+             'created_at': it['created_at'], 'bom_item_id': it['b_id'],
+             'kaynak': 'sevkiyat' if bagli else 'manuel',
+             'item_type': 'sevkiyat' if bagli else ('site' if it['item_type'] == 'sevkiyat' else it['item_type']),
+             'name': it['b_ad'] if bagli else it['name'],
+             'unit': (it['b_birim'] if bagli else it['unit']) or 'adet',
+             'part_code': (it['b_kod'] if bagli else it['part_code']) or '',
+             'category': (it['b_kategori'] or '') if bagli else '',
+             'planlanan': (it['b_plan'] or 0) if bagli else 0,
+             'sevk': round(gelen, 3),
+             'giris': round((h['giris'] or 0) if h else 0, 3),
+             'cikis': round((h['cikis'] or 0) if h else 0, 3),
+             'transfer_giris': round((h['tr_giris'] or 0) if h else 0, 3),
+             'transfer_cikis': round((h['tr_cikis'] or 0) if h else 0, 3)}
+        d['stock'] = round(gelen + ((h['toplam'] or 0) if h else 0), 3)
+        sonuc.append(d)
+    return sonuc
+
 
 @app.route('/api/sites/<int:sid>/depo', methods=['GET'])
 def get_depo(sid):
-    conn  = get_db()
-    items = conn.execute(
-        'SELECT * FROM depo_items WHERE site_id=? ORDER BY item_type, created_at', (sid,)
-    ).fetchall()
-    result = []
-    for it in items:
-        d = dict(it)
-        stock = conn.execute(
-            'SELECT COALESCE(SUM(quantity),0) as s FROM depo_transactions WHERE item_id=?', (it['id'],)
-        ).fetchone()['s']
-        d['stock'] = round(stock, 3)
-        result.append(d)
+    conn = get_db()
+    try:
+        _depo_sevkiyat_esitle(conn, sid)
+    except sqlite3.OperationalError:
+        conn.rollback()          # kilitliyse eşitleme sonraki açılışa kalsın, okuma sürsün
+    sonuc = _depo_kalemleri(conn, sid)
     conn.close()
-    return jsonify(result)
+    return jsonify(sonuc)
 
 @app.route('/api/sites/<int:sid>/depo/items', methods=['POST'])
 def add_depo_item(sid):
@@ -6423,21 +6543,64 @@ def add_depo_item(sid):
 @app.route('/api/sites/<int:sid>/depo/items/<int:iid>', methods=['DELETE'])
 def delete_depo_item(sid, iid):
     conn = get_db()
+    bagli = conn.execute(
+        'SELECT 1 FROM depo_items d JOIN bom_items b ON b.id=d.bom_item_id AND b.site_id=d.site_id '
+        'WHERE d.id=? AND d.site_id=?', (iid, sid)).fetchone()
+    if bagli:
+        conn.close()
+        return jsonify({'error': 'Sevkiyat kalemi depodan silinemez; BOM listesinden yönetilir'}), 400
     conn.execute('DELETE FROM depo_items WHERE id=? AND site_id=?', (iid, sid))
     conn.commit()
     conn.close()
     return jsonify({'ok': True})
 
+
+def _depo_transfer_kalemi(conn, kalem, hedef_sid):
+    """Transferin karşı sahadaki depo kalemi: önce parça kodu, sonra ad + birim;
+    yoksa oluşturulur. kalem: _depo_kalemleri satırı (kaynak sahada)."""
+    try:
+        _depo_sevkiyat_esitle(conn, hedef_sid)
+    except sqlite3.OperationalError:
+        conn.rollback()
+    adaylar = _depo_kalemleri(conn, hedef_sid)
+    kod = _depo_kod(kalem['part_code'])
+    if kod:
+        for a in adaylar:
+            if _depo_kod(a['part_code']) == kod:
+                return a['id']
+    ad, birim = norm_tr(kalem['name']), _depo_birim(kalem['unit'])
+    for a in adaylar:
+        if norm_tr(a['name']) == ad and _depo_birim(a['unit']) == birim:
+            return a['id']
+    tur = 'general' if kalem['item_type'] == 'general' else 'site'
+    return conn.execute('INSERT INTO depo_items (site_id, name, unit, item_type, part_code) VALUES (?,?,?,?,?)',
+                        (hedef_sid, kalem['name'], kalem['unit'] or 'adet', tur, kalem['part_code'] or '')).lastrowid
+
+
 @app.route('/api/sites/<int:sid>/depo/items/<int:iid>/transaction', methods=['POST'])
 def add_depo_transaction(sid, iid):
-    qty        = float(request.form.get('quantity', 0))
+    try:
+        qty = float(request.form.get('quantity', 0))
+    except ValueError:
+        qty = 0
     direction  = request.form.get('direction', 'in')
-    notes      = request.form.get('notes', '')
-    date       = request.form.get('date', datetime.now().strftime('%Y-%m-%d'))
-    receipt_no = request.form.get('receipt_no', '').strip()
+    notes      = request.form.get('notes', '').strip()[:500]
+    date       = request.form.get('date') or datetime.now().strftime('%Y-%m-%d')
+    receipt_no = request.form.get('receipt_no', '').strip()[:60]
+    try:
+        hedef_sid = int(request.form.get('hedef_site_id') or 0) or None
+    except ValueError:
+        hedef_sid = None
+    transfer = direction == 'out' and hedef_sid is not None
 
-    if not receipt_no:
+    if not qty or qty <= 0:
+        return jsonify({'ok': False, 'error': 'Miktar sıfırdan büyük olmalı'}), 400
+    # Fiş/fatura yalnız dışarıdan alınan girişte zorunlu; çıkışta ve
+    # transferde belge numarası isteğe bağlı
+    if direction == 'in' and not receipt_no:
         return jsonify({'ok': False, 'error': 'Fiş/Fatura No zorunludur'}), 400
+    if transfer and hedef_sid == sid:
+        return jsonify({'ok': False, 'error': 'Aynı sahaya transfer yapılamaz'}), 400
 
     qty = -abs(qty) if direction == 'out' else abs(qty)
 
@@ -6448,33 +6611,146 @@ def add_depo_transaction(sid, iid):
         photo_data = file.read()
         photo_mime = file.mimetype or 'application/octet-stream'
 
+    u = current_user()
+    kullanici = ((u['full_name'] or u['username']) if u else '')[:60]
     conn = get_db()
     cid = _client_id_al(request.form)
     var = _mevcut_client_kaydi(conn, 'depo_transactions', sid, cid)
     if var:                   # bu hareket daha önce işlenmiş — stok bozulmasın
         conn.close()
         return jsonify({'ok': True, 'id': var, 'duplicate': True})
-    conn.execute(
-        '''INSERT INTO depo_transactions
-           (site_id, item_id, quantity, notes, date, receipt_no, receipt_photo, receipt_mime, client_id)
-           VALUES (?,?,?,?,?,?,?,?,?)''',
-        (sid, iid, qty, notes, date, receipt_no, photo_data, photo_mime, cid)
-    )
-    conn.commit()
+    kalem = next((k for k in _depo_kalemleri(conn, sid) if k['id'] == iid), None)
+    if not kalem:
+        conn.close()
+        return jsonify({'ok': False, 'error': 'Malzeme bulunamadı'}), 404
+    try:
+        if transfer:
+            hedef = conn.execute(
+                "SELECT s.id, s.name FROM sites s JOIN site_modules m ON m.site_id=s.id "
+                "AND m.module_name='depo' AND m.enabled=1 WHERE s.id=?", (hedef_sid,)).fetchone()
+            if not hedef:
+                conn.close()
+                return jsonify({'ok': False, 'error': 'Hedef sahada Depo modülü açık değil'}), 400
+            hedef_kalem = _depo_transfer_kalemi(conn, kalem, hedef_sid)
+            tid = secrets.token_hex(12)
+            yeni_id = conn.execute(
+                '''INSERT INTO depo_transactions
+                   (site_id, item_id, quantity, notes, date, receipt_no, receipt_photo, receipt_mime,
+                    client_id, karsi_site_id, transfer_id, kullanici)
+                   VALUES (?,?,?,?,?,?,?,?,?,?,?,?)''',
+                (sid, iid, qty, notes, date, receipt_no, photo_data, photo_mime, cid, hedef_sid, tid, kullanici)
+            ).lastrowid
+            # Karşı tarafın satırı: fotoğraf tekrar saklanmaz, eşinden okunur
+            conn.execute(
+                '''INSERT INTO depo_transactions
+                   (site_id, item_id, quantity, notes, date, receipt_no, receipt_mime,
+                    karsi_site_id, transfer_id, kullanici)
+                   VALUES (?,?,?,?,?,?,?,?,?,?)''',
+                (hedef_sid, hedef_kalem, -qty, notes, date, receipt_no, '', sid, tid, kullanici))
+        else:
+            yeni_id = conn.execute(
+                '''INSERT INTO depo_transactions
+                   (site_id, item_id, quantity, notes, date, receipt_no, receipt_photo, receipt_mime, client_id, kullanici)
+                   VALUES (?,?,?,?,?,?,?,?,?,?)''',
+                (sid, iid, qty, notes, date, receipt_no, photo_data, photo_mime, cid, kullanici)
+            ).lastrowid
+        conn.commit()
+    except sqlite3.IntegrityError:
+        # Aynı client_id ile eş zamanlı iki istek: ilki kazandı
+        conn.rollback()
+        var = _mevcut_client_kaydi(conn, 'depo_transactions', sid, cid)
+        conn.close()
+        return jsonify({'ok': True, 'id': var, 'duplicate': True})
     conn.close()
-    return jsonify({'ok': True})
+    return jsonify({'ok': True, 'id': yeni_id})
+
+
+def _sevkiyat_notu_coz(d):
+    """Eski kayıtlar 'İrsaliye: X | not' biçimini notes'ta tutuyordu."""
+    if not d.get('waybill_no') and d.get('notes'):
+        m = re.match(r'İrsaliye:\s*([^|]+?)(?:\s*\|\s*(.*))?$', d['notes'])
+        if m:
+            d['waybill_no'] = m.group(1).strip()
+            d['notes'] = (m.group(2) or '').strip()
+    return d
+
 
 @app.route('/api/sites/<int:sid>/depo/items/<int:iid>/history', methods=['GET'])
 def get_depo_history(sid, iid):
     conn = get_db()
     rows = conn.execute(
-        '''SELECT id, site_id, item_id, quantity, notes, date, receipt_no,
-                  CASE WHEN receipt_photo IS NOT NULL THEN 1 ELSE 0 END AS has_photo,
-                  receipt_mime, created_at
-           FROM depo_transactions WHERE item_id=? AND site_id=?
-           ORDER BY date DESC, created_at DESC''',
+        '''SELECT t.id, t.site_id, t.item_id, t.quantity, t.notes, t.date, t.receipt_no,
+                  CASE WHEN t.receipt_photo IS NOT NULL THEN 1
+                       WHEN COALESCE(t.transfer_id, '') != '' AND EXISTS (
+                            SELECT 1 FROM depo_transactions p WHERE p.transfer_id = t.transfer_id
+                            AND p.id != t.id AND p.receipt_photo IS NOT NULL) THEN 1
+                       ELSE 0 END AS has_photo,
+                  t.receipt_mime, t.created_at, t.karsi_site_id, t.transfer_id, t.kullanici,
+                  s.name AS karsi_site
+           FROM depo_transactions t LEFT JOIN sites s ON s.id = t.karsi_site_id
+           WHERE t.item_id=? AND t.site_id=?''',
         (iid, sid)
     ).fetchall()
+    sonuc = [dict(r, tur='transfer' if r['karsi_site_id'] else 'hareket') for r in rows]
+    bom = conn.execute('SELECT b.id FROM depo_items d JOIN bom_items b ON b.id=d.bom_item_id AND b.site_id=d.site_id '
+                       'WHERE d.id=? AND d.site_id=?', (iid, sid)).fetchone()
+    if bom:
+        for s in conn.execute('SELECT id, date, quantity, waybill_no, plate, notes FROM shipments '
+                              'WHERE bom_item_id=? AND site_id=?', (bom['id'], sid)):
+            d = _sevkiyat_notu_coz(dict(s))
+            sonuc.append({'id': d['id'], 'tur': 'sevkiyat', 'quantity': d['quantity'] or 0, 'date': d['date'],
+                          'receipt_no': d.get('waybill_no') or '', 'plate': d.get('plate') or '',
+                          'notes': d.get('notes') or '', 'has_photo': 0, 'created_at': ''})
+    conn.close()
+    sonuc.sort(key=lambda r: (r['date'] or '', r.get('created_at') or '', r['id']), reverse=True)
+    return jsonify(sonuc)
+
+
+@app.route('/api/sites/<int:sid>/depo/transactions/<int:tid>', methods=['DELETE'])
+def delete_depo_transaction(sid, tid):
+    """Yanlış girilen hareketi siler. Transferse iki sahadaki satır birlikte gider."""
+    conn = get_db()
+    r = conn.execute('SELECT id, transfer_id FROM depo_transactions WHERE id=? AND site_id=?',
+                     (tid, sid)).fetchone()
+    if not r:
+        conn.close()
+        return jsonify({'error': 'Hareket bulunamadı'}), 404
+    if r['transfer_id']:
+        n = conn.execute('DELETE FROM depo_transactions WHERE transfer_id=?', (r['transfer_id'],)).rowcount
+    else:
+        n = conn.execute('DELETE FROM depo_transactions WHERE id=? AND site_id=?', (tid, sid)).rowcount
+    conn.commit()
+    conn.close()
+    return jsonify({'ok': True, 'silinen': n})
+
+
+@app.route('/api/sites/<int:sid>/depo/transfer-hedefleri', methods=['GET'])
+def get_depo_transfer_hedefleri(sid):
+    """Transfer yapılabilecek sahalar: Depo modülü açık diğer sahalar.
+    Kullanıcının o sahaya erişimi olmasa da adı listelenir; gönderen taraf
+    karşı sahanın deposuna yalnız bir giriş satırı yazar."""
+    conn = get_db()
+    rows = conn.execute(
+        "SELECT s.id, s.name FROM sites s JOIN site_modules m ON m.site_id=s.id "
+        "AND m.module_name='depo' AND m.enabled=1 WHERE s.id != ? ORDER BY s.name", (sid,)).fetchall()
+    conn.close()
+    return jsonify([dict(r) for r in rows])
+
+
+@app.route('/api/sites/<int:sid>/depo/transferler', methods=['GET'])
+def get_depo_transferler(sid):
+    conn = get_db()
+    rows = conn.execute(
+        '''SELECT t.id, t.item_id, t.date, t.quantity, t.notes, t.receipt_no, t.kullanici, t.created_at,
+                  t.karsi_site_id, s.name AS karsi_site,
+                  COALESCE(b.material_name, d.name) AS ad, COALESCE(b.unit, d.unit) AS birim,
+                  COALESCE(b.part_code, d.part_code, '') AS kod
+           FROM depo_transactions t
+           JOIN depo_items d ON d.id = t.item_id
+           LEFT JOIN bom_items b ON b.id = d.bom_item_id AND b.site_id = d.site_id
+           LEFT JOIN sites s ON s.id = t.karsi_site_id
+           WHERE t.site_id=? AND t.karsi_site_id IS NOT NULL
+           ORDER BY t.date DESC, t.id DESC''', (sid,)).fetchall()
     conn.close()
     return jsonify([dict(r) for r in rows])
 
@@ -6482,9 +6758,13 @@ def get_depo_history(sid, iid):
 def download_depo_receipt_photo(sid, tid):
     conn = get_db()
     row = conn.execute(
-        'SELECT receipt_photo, receipt_mime FROM depo_transactions WHERE id=? AND site_id=?',
+        'SELECT receipt_photo, receipt_mime, transfer_id FROM depo_transactions WHERE id=? AND site_id=?',
         (tid, sid)
     ).fetchone()
+    if row and not row['receipt_photo'] and row['transfer_id']:
+        row = conn.execute(
+            'SELECT receipt_photo, receipt_mime, transfer_id FROM depo_transactions '
+            'WHERE transfer_id=? AND receipt_photo IS NOT NULL LIMIT 1', (row['transfer_id'],)).fetchone()
     conn.close()
     if not row or not row['receipt_photo']:
         return jsonify({'error': 'Fotoğraf bulunamadı'}), 404
@@ -6680,6 +6960,12 @@ def _harita_oku(conn, sid):
     trackerlar = [{'id': r['id'], 'tip_id': r['tip_id'], 'no': r['no'] or '',
                    'gx': r['gx'], 'gy': r['gy'], 'kolonlar': kmap.get(r['id'], [])}
                   for r in conn.execute('SELECT * FROM harita_trackerlari WHERE site_id=? ORDER BY gx, gy', (sid,))]
+    # Sıra numarası saklanan değerden değil düzenden gelir (kural değişince
+    # eski haritalar da yeniden kaydedilmeden doğru görünsün)
+    from report_docx import harita_sira_numaralari
+    numara = harita_sira_numaralari(bolgeler, trackerlar)
+    for t in trackerlar:
+        t['no'] = numara[t['id']]
     return tipler, bolgeler, trackerlar
 
 
@@ -6837,6 +7123,11 @@ def save_harita(sid):
                 'INSERT INTO harita_bolgeleri (site_id, tur, ad, x, y, w, h, satir_etiketleri) VALUES (?,?,?,?,?,?,?,?)',
                 (sid, tur, ad, tam(b.get('x')), tam(b.get('y')), tam(b.get('w'), 1), tam(b.get('h'), 1),
                  str(b.get('etiketler') or '').strip()[:600]))
+
+        # ── 6) Sıra numaraları düzenden türetilip saklanır ────────
+        _t, _b, son_trackerlar = _harita_oku(conn, sid)
+        conn.executemany('UPDATE harita_trackerlari SET no=? WHERE id=? AND site_id=?',
+                         [(t['no'], t['id'], sid) for t in son_trackerlar])
         conn.commit()
     except _HaritaHata as e:
         conn.rollback()
