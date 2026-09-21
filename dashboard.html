@@ -1300,6 +1300,7 @@ body.hed-acik{overflow:hidden}
 .depo-yok{color:var(--muted)}
 .depo-g{color:#10B981;font-weight:600}
 .depo-c{color:#F59E0B;font-weight:600}
+.depo-f{color:#0EA5E9;font-weight:600}
 .depo-mini-out{padding:4px 10px;border:1px solid var(--border);background:none;border-radius:6px;font-size:0.72rem;font-weight:600;color:var(--danger);cursor:pointer;margin-right:4px}
 .depo-mini-out:hover{background:rgba(239,68,68,0.08);border-color:var(--danger)}
 .depo-gelmedi{font-size:0.78rem;color:var(--muted);padding:2px 2px 14px}
@@ -1312,6 +1313,7 @@ body.hed-acik{overflow:hidden}
 .depo-hist-ikon{width:30px;height:30px;border-radius:8px;display:flex;align-items:center;justify-content:center;flex-shrink:0;background:var(--surface2);color:var(--muted);font-size:0.95rem}
 .depo-hist-ikon.sevk{color:#3B82F6;background:rgba(59,130,246,0.12)}
 .depo-hist-ikon.tr{color:#A855F7;background:rgba(168,85,247,0.12)}
+.depo-hist-ikon.fab{color:#0EA5E9;background:rgba(14,165,233,0.12)}
 .depo-hist-meta{font-size:0.72rem;color:var(--muted);display:block;margin-top:2px}
 .depo-hist-not{font-size:0.78rem;color:var(--text2);display:block;margin-top:3px;white-space:pre-wrap;word-break:break-word}
 .depo-hist-foto{margin-left:6px;color:var(--accent);font-size:0.72rem;white-space:nowrap}
@@ -2598,10 +2600,10 @@ body.hed-acik{overflow:hidden}
     <div class="depo-tx-stok" id="depoTxStok"></div>
     <div class="depo-tx-tur" id="depoTxTurKutu">
       <button type="button" data-tur="kullanim" onclick="depoTxTurSec('kullanim')"><i class="ph ph-arrow-up"></i> Kullanım / Çıkış</button>
-      <button type="button" data-tur="transfer" onclick="depoTxTurSec('transfer')"><i class="ph ph-arrows-left-right"></i> Başka sahaya gönder</button>
+      <button type="button" data-tur="transfer" onclick="depoTxTurSec('transfer')"><i class="ph ph-arrows-left-right"></i> Sahaya / fabrikaya gönder</button>
     </div>
     <div class="form-group" id="depoTxHedefKutu" style="display:none">
-      <label>Gönderilecek saha *</label>
+      <label>Gönderilecek yer *</label>
       <select id="dTxHedef"></select>
     </div>
     <div class="form-row">
@@ -3711,7 +3713,8 @@ async function yerelDepoUygula(path, form) {
   const iid = +m[1];
   const al = k => (form.alanlar.find(([a]) => a === k) || [])[1];
   const q = Math.abs(parseFloat(al('quantity')) || 0);
-  const out = al('direction') === 'out', transfer = out && !!al('hedef_site_id');
+  const out = al('direction') === 'out', hv = al('hedef_site_id') || '';
+  const fabrika = out && hv === 'fabrika', transfer = out && !!hv && !fabrika;
   const hedef = `/api/sites/${sid}/depo`;
   try {
     const c = await onbellektenOku(hedef);
@@ -3719,7 +3722,8 @@ async function yerelDepoUygula(path, form) {
     const it = c.find(x => x.id === iid);
     if (!it) return;
     it.stock = (it.stock || 0) + (out ? -q : q);
-    if (transfer) it.transfer_cikis = (it.transfer_cikis || 0) + q;
+    if (fabrika) it.fabrika_iade = (it.fabrika_iade || 0) + q;
+    else if (transfer) it.transfer_cikis = (it.transfer_cikis || 0) + q;
     else if (out) it.cikis = (it.cikis || 0) + q;
     else it.giris = (it.giris || 0) + q;
     it._bekliyor = true;
@@ -9473,6 +9477,8 @@ function depoGovdeCiz() {
       ? `<div class="depo-card-min"><i class="ph ph-warning"></i> Min: ${it.min_stock} ${escHtml(it.unit)}</div>` : '';
     const trBilgi = (it.transfer_giris || it.transfer_cikis)
       ? `<div class="depo-card-tr"><i class="ph ph-arrows-left-right"></i>${it.transfer_giris ? ` +${depoSayi(it.transfer_giris)} geldi` : ''}${it.transfer_cikis ? ` −${depoSayi(it.transfer_cikis)} gitti` : ''}</div>` : '';
+    const fabBilgi = it.fabrika_iade
+      ? `<div class="depo-card-tr depo-f"><i class="ph ph-factory"></i> −${depoSayi(it.fabrika_iade)} fabrikaya</div>` : '';
     return `
       <div class="depo-card ${cardClass}">
         ${duzenle ? `<button class="depo-card-del" onclick="deleteDepoItem(${it.id})" title="Malzemeyi sil"><i class="ph ph-x"></i></button>` : ''}
@@ -9481,7 +9487,7 @@ function depoGovdeCiz() {
         ${it.part_code ? `<span class="part-code" style="align-self:flex-start">${escHtml(it.part_code)}</span>` : ''}
         <div class="depo-card-stock ${stockClass}">${depoSayi(it.stock)}</div>
         <div class="depo-card-unit">${escHtml(it.unit)}</div>
-        ${minWarn}${trBilgi}
+        ${minWarn}${trBilgi}${fabBilgi}
         ${duzenle ? `<div class="depo-card-actions">
           <button class="depo-btn-out" onclick="openDepoTx(${it.id},'out')">− Çıkış</button>
           <button class="depo-btn-in"  onclick="openDepoTx(${it.id},'in')">+ Giriş</button>
@@ -9490,15 +9496,17 @@ function depoGovdeCiz() {
   }
 
   function sevkSatir(it) {
-    const trG = it.transfer_giris, trC = it.transfer_cikis;
-    const tr = (trG || trC)
-      ? `${trG ? `<span class="depo-g">+${depoSayi(trG)}</span>` : ''}${trG && trC ? ' / ' : ''}${trC ? `<span class="depo-c">−${depoSayi(trC)}</span>` : ''}`
-      : '<span class="depo-yok">—</span>';
+    const trG = it.transfer_giris, trC = it.transfer_cikis, fab = it.fabrika_iade;
+    const trParca = [trG ? `<span class="depo-g" title="Başka sahadan gelen">+${depoSayi(trG)}</span>` : '',
+                     trC ? `<span class="depo-c" title="Başka sahaya giden">−${depoSayi(trC)}</span>` : '',
+                     fab ? `<span class="depo-f" title="Fabrika Depo'ya iade">−${depoSayi(fab)} fabrika</span>` : ''].filter(Boolean);
+    const tr = trParca.length ? trParca.join(' / ') : '<span class="depo-yok">—</span>';
     const elle = it.giris ? ` <span class="depo-yok" title="Elle girilen">(+${depoSayi(it.giris)})</span>` : '';
     const ozet = [`Gelen ${depoSayi(it.sevk)}`];
     if (it.cikis) ozet.push(`Çıkış ${depoSayi(it.cikis)}`);
     if (trG) ozet.push(`Transfer +${depoSayi(trG)}`);
     if (trC) ozet.push(`Transfer −${depoSayi(trC)}`);
+    if (fab) ozet.push(`Fabrikaya −${depoSayi(fab)}`);
     return `<tr>
       <td class="ad"><span class="depo-ad" onclick="openDepoHistory(${it.id})" title="Hareketleri gör">${escHtml(it.name)}</span>${it.part_code ? ` <span class="part-code">${escHtml(it.part_code)}</span>` : ''}${it._bekliyor ? ' <i class="ph ph-cloud-arrow-up" title="Gönderilmeyi bekliyor"></i>' : ''}</td>
       <td class="sayi mob-gizle">${depoSayi(it.sevk)}${elle}</td>
@@ -9520,7 +9528,7 @@ function depoGovdeCiz() {
     const sira = [...CAT.filter(c => gr[c]), ...Object.keys(gr).filter(c => !CAT.includes(c))];
     const gizli = !depoGelmeyenler && !q ? gelmeyen.length : 0;
     return `<div class="depo-section-title">Sevkiyatla Gelen Malzemeler</div>
-      <div class="depo-sevk-bilgi"><i class="ph ph-truck"></i> Sevkiyat kayıtlarından otomatik gelir; sevkiyat düzeltilince burası da güncellenir. Stok = gelen − çıkış ± transfer.</div>
+      <div class="depo-sevk-bilgi"><i class="ph ph-truck"></i> Sevkiyat kayıtlarından otomatik gelir; sevkiyat düzeltilince burası da güncellenir. Stok = gelen − çıkış ± transfer − fabrikaya iade.</div>
       ${sira.map(c => `
         <div class="bom-category">
           <div class="bom-cat-header" style="cursor:default">
@@ -9623,9 +9631,9 @@ async function openDepoTx(iid, direction) {
     const sel = document.getElementById('dTxHedef');
     sel.innerHTML = '<option value="">Yükleniyor…</option>';
     const liste = await depoHedefleriYukle();
-    sel.innerHTML = liste.length
-      ? '<option value="">— Saha seçin —</option>' + liste.map(s => `<option value="${s.id}">${escHtml(s.name)}</option>`).join('')
-      : '<option value="">Depo modülü açık başka saha yok</option>';
+    sel.innerHTML = '<option value="">— Seçin —</option>'
+      + '<optgroup label="Fabrika"><option value="fabrika">Fabrika Depo</option></optgroup>'
+      + (liste.length ? `<optgroup label="Sahalar">${liste.map(s => `<option value="${s.id}">${escHtml(s.name)}</option>`).join('')}</optgroup>` : '');
   }
 }
 
@@ -9653,16 +9661,20 @@ async function submitDepoTx() {
   const out = depoTx.yon === 'out', transfer = out && depoTx.tur === 'transfer';
   if (!qty || qty <= 0) { toast('Miktar gerekli', 'error'); return; }
   if (!out && !receiptNo) { toast('Fiş / Fatura No zorunludur', 'error'); return; }
-  let hedef = null, hedefAd = '';
+  let hedef = null, hedefAd = '', fabrika = false;
   if (transfer) {
-    hedef = parseInt(document.getElementById('dTxHedef').value, 10);
-    if (!hedef) { toast('Gönderilecek sahayı seçin', 'error'); return; }
-    hedefAd = ((depoHedefler || []).find(s => s.id === hedef) || {}).name || 'seçilen saha';
+    const hv = document.getElementById('dTxHedef').value;
+    fabrika = hv === 'fabrika';
+    hedef = fabrika ? 'fabrika' : parseInt(hv, 10);
+    if (!hedef) { toast('Gönderilecek yeri seçin', 'error'); return; }
+    hedefAd = fabrika ? 'Fabrika Depo' : (((depoHedefler || []).find(s => s.id === hedef) || {}).name || 'seçilen saha');
   }
   if (out && qty > (it.stock || 0) + 1e-9 &&
       !confirm(`Stokta ${depoSayi(it.stock)} ${it.unit} görünüyor, ${depoSayi(qty)} ${it.unit} çıkış yapılacak.\nYine de kaydedilsin mi?`)) return;
   if (transfer &&
-      !confirm(`${depoSayi(qty)} ${it.unit} ${it.name}\n${S.site.name} → ${hedefAd}\n\nKarşı sahanın deposuna giriş olarak işlenecek. Gönderilsin mi?`)) return;
+      !confirm(`${depoSayi(qty)} ${it.unit} ${it.name}\n${S.site.name} → ${hedefAd}\n\n${fabrika
+        ? "Fabrika Depo'ya iade olarak işlenecek."
+        : 'Karşı sahanın deposuna giriş olarak işlenecek.'} Gönderilsin mi?`)) return;
 
   const fd = new FormData();
   fd.append('quantity',   qty);
@@ -9686,7 +9698,7 @@ async function submitDepoTx() {
   S.depo = await api('GET', `/api/sites/${S.site.id}/depo`);
   renderDepoTab();
   if (res._queued) toast('<i class="ph ph-cloud-arrow-up"></i> Çevrimdışı: kuyruğa alındı, bağlantı gelince gönderilecek');
-  else toast(`<i class="ph ph-check"></i> ${transfer ? `${escHtml(hedefAd)} sahasına gönderildi` : 'Kaydedildi'}`);
+  else toast(`<i class="ph ph-check"></i> ${fabrika ? "Fabrika Depo'ya gönderildi" : transfer ? `${escHtml(hedefAd)} sahasına gönderildi` : 'Kaydedildi'}`);
 }
 
 function depoFotoLinki(r) {
@@ -9710,6 +9722,9 @@ async function openDepoHistory(iid) {
     if (r.tur === 'sevkiyat') {
       ikon = 'ph-truck'; cls = 'sevk';
       baslik = 'Sevkiyat' + (r.receipt_no ? ` · İrsaliye ${escHtml(r.receipt_no)}` : '') + (r.plate ? ` · ${escHtml(r.plate)}` : '');
+    } else if (r.tur === 'fabrika') {
+      ikon = 'ph-factory'; cls = 'fab';
+      baslik = "Fabrika Depo'ya gönderildi";
     } else if (r.tur === 'transfer') {
       ikon = isIn ? 'ph-arrow-down-left' : 'ph-arrow-up-right'; cls = 'tr';
       baslik = isIn ? `${escHtml(r.karsi_site || 'Başka saha')} sahasından geldi` : `${escHtml(r.karsi_site || 'Başka saha')} sahasına gönderildi`;
@@ -9735,7 +9750,7 @@ async function openDepoHistory(iid) {
 }
 
 async function openDepoTransferler() {
-  document.getElementById('depoHistTitle').textContent = 'Sahalar arası transferler';
+  document.getElementById('depoHistTitle').textContent = 'Transferler ve fabrikaya iadeler';
   const el = document.getElementById('depoHistList');
   el.innerHTML = '<p style="color:var(--muted);padding:16px 0">Yükleniyor…</p>';
   openModal('modalDepoHistory');
@@ -9743,26 +9758,28 @@ async function openDepoTransferler() {
   if (!Array.isArray(rows)) { el.innerHTML = '<p style="color:var(--danger);padding:16px 0">Transferler alınamadı.</p>'; return; }
   if (!rows.length) {
     el.innerHTML = `<p style="color:var(--muted);padding:16px 0;text-align:center">Henüz transfer yok.<br>
-      <span style="font-size:0.78rem">Bir malzemede <b>− Çıkış</b> → <b>Başka sahaya gönder</b> ile yapılır.</span></p>`;
+      <span style="font-size:0.78rem">Bir malzemede <b>− Çıkış</b> → <b>Sahaya / fabrikaya gönder</b> ile yapılır.</span></p>`;
     return;
   }
-  const giden = rows.filter(r => r.quantity < 0).length, gelen = rows.length - giden;
+  const fab = rows.filter(r => r.karsi_tur === 'fabrika').length;
+  const giden = rows.filter(r => r.quantity < 0 && r.karsi_tur !== 'fabrika').length;
+  const gelen = rows.length - giden - fab;
   const sil = userCan('depo', 'edit');
-  el.innerHTML = `<div class="depo-hist-ozet">Gönderilen <b>${giden}</b> · Gelen <b>${gelen}</b></div>` + rows.map(r => {
-    const isIn = r.quantity > 0;
+  el.innerHTML = `<div class="depo-hist-ozet">Sahalara gönderilen <b>${giden}</b> · Sahalardan gelen <b>${gelen}</b> · Fabrikaya iade <b>${fab}</b></div>` + rows.map(r => {
+    const isIn = r.quantity > 0, isFab = r.karsi_tur === 'fabrika';
     const meta = [fmtDate(r.date), `${isIn ? '←' : '→'} ${escHtml(r.karsi_site || 'Başka saha')}`,
                   r.kullanici ? escHtml(r.kullanici) : '',
                   r.receipt_no ? `<i class="ph ph-receipt"></i> ${escHtml(r.receipt_no)}` : ''].filter(Boolean).join(' · ');
     return `
       <div class="depo-hist-row">
-        <div class="depo-hist-ikon tr"><i class="ph ${isIn ? 'ph-arrow-down-left' : 'ph-arrow-up-right'}"></i></div>
+        <div class="depo-hist-ikon ${isFab ? 'fab' : 'tr'}"><i class="ph ${isFab ? 'ph-factory' : isIn ? 'ph-arrow-down-left' : 'ph-arrow-up-right'}"></i></div>
         <div style="flex:1;min-width:0">
           <div style="color:var(--text);font-weight:600">${escHtml(r.ad || '')}${r.kod ? ` <span class="part-code">${escHtml(r.kod)}</span>` : ''}</div>
           <span class="depo-hist-meta">${meta}</span>
           ${r.notes ? `<span class="depo-hist-not">${escHtml(r.notes)}</span>` : ''}
         </div>
         <div class="depo-hist-qty ${isIn ? 'in' : 'out'}">${isIn ? '+' : '−'}${depoSayi(Math.abs(r.quantity))}<span class="depo-yok" style="font-size:0.7rem;font-weight:500"> ${escHtml(r.birim || '')}</span></div>
-        ${sil ? `<button class="depo-hist-sil" title="Transferi sil" onclick="depoHareketSil(${r.id}, true, null)"><i class="ph ph-trash"></i></button>` : ''}
+        ${sil ? `<button class="depo-hist-sil" title="Kaydı sil" onclick="depoHareketSil(${r.id}, ${r.karsi_tur === 'saha'}, null)"><i class="ph ph-trash"></i></button>` : ''}
       </div>`;
   }).join('');
 }

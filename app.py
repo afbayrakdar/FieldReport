@@ -1379,9 +1379,13 @@ def migrate_db():
     if 'receipt_mime' not in depo_tx_cols:
         conn.execute("ALTER TABLE depo_transactions ADD COLUMN receipt_mime TEXT DEFAULT ''")
     # Sahalar arası transfer: iki sahada birer satır, ortak transfer_id ile
-    # bağlı; karsi_site_id karşı taraftır (dolu = transfer).
+    # bağlı; karsi_site_id karşı taraftır. karsi_tur: '' normal hareket,
+    # 'saha' sahalar arası transfer, 'fabrika' Fabrika Depo'ya iade (tek satır).
     if 'karsi_site_id' not in depo_tx_cols:
         conn.execute("ALTER TABLE depo_transactions ADD COLUMN karsi_site_id INTEGER")
+    if 'karsi_tur' not in depo_tx_cols:
+        conn.execute("ALTER TABLE depo_transactions ADD COLUMN karsi_tur TEXT DEFAULT ''")
+        conn.execute("UPDATE depo_transactions SET karsi_tur='saha' WHERE karsi_site_id IS NOT NULL")
     if 'transfer_id' not in depo_tx_cols:
         conn.execute("ALTER TABLE depo_transactions ADD COLUMN transfer_id TEXT DEFAULT ''")
     if 'kullanici' not in depo_tx_cols:
@@ -6413,6 +6417,8 @@ def delete_tutanak_attachment(sid, aid):
 # kopyalanmaz: sevkiyat düzeltilince ya da silinince depo kendiliğinden
 # doğru kalır, geçmiş sevkiyatlar da ek işlem olmadan görünür.
 
+FABRIKA_DEPO_ADI = 'Fabrika Depo'
+
 _BIRIM_ES = {'metre': 'm', 'mt': 'm', 'mtr': 'm', 'adet': 'adet', 'ad': 'adet', 'pcs': 'adet'}
 
 
@@ -6485,10 +6491,11 @@ def _depo_kalemleri(conn, sid, tarih=None):
                  COALESCE(d.bom_item_id, 0), d.created_at, d.id''', (sid,)).fetchall()
     hareket = {r['item_id']: r for r in conn.execute(f'''
         SELECT item_id, SUM(quantity) AS toplam,
-               SUM(CASE WHEN quantity > 0 AND karsi_site_id IS NULL THEN quantity ELSE 0 END) AS giris,
-               SUM(CASE WHEN quantity < 0 AND karsi_site_id IS NULL THEN -quantity ELSE 0 END) AS cikis,
-               SUM(CASE WHEN quantity > 0 AND karsi_site_id IS NOT NULL THEN quantity ELSE 0 END) AS tr_giris,
-               SUM(CASE WHEN quantity < 0 AND karsi_site_id IS NOT NULL THEN -quantity ELSE 0 END) AS tr_cikis
+               SUM(CASE WHEN quantity > 0 AND COALESCE(karsi_tur,'')='' THEN quantity ELSE 0 END) AS giris,
+               SUM(CASE WHEN quantity < 0 AND COALESCE(karsi_tur,'')='' THEN -quantity ELSE 0 END) AS cikis,
+               SUM(CASE WHEN quantity > 0 AND karsi_tur='saha' THEN quantity ELSE 0 END) AS tr_giris,
+               SUM(CASE WHEN quantity < 0 AND karsi_tur='saha' THEN -quantity ELSE 0 END) AS tr_cikis,
+               SUM(CASE WHEN quantity < 0 AND karsi_tur='fabrika' THEN -quantity ELSE 0 END) AS fabrika
         FROM depo_transactions WHERE site_id=?{kosul} GROUP BY item_id''', (sid, *ek))}
     sevk = {r['bom_item_id']: r['s'] or 0 for r in conn.execute(
         f'SELECT bom_item_id, SUM(quantity) s FROM shipments WHERE site_id=?{kosul} GROUP BY bom_item_id',
@@ -6511,7 +6518,8 @@ def _depo_kalemleri(conn, sid, tarih=None):
              'giris': round((h['giris'] or 0) if h else 0, 3),
              'cikis': round((h['cikis'] or 0) if h else 0, 3),
              'transfer_giris': round((h['tr_giris'] or 0) if h else 0, 3),
-             'transfer_cikis': round((h['tr_cikis'] or 0) if h else 0, 3)}
+             'transfer_cikis': round((h['tr_cikis'] or 0) if h else 0, 3),
+             'fabrika_iade': round((h['fabrika'] or 0) if h else 0, 3)}
         d['stock'] = round(gelen + ((h['toplam'] or 0) if h else 0), 3)
         sonuc.append(d)
     return sonuc
@@ -6587,8 +6595,11 @@ def add_depo_transaction(sid, iid):
     notes      = request.form.get('notes', '').strip()[:500]
     date       = request.form.get('date') or datetime.now().strftime('%Y-%m-%d')
     receipt_no = request.form.get('receipt_no', '').strip()[:60]
+    # Hedef: bir saha id'si ya da 'fabrika' (Fabrika Depo'ya iade)
+    hedef_ham = (request.form.get('hedef_site_id') or '').strip()
+    fabrika = direction == 'out' and hedef_ham == 'fabrika'
     try:
-        hedef_sid = int(request.form.get('hedef_site_id') or 0) or None
+        hedef_sid = int(hedef_ham) if hedef_ham and not fabrika else None
     except ValueError:
         hedef_sid = None
     transfer = direction == 'out' and hedef_sid is not None
@@ -6636,17 +6647,26 @@ def add_depo_transaction(sid, iid):
             yeni_id = conn.execute(
                 '''INSERT INTO depo_transactions
                    (site_id, item_id, quantity, notes, date, receipt_no, receipt_photo, receipt_mime,
-                    client_id, karsi_site_id, transfer_id, kullanici)
-                   VALUES (?,?,?,?,?,?,?,?,?,?,?,?)''',
+                    client_id, karsi_site_id, karsi_tur, transfer_id, kullanici)
+                   VALUES (?,?,?,?,?,?,?,?,?,?,'saha',?,?)''',
                 (sid, iid, qty, notes, date, receipt_no, photo_data, photo_mime, cid, hedef_sid, tid, kullanici)
             ).lastrowid
             # Karşı tarafın satırı: fotoğraf tekrar saklanmaz, eşinden okunur
             conn.execute(
                 '''INSERT INTO depo_transactions
                    (site_id, item_id, quantity, notes, date, receipt_no, receipt_mime,
-                    karsi_site_id, transfer_id, kullanici)
-                   VALUES (?,?,?,?,?,?,?,?,?,?)''',
+                    karsi_site_id, karsi_tur, transfer_id, kullanici)
+                   VALUES (?,?,?,?,?,?,?,?,'saha',?,?)''',
                 (hedef_sid, hedef_kalem, -qty, notes, date, receipt_no, '', sid, tid, kullanici))
+        elif fabrika:
+            # Fabrika bir saha değil: karşı satır yok, iade tek satırla izlenir
+            yeni_id = conn.execute(
+                '''INSERT INTO depo_transactions
+                   (site_id, item_id, quantity, notes, date, receipt_no, receipt_photo, receipt_mime,
+                    client_id, karsi_tur, kullanici)
+                   VALUES (?,?,?,?,?,?,?,?,?,'fabrika',?)''',
+                (sid, iid, qty, notes, date, receipt_no, photo_data, photo_mime, cid, kullanici)
+            ).lastrowid
         else:
             yeni_id = conn.execute(
                 '''INSERT INTO depo_transactions
@@ -6685,13 +6705,14 @@ def get_depo_history(sid, iid):
                             SELECT 1 FROM depo_transactions p WHERE p.transfer_id = t.transfer_id
                             AND p.id != t.id AND p.receipt_photo IS NOT NULL) THEN 1
                        ELSE 0 END AS has_photo,
-                  t.receipt_mime, t.created_at, t.karsi_site_id, t.transfer_id, t.kullanici,
-                  s.name AS karsi_site
+                  t.receipt_mime, t.created_at, t.karsi_site_id, t.karsi_tur, t.transfer_id, t.kullanici,
+                  CASE WHEN t.karsi_tur='fabrika' THEN ? ELSE s.name END AS karsi_site
            FROM depo_transactions t LEFT JOIN sites s ON s.id = t.karsi_site_id
            WHERE t.item_id=? AND t.site_id=?''',
-        (iid, sid)
+        (FABRIKA_DEPO_ADI, iid, sid)
     ).fetchall()
-    sonuc = [dict(r, tur='transfer' if r['karsi_site_id'] else 'hareket') for r in rows]
+    tur = {'saha': 'transfer', 'fabrika': 'fabrika'}
+    sonuc = [dict(r, tur=tur.get(r['karsi_tur'] or '', 'hareket')) for r in rows]
     bom = conn.execute('SELECT b.id FROM depo_items d JOIN bom_items b ON b.id=d.bom_item_id AND b.site_id=d.site_id '
                        'WHERE d.id=? AND d.site_id=?', (iid, sid)).fetchone()
     if bom:
@@ -6742,15 +6763,16 @@ def get_depo_transferler(sid):
     conn = get_db()
     rows = conn.execute(
         '''SELECT t.id, t.item_id, t.date, t.quantity, t.notes, t.receipt_no, t.kullanici, t.created_at,
-                  t.karsi_site_id, s.name AS karsi_site,
+                  t.karsi_site_id, t.karsi_tur,
+                  CASE WHEN t.karsi_tur='fabrika' THEN ? ELSE s.name END AS karsi_site,
                   COALESCE(b.material_name, d.name) AS ad, COALESCE(b.unit, d.unit) AS birim,
                   COALESCE(b.part_code, d.part_code, '') AS kod
            FROM depo_transactions t
            JOIN depo_items d ON d.id = t.item_id
            LEFT JOIN bom_items b ON b.id = d.bom_item_id AND b.site_id = d.site_id
            LEFT JOIN sites s ON s.id = t.karsi_site_id
-           WHERE t.site_id=? AND t.karsi_site_id IS NOT NULL
-           ORDER BY t.date DESC, t.id DESC''', (sid,)).fetchall()
+           WHERE t.site_id=? AND t.karsi_tur IN ('saha', 'fabrika')
+           ORDER BY t.date DESC, t.id DESC''', (FABRIKA_DEPO_ADI, sid)).fetchall()
     conn.close()
     return jsonify([dict(r) for r in rows])
 

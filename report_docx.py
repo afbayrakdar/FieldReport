@@ -891,7 +891,7 @@ def _render_depo(doc, conn, sid, date):
     rows = conn.execute(
         '''SELECT di.id AS item_id, COALESCE(b.material_name, di.name) AS name,
                   COALESCE(b.unit, di.unit) AS unit, b.id AS bom_id,
-                  dt.quantity, dt.receipt_no, dt.notes, dt.karsi_site_id, s.name AS karsi
+                  dt.quantity, dt.receipt_no, dt.notes, dt.karsi_site_id, dt.karsi_tur, s.name AS karsi
            FROM depo_transactions dt JOIN depo_items di ON di.id=dt.item_id
            LEFT JOIN bom_items b ON b.id=di.bom_item_id AND b.site_id=di.site_id
            LEFT JOIN sites s ON s.id=dt.karsi_site_id
@@ -915,7 +915,9 @@ def _render_depo(doc, conn, sid, date):
                 (r['bom_id'], date)).fetchone()['s']
         unit = r['unit'] or ''
         aciklama = []
-        if r['karsi_site_id']:
+        if r['karsi_tur'] == 'fabrika':
+            aciklama.append('→ Fabrika Depo (iade)')
+        elif r['karsi_site_id']:
             aciklama.append(f"{'→' if q < 0 else '←'} {r['karsi'] or 'Başka saha'} (transfer)")
         if r['notes']:
             aciklama.append(r['notes'])
