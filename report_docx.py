@@ -1047,14 +1047,17 @@ def _render_meetings(doc, conn, sid, date):
 # Harita modülü kolon bazında durum tutuyor; rapora hem o günün işi hem
 # gün sonu durumu giriyor. Harita görseli burada Pillow ile çiziliyor:
 # uygulamadaki renklerin kâğıt (beyaz zemin) karşılığı.
-HARITA_SIRA = ['bekliyor', 'isaretlendi', 'delindi', 'hazir', 'betonlandi', 'tork_tup', 'revize']
+HARITA_SIRA = ['bekliyor', 'isaretlendi', 'delindi', 'hazir', 'betonlandi', 'tork_tup',
+               'panel', 'revize']
 HARITA_ETIKET = {'bekliyor': 'Bekliyor', 'isaretlendi': 'İşaretlendi', 'delindi': 'Delindi',
-                 'hazir': 'Hazır', 'betonlandi': 'Betonlandı', 'tork_tup': 'Tork tüp', 'revize': 'Revize'}
+                 'hazir': 'Hazır', 'betonlandi': 'Betonlandı', 'tork_tup': 'Tork tüp',
+                 'panel': 'Panel', 'revize': 'Revize'}
 HARITA_RENK = {'bekliyor': '#CBD5E1', 'isaretlendi': '#A855F7', 'delindi': '#F59E0B', 'hazir': '#3B82F6',
-               'betonlandi': '#10B981', 'tork_tup': '#0891B2', 'revize': '#EF4444'}
+               'betonlandi': '#10B981', 'tork_tup': '#0891B2', 'panel': '#65A30D',
+               'revize': '#EF4444'}
 # Aşama sırası: yalnız ileri geçişler "bugün yapılan iş" sayılır
 HARITA_ASAMA = {'bekliyor': 0, 'isaretlendi': 1, 'delindi': 2, 'revize': 2, 'hazir': 3,
-                'betonlandi': 4, 'tork_tup': 5}
+                'betonlandi': 4, 'tork_tup': 5, 'panel': 6}
 
 
 def _harita_harf(i):
@@ -1154,7 +1157,7 @@ def harita_gun_ozeti(conn, sid, date):
     # Aynı kolon gün içinde ileri-geri işaretlenebiliyor (düzeltme); iş sayısı
     # kolon bazında tekil tutulur, yoksa aynı kolon iki kez sayılırdı.
     B = {k: set() for k in ('isaretlendi', 'delgi_ilk', 'delgi_yeniden', 'hazir',
-                            'betonlandi', 'tork_tup', 'revize_yeni')}
+                            'betonlandi', 'tork_tup', 'panel', 'revize_yeni')}
     for op in conn.execute("SELECT durum, kolon_ids, onceki FROM harita_islemleri "
                            "WHERE site_id=? AND geri_alindi=0 AND substr(zaman,1,10)=?", (sid, date)):
         try:
@@ -1291,7 +1294,8 @@ def _harita_png(bolgeler, trackerlar, T):
     x0, y0, x1, y1 = ex0, ey0, ex1, ey1
     genis, yuksek = max(1.0, x1 - x0), max(1.0, y1 - y0)
 
-    lejant_satir, lejant_yuk = 44, 108
+    lejant_satir, lejant_sutun = 44, 4
+    lejant_yuk = 22 + lejant_satir * -(-(len(HARITA_SIRA) + 1) // lejant_sutun)
     W, Hh = int(genis * H), int(yuksek * H)
     im = Image.new('RGB', (W, Hh + lejant_yuk), 'white')
     d = ImageDraw.Draw(im)
@@ -1348,7 +1352,7 @@ def _harita_png(bolgeler, trackerlar, T):
     d.line([0, Hh + 6, W, Hh + 6], fill='#E5E7EB', width=2)
     ogeler = [(s, f"{HARITA_ETIKET[s]}  {_fmt(T.get(s, 0), 0)}") for s in HARITA_SIRA]
     ogeler.append((None, f"Revize görmüş  {_fmt(T.get('revize_gormus', 0), 0)}"))
-    sutun, ikon = 4, 30
+    sutun, ikon = lejant_sutun, 30
     gen = max(1, W // sutun)
     for i, (s, metin) in enumerate(ogeler):
         cx = (i % sutun) * gen + 10
@@ -1388,28 +1392,38 @@ def _render_harita(doc, conn, sid, date):
         _none(doc, 'Bu saha için harita henüz çizilmedi (Yönetim → Saha Haritası).')
         return
     delgi = B['delgi_ilk'] + B['delgi_yeniden']
-    _kpi_row(doc, [
+    # Kutular dar sayfaya sığsın: zorunlu dördü hep durur, kalan ikisi bugün
+    # iş olan aşamalardan seçilir (tork tüp / panel / yeni revize).
+    zorunlu = [
         (_fmt(B['isaretlendi'], 0), 'İşaretleme', HARITA_RENK['isaretlendi'].lstrip('#')),
         (_fmt(delgi, 0), f"Delgi ({B['delgi_yeniden']} yeniden)" if B['delgi_yeniden'] else 'Delgi',
          HARITA_RENK['delindi'].lstrip('#')),
         (_fmt(B['betonlandi'], 0), 'Betonlama', HARITA_RENK['betonlandi'].lstrip('#')),
-        (_fmt(B['tork_tup'], 0), 'Tork tüp', HARITA_RENK['tork_tup'].lstrip('#')),
-        (_fmt(B['revize_yeni'], 0), 'Yeni revize', HARITA_RENK['revize'].lstrip('#')),
         (_fmt(T['hazir'], 0), 'Yarın betonlanabilir', HARITA_RENK['hazir'].lstrip('#')),
-    ])
+    ]
+    secmeli = [(B['tork_tup'], (_fmt(B['tork_tup'], 0), 'Tork tüp', HARITA_RENK['tork_tup'].lstrip('#'))),
+               (B['panel'], (_fmt(B['panel'], 0), 'Panel', HARITA_RENK['panel'].lstrip('#'))),
+               (B['revize_yeni'], (_fmt(B['revize_yeni'], 0), 'Yeni revize', HARITA_RENK['revize'].lstrip('#')))]
+    secili = [k for n, k in secmeli if n] or []
+    if len(secili) < 2:
+        secili += [k for n, k in secmeli if not n][:2 - len(secili)]
+    _kpi_row(doc, zorunlu[:3] + secili[:2] + zorunlu[3:])
 
     toplam = T['toplam']
     isaretli = toplam - T['bekliyor']
-    delinmis = T['delindi'] + T['hazir'] + T['betonlandi'] + T['tork_tup'] + T['revize']
-    hazirlanmis = T['hazir'] + T['betonlandi'] + T['tork_tup']
-    betonlanmis = T['betonlandi'] + T['tork_tup']
+    # Sonraki aşamadaki kolon öncekini de tamamlamıştır
+    delinmis = T['delindi'] + T['hazir'] + T['betonlandi'] + T['tork_tup'] + T['panel'] + T['revize']
+    hazirlanmis = T['hazir'] + T['betonlandi'] + T['tork_tup'] + T['panel']
+    betonlanmis = T['betonlandi'] + T['tork_tup'] + T['panel']
+    tork_tuplu = T['tork_tup'] + T['panel']
     satirlar = [
         ('isaretlendi', 'İşaretleme', _fmt(B['isaretlendi'], 0), isaretli),
         ('delindi', 'Delgi', (f"{_fmt(delgi, 0)} ({B['delgi_yeniden']} yeniden)"
                               if B['delgi_yeniden'] else _fmt(delgi, 0)), delinmis),
         ('hazir', 'Tripod / beton hazırlığı', _fmt(B['hazir'], 0), hazirlanmis),
         ('betonlandi', 'Betonlama', _fmt(B['betonlandi'], 0), betonlanmis),
-        ('tork_tup', 'Tork tüp montajı', _fmt(B['tork_tup'], 0), T['tork_tup']),
+        ('tork_tup', 'Tork tüp montajı', _fmt(B['tork_tup'], 0), tork_tuplu),
+        ('panel', 'Panel montajı', _fmt(B['panel'], 0), T['panel']),
     ]
     govde = [[ad, bugun, _fmt(top, 0), _fmt(toplam - top, 0),
               f"%{round(top / toplam * 100) if toplam else 0}"] for _d, ad, bugun, top in satirlar]

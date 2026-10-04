@@ -2525,10 +2525,11 @@ def summarize_report_module(conn, sid, module_name, date):
             return build_module_summary(
                 module_name, label, '—', 'Harita henüz çizilmedi', '—', 'Yönetim → Saha Haritası')
         delgi = B['delgi_ilk'] + B['delgi_yeniden']
-        betonlanmis = T['betonlandi'] + T['tork_tup']
+        betonlanmis = T['betonlandi'] + T['tork_tup'] + T['panel']
         gun = []
         for ad, n in (('İşaretleme', B['isaretlendi']), ('Delgi', delgi),
-                      ('Betonlama', B['betonlandi']), ('Tork tüp', B['tork_tup'])):
+                      ('Betonlama', B['betonlandi']), ('Tork tüp', B['tork_tup']),
+                      ('Panel', B['panel'])):
             if n:
                 gun.append(f"{ad}: {fmt_report_number(n, 0)}")
         if B['revize_yeni']:
@@ -6943,10 +6944,11 @@ def get_site_photo_image(sid, pid):
 # Kareli defter: sütun = tracker yeri, satır = kolon sırası. Düzen yönetim
 # sayfasında (yalnız admin) çizilir; saha ekibi aynı harita üzerinde durum
 # işaretler. Durumlar: bekliyor → işaretlendi → delindi → hazır → betonlandı →
-# tork tüp (montajlandı); revize gerçek bir durumdur (yeniden delinip betonlanır) ve her girişte
+# tork tüp (montajlandı) → panel (atıldı); revize gerçek bir durumdur (yeniden delinip betonlanır) ve her girişte
 # kolonun revize_sayisi artar. Montaj modülünden bağımsız: work_items /
 # production_log'a yazılmaz, yalnızca karşılaştırma için okunur.
-HARITA_DURUMLAR = ('bekliyor', 'isaretlendi', 'delindi', 'hazir', 'betonlandi', 'tork_tup', 'revize')
+HARITA_DURUMLAR = ('bekliyor', 'isaretlendi', 'delindi', 'hazir', 'betonlandi', 'tork_tup',
+                   'panel', 'revize')
 # Montaj karşılaştırması: iş kalemi adı (norm_tr) → karşılaştırma anahtarı.
 # Sahalar aynı kalemi farklı yazabiliyor (Viranşehir: "Rock delgisi").
 HARITA_MONTAJ_KALEMLERI = {'rokdelgisi': 'rokdelgisi', 'rockdelgisi': 'rokdelgisi',

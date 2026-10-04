@@ -11388,9 +11388,10 @@ const KOLON_DURUM = {
   hazir:       { etiket: 'Hazır',       renk: '#3b82f6' },
   betonlandi:  { etiket: 'Betonlandı',  renk: '#10b981' },
   tork_tup:    { etiket: 'Tork tüp',    renk: '#22d3ee' },
+  panel:       { etiket: 'Panel',       renk: '#84cc16' },
   revize:      { etiket: 'Revize',      renk: '#ef4444' },
 };
-const KOLON_SIRA = ['bekliyor', 'isaretlendi', 'delindi', 'hazir', 'betonlandi', 'tork_tup', 'revize'];
+const KOLON_SIRA = ['bekliyor', 'isaretlendi', 'delindi', 'hazir', 'betonlandi', 'tork_tup', 'panel', 'revize'];
 
 // Kart ve filtrelerdeki durum işareti. Sembol görünümü, kullanıcının
 // hazırlayacağı görsellerle eklenecek (HARITA_SEMBOL_GORSELLERI.md).
@@ -11847,8 +11848,8 @@ function haritaIndeksKur(V) {
 }
 
 function haritaToplamlar(V) {
-  const T = { toplam: 0, bekliyor: 0, isaretlendi: 0, delindi: 0, hazir: 0, betonlandi: 0, tork_tup: 0, revize: 0,
-              toplamRevize: 0, revizeGormus: 0, gonderilmedi: 0 };
+  const T = { toplam: 0, bekliyor: 0, isaretlendi: 0, delindi: 0, hazir: 0, betonlandi: 0, tork_tup: 0,
+              panel: 0, revize: 0, toplamRevize: 0, revizeGormus: 0, gonderilmedi: 0 };
   V.trackerlar.forEach(t => t.kolonlar.forEach(k => {
     T.toplam++;
     T[k[2]] = (T[k[2]] || 0) + 1;
@@ -12175,8 +12176,10 @@ function kolonSayilariGuncelle() {
   if (!V || !document.getElementById('klnKartlar')) return;
   const T = haritaToplamlar(V);
   const bom = V.bom_kolon || 0;
-  const delinmis = T.delindi + T.hazir + T.betonlandi + T.tork_tup + T.revize;
-  const betonlanmis = T.betonlandi + T.tork_tup;
+  // Sonraki aşamadaki kolon öncekini de tamamlamıştır
+  const delinmis = T.delindi + T.hazir + T.betonlandi + T.tork_tup + T.panel + T.revize;
+  const betonlanmis = T.betonlandi + T.tork_tup + T.panel;
+  const torkTuplu = T.tork_tup + T.panel;
   const oran = n => (T.toplam ? Math.round(n / T.toplam * 1000) / 10 : 0).toLocaleString('tr-TR');
   const kart = (et, deger, durum, alt, vurgu) => `
     <div class="kln-kart${vurgu ? ' vurgu' : ''}">
@@ -12189,7 +12192,8 @@ function kolonSayilariGuncelle() {
     + kart('Delindi', sayiTR(T.delindi), 'delindi', `toplam delinmiş ${sayiTR(delinmis)}`)
     + kart('Hazır', sayiTR(T.hazir), 'hazir', 'yarın betonlanabilir', true)
     + kart('Betonlandı', sayiTR(T.betonlandi), 'betonlandi', `toplam ${sayiTR(betonlanmis)} · %${oran(betonlanmis)}`)
-    + kart('Tork tüp', sayiTR(T.tork_tup), 'tork_tup', `%${oran(T.tork_tup)} tamamlandı`)
+    + kart('Tork tüp', sayiTR(T.tork_tup), 'tork_tup', `toplam ${sayiTR(torkTuplu)} · %${oran(torkTuplu)}`)
+    + kart('Panel', sayiTR(T.panel), 'panel', `%${oran(T.panel)} tamamlandı`)
     + kart('Açık revize', sayiTR(T.revize), 'revize', 'yeniden delinecek')
     + kart('Toplam revize', sayiTR(T.toplamRevize), null, `${sayiTR(T.revizeGormus)} kolonda`)
     + kart('Tanımlı kolon', `${sayiTR(T.toplam)}${bom ? `<span class="kln-kart-alt"> / ${sayiTR(bom)}</span>` : ''}`, null, bom ? 'BOM' : '');
@@ -12202,7 +12206,7 @@ function kolonSayilariGuncelle() {
         <div class="kln-kar-bas">Montaj modülüyle karşılaştırma</div>
         ${m.rokdelgisi ? `<div class="kln-kar-satir">Rok Delgisi: <b>${sayiTR(m.rokdelgisi.yapilan)}</b> ↔ haritada delinmiş (revize dahil): <b>${sayiTR(delinmis)}</b></div>` : ''}
         ${m.kolonmontaji ? `<div class="kln-kar-satir">Kolon Montajı: <b>${sayiTR(m.kolonmontaji.yapilan)}</b> ↔ haritada hazır ve betonlanmış: <b>${sayiTR(T.hazir + betonlanmis)}</b></div>` : ''}
-        ${m.torktupmontaji ? `<div class="kln-kar-satir">Tork Tüp Montajı: <b>${sayiTR(m.torktupmontaji.yapilan)}</b> ↔ haritada tork tüp takılmış kolon: <b>${sayiTR(T.tork_tup)}</b></div>` : ''}
+        ${m.torktupmontaji ? `<div class="kln-kar-satir">Tork Tüp Montajı: <b>${sayiTR(m.torktupmontaji.yapilan)}</b> ↔ haritada tork tüp takılmış kolon: <b>${sayiTR(torkTuplu)}</b></div>` : ''}
         <div class="kln-kar-not">Şimdilik iki modül bağımsız — buradaki işaretlemeler Montaj sayılarını değiştirmez.</div>
       </div>
     </div>` : '';
@@ -12226,7 +12230,8 @@ function kolonSayilariGuncelle() {
 
 function kolonBolgeTablosuHTML(V) {
   if (!V.bolgeler.length) return '';
-  const sat = V.bolgeler.map(b => ({ b, toplam: 0, bekliyor: 0, isaretlendi: 0, delindi: 0, hazir: 0, betonlandi: 0, tork_tup: 0, revize: 0, rev: 0 }));
+  const sat = V.bolgeler.map(b => ({ b, toplam: 0, bekliyor: 0, isaretlendi: 0, delindi: 0, hazir: 0,
+                                     betonlandi: 0, tork_tup: 0, panel: 0, revize: 0, rev: 0 }));
   V.trackerlar.forEach(t => {
     const ilgili = sat.filter(s => t.gx >= s.b.x && t.gx < s.b.x + s.b.w);
     if (!ilgili.length) return;
@@ -12253,7 +12258,8 @@ function kolonBolgeTablosuHTML(V) {
       <table class="kln-tablo">
         <thead><tr>
           <th>Bölge</th><th class="num">Kolon</th><th class="num">İşaretlendi</th><th class="num">Delindi</th>
-          <th class="num">Hazır</th><th class="num">Betonlandı</th><th class="num">Tork tüp</th><th class="num">Açık revize</th>
+          <th class="num">Hazır</th><th class="num">Betonlandı</th><th class="num">Tork tüp</th>
+          <th class="num">Panel</th><th class="num">Açık revize</th>
           <th class="num">Toplam revize</th><th class="num">Beton %</th>
         </tr></thead>
         <tbody>${sira.map(([s, alt]) => `
@@ -12262,8 +12268,9 @@ function kolonBolgeTablosuHTML(V) {
             <td class="num">${sayiTR(s.toplam)}</td>
             ${hucre(s.isaretlendi, KOLON_DURUM.isaretlendi.renk)}${hucre(s.delindi, KOLON_DURUM.delindi.renk)}
             ${hucre(s.hazir, KOLON_DURUM.hazir.renk)}${hucre(s.betonlandi, KOLON_DURUM.betonlandi.renk)}
-            ${hucre(s.tork_tup, KOLON_DURUM.tork_tup.renk)}${hucre(s.revize, KOLON_DURUM.revize.renk)}${hucre(s.rev, '#f87171')}
-            <td class="num">${s.toplam ? '%' + (Math.round((s.betonlandi + s.tork_tup) / s.toplam * 1000) / 10).toLocaleString('tr-TR') : '–'}</td>
+            ${hucre(s.tork_tup, KOLON_DURUM.tork_tup.renk)}${hucre(s.panel, KOLON_DURUM.panel.renk)}
+            ${hucre(s.revize, KOLON_DURUM.revize.renk)}${hucre(s.rev, '#f87171')}
+            <td class="num">${s.toplam ? '%' + (Math.round((s.betonlandi + s.tork_tup + s.panel) / s.toplam * 1000) / 10).toLocaleString('tr-TR') : '–'}</td>
           </tr>`).join('')}
         </tbody>
       </table>
@@ -12288,7 +12295,7 @@ function kolonCubukCiz() {
   bar.innerHTML = `
     <span class="kln-bar-n"><b>${sayiTR(n)}</b> kolon seçili</span>
     <div class="kln-bar-btns">
-      ${['isaretlendi', 'delindi', 'hazir', 'betonlandi', 'tork_tup', 'revize', 'bekliyor'].map(btn).join('')}
+      ${['isaretlendi', 'delindi', 'hazir', 'betonlandi', 'tork_tup', 'panel', 'revize', 'bekliyor'].map(btn).join('')}
       <button class="kln-btn-temiz" onclick="kolonSecimTemizle()" title="Seçimi temizle"><i class="ph ph-x"></i></button>
     </div>`;
 }
