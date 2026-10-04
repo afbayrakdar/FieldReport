@@ -1145,8 +1145,13 @@ def harita_gun_ozeti(conn, sid, date):
         t['no'] = numara[t['id']]
 
     T = {d: 0 for d in HARITA_SIRA}
-    T.update(toplam=0, toplam_revize=0, revize_gormus=0)
+    # masa = tracker (sehpa). Panel bir masanın tamamına atılır; ilerlemesi
+    # kolon değil masa sayısıyla okunur (panel sayısı kolon sayısına eşit değil).
+    T.update(toplam=0, toplam_revize=0, revize_gormus=0,
+             masa=len(trackerlar), panel_masa=0)
     for t in trackerlar:
+        if t['kolonlar'] and all(k['durum'] == 'panel' for k in t['kolonlar']):
+            T['panel_masa'] += 1
         for k in t['kolonlar']:
             T['toplam'] += 1
             T[k['durum']] = T.get(k['durum'], 0) + 1
@@ -1180,6 +1185,13 @@ def harita_gun_ozeti(conn, sid, date):
                 continue                                     # geri alma / düzeltme iş değildir
             B[kova].add(kid)
 
+    # Bugün paneli tamamlanan masa: tüm kolonları panel ve bugün panel işareti almış
+    bugun_panel = B['panel']
+    panel_masa_bugun = sum(
+        1 for t in trackerlar
+        if t['kolonlar'] and all(k['durum'] == 'panel' for k in t['kolonlar'])
+        and any(k['id'] in bugun_panel for k in t['kolonlar']))
+
     acik = []
     for t in trackerlar:
         for k in t['kolonlar']:
@@ -1189,7 +1201,9 @@ def harita_gun_ozeti(conn, sid, date):
             bolge = harita_bolge_adi(bolgeler, t['gx'], y)
             acik.append((f"{t['no'] or '?'}-{_harita_satir_etiketi(bolgeler, t['gx'], y, k['sira'])}",
                          bolge, k['revize_sayisi'] or 0, k['revize_notu'] or '—'))
-    return bolgeler, trackerlar, T, {k: len(v) for k, v in B.items()}, acik
+    sayilar = {k: len(v) for k, v in B.items()}
+    sayilar['panel_masa'] = panel_masa_bugun
+    return bolgeler, trackerlar, T, sayilar, acik
 
 
 def _harita_font(px, kalin=True):
@@ -1402,7 +1416,7 @@ def _render_harita(doc, conn, sid, date):
         (_fmt(T['hazir'], 0), 'Yarın betonlanabilir', HARITA_RENK['hazir'].lstrip('#')),
     ]
     secmeli = [(B['tork_tup'], (_fmt(B['tork_tup'], 0), 'Tork tüp', HARITA_RENK['tork_tup'].lstrip('#'))),
-               (B['panel'], (_fmt(B['panel'], 0), 'Panel', HARITA_RENK['panel'].lstrip('#'))),
+               (B['panel_masa'], (_fmt(B['panel_masa'], 0), 'Panel (masa)', HARITA_RENK['panel'].lstrip('#'))),
                (B['revize_yeni'], (_fmt(B['revize_yeni'], 0), 'Yeni revize', HARITA_RENK['revize'].lstrip('#')))]
     secili = [k for n, k in secmeli if n] or []
     if len(secili) < 2:
@@ -1417,16 +1431,17 @@ def _render_harita(doc, conn, sid, date):
     betonlanmis = T['betonlandi'] + T['tork_tup'] + T['panel']
     tork_tuplu = T['tork_tup'] + T['panel']
     satirlar = [
-        ('isaretlendi', 'İşaretleme', _fmt(B['isaretlendi'], 0), isaretli),
+        ('isaretlendi', 'İşaretleme', _fmt(B['isaretlendi'], 0), isaretli, toplam),
         ('delindi', 'Delgi', (f"{_fmt(delgi, 0)} ({B['delgi_yeniden']} yeniden)"
-                              if B['delgi_yeniden'] else _fmt(delgi, 0)), delinmis),
-        ('hazir', 'Tripod / beton hazırlığı', _fmt(B['hazir'], 0), hazirlanmis),
-        ('betonlandi', 'Betonlama', _fmt(B['betonlandi'], 0), betonlanmis),
-        ('tork_tup', 'Tork tüp montajı', _fmt(B['tork_tup'], 0), tork_tuplu),
-        ('panel', 'Panel montajı', _fmt(B['panel'], 0), T['panel']),
+                              if B['delgi_yeniden'] else _fmt(delgi, 0)), delinmis, toplam),
+        ('hazir', 'Tripod / beton hazırlığı', _fmt(B['hazir'], 0), hazirlanmis, toplam),
+        ('betonlandi', 'Betonlama', _fmt(B['betonlandi'], 0), betonlanmis, toplam),
+        ('tork_tup', 'Tork tüp montajı', _fmt(B['tork_tup'], 0), tork_tuplu, toplam),
+        # Panel masa (sehpa) cinsinden: kolonla aynı birimde değil
+        ('panel', 'Panel montajı (masa)', _fmt(B['panel_masa'], 0), T['panel_masa'], T['masa']),
     ]
-    govde = [[ad, bugun, _fmt(top, 0), _fmt(toplam - top, 0),
-              f"%{round(top / toplam * 100) if toplam else 0}"] for _d, ad, bugun, top in satirlar]
+    govde = [[ad, bugun, _fmt(top, 0), _fmt(tum - top, 0),
+              f"%{round(top / tum * 100) if tum else 0}"] for _d, ad, bugun, top, tum in satirlar]
     hp = _para(doc, 'Proje ilerlemesi', size=10, bold=True, color=C_NAVY, space_before=8, space_after=3)
     _keep_with_next(hp)
     t = _data_table(doc, ['İş kalemi', 'Bugün', 'Toplam', 'Kalan', 'İlerleme'], govde,
@@ -1435,7 +1450,7 @@ def _render_harita(doc, conn, sid, date):
                             WD_ALIGN_PARAGRAPH.RIGHT, WD_ALIGN_PARAGRAPH.RIGHT])
     for i, (durum, *_r) in enumerate(satirlar, start=1):
         _harita_hucre_ikonu(t.rows[i].cells[0], durum)
-    _para(doc, f"Tanımlı kolon {_fmt(toplam, 0)} · Revize: bugün {B['revize_yeni']} yeni, "
+    _para(doc, f"Tanımlı kolon {_fmt(toplam, 0)} · masa (sehpa) {_fmt(T['masa'], 0)} · Revize: bugün {B['revize_yeni']} yeni, "
                f"{B['delgi_yeniden']} kapandı (yeniden delindi) · açık {T['revize']} · "
                f"proje toplamı {_fmt(T['toplam_revize'], 0)}.",
           size=9, color=C_GRAY, space_before=3)

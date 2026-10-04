@@ -2528,10 +2528,11 @@ def summarize_report_module(conn, sid, module_name, date):
         betonlanmis = T['betonlandi'] + T['tork_tup'] + T['panel']
         gun = []
         for ad, n in (('İşaretleme', B['isaretlendi']), ('Delgi', delgi),
-                      ('Betonlama', B['betonlandi']), ('Tork tüp', B['tork_tup']),
-                      ('Panel', B['panel'])):
+                      ('Betonlama', B['betonlandi']), ('Tork tüp', B['tork_tup'])):
             if n:
                 gun.append(f"{ad}: {fmt_report_number(n, 0)}")
+        if B['panel_masa']:
+            gun.append(f"Panel: {fmt_report_number(B['panel_masa'], 0)} masa")
         if B['revize_yeni']:
             gun.append(f"Yeni revize: {B['revize_yeni']}")
         return build_module_summary(

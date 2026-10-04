@@ -661,6 +661,7 @@ input:-webkit-autofill,input:-webkit-autofill:hover,input:-webkit-autofill:focus
 .kln-tablo tbody tr:last-child td{border-bottom:none}
 .kln-tablo .num{text-align:right;font-variant-numeric:tabular-nums}
 .kln-tablo td.alt{padding-left:26px;color:var(--text2)}
+.kln-birim{font-size:0.62rem;font-weight:600;color:var(--muted);text-transform:none}
 .kln-sifir{color:var(--muted)}
 /* Harita tuvali (saha + düzen kipleri ortak) */
 .hrt-kutu{position:relative;border:1px solid var(--border);border-radius:var(--radius-sm);background:#0a1624;overflow:hidden}
@@ -11848,15 +11849,21 @@ function haritaIndeksKur(V) {
 }
 
 function haritaToplamlar(V) {
+  // masa = tracker (sehpa). Panel bir masanın tamamına atılır; ilerlemesi
+  // kolon değil masa sayısıyla okunur (panel sayısı kolon sayısına eşit değil).
   const T = { toplam: 0, bekliyor: 0, isaretlendi: 0, delindi: 0, hazir: 0, betonlandi: 0, tork_tup: 0,
-              panel: 0, revize: 0, toplamRevize: 0, revizeGormus: 0, gonderilmedi: 0 };
-  V.trackerlar.forEach(t => t.kolonlar.forEach(k => {
-    T.toplam++;
-    T[k[2]] = (T[k[2]] || 0) + 1;
-    T.toplamRevize += k[3] || 0;
-    if (k[3]) T.revizeGormus++;
-    if (k[5]) T.gonderilmedi++;
-  }));
+              panel: 0, revize: 0, toplamRevize: 0, revizeGormus: 0, gonderilmedi: 0,
+              masa: V.trackerlar.length, panelMasa: 0 };
+  V.trackerlar.forEach(t => {
+    if (t.kolonlar.length && t.kolonlar.every(k => k[2] === 'panel')) T.panelMasa++;
+    t.kolonlar.forEach(k => {
+      T.toplam++;
+      T[k[2]] = (T[k[2]] || 0) + 1;
+      T.toplamRevize += k[3] || 0;
+      if (k[3]) T.revizeGormus++;
+      if (k[5]) T.gonderilmedi++;
+    });
+  });
   return T;
 }
 
@@ -12193,7 +12200,8 @@ function kolonSayilariGuncelle() {
     + kart('Hazır', sayiTR(T.hazir), 'hazir', 'yarın betonlanabilir', true)
     + kart('Betonlandı', sayiTR(T.betonlandi), 'betonlandi', `toplam ${sayiTR(betonlanmis)} · %${oran(betonlanmis)}`)
     + kart('Tork tüp', sayiTR(T.tork_tup), 'tork_tup', `toplam ${sayiTR(torkTuplu)} · %${oran(torkTuplu)}`)
-    + kart('Panel', sayiTR(T.panel), 'panel', `%${oran(T.panel)} tamamlandı`)
+    + kart('Panel', `${sayiTR(T.panelMasa)}<span class="kln-kart-alt"> / ${sayiTR(T.masa)}</span>`, 'panel',
+           `paneli atılmış masa · %${(T.masa ? Math.round(T.panelMasa / T.masa * 1000) / 10 : 0).toLocaleString('tr-TR')}`)
     + kart('Açık revize', sayiTR(T.revize), 'revize', 'yeniden delinecek')
     + kart('Toplam revize', sayiTR(T.toplamRevize), null, `${sayiTR(T.revizeGormus)} kolonda`)
     + kart('Tanımlı kolon', `${sayiTR(T.toplam)}${bom ? `<span class="kln-kart-alt"> / ${sayiTR(bom)}</span>` : ''}`, null, bom ? 'BOM' : '');
@@ -12214,7 +12222,9 @@ function kolonSayilariGuncelle() {
   document.getElementById('klnUyari').innerHTML = T.gonderilmedi
     ? `<div class="kln-q-uyari"><i class="ph ph-cloud-arrow-up"></i> ${sayiTR(T.gonderilmedi)} kolondaki değişiklik henüz sunucuya gönderilmedi (haritada beyaz köşe).</div>` : '';
 
-  const chip = (v, et, n, isaret) => `<button class="kln-chip${(S.hFiltre || '') === v ? ' aktif' : ''}" onclick="kolonFiltreAyarla('${v}')">${isaret}${et} <span>${sayiTR(n)}</span></button>`;
+  // Filtredeki sayılar kolon sayısıdır (haritada boyanan kare); panel
+  // ilerlemesi karttaki masa sayısıyla okunur.
+  const chip = (v, et, n, isaret) => `<button class="kln-chip${(S.hFiltre || '') === v ? ' aktif' : ''}" title="${et}: ${sayiTR(n)} kolon — dokununca haritada yalnız bunlar belirgin olur" onclick="kolonFiltreAyarla('${v}')">${isaret}${et} <span>${sayiTR(n)}</span></button>`;
   document.getElementById('klnFiltre').innerHTML = chip('', 'Tümü', T.toplam, '')
     + KOLON_SIRA.map(d => chip(d, KOLON_DURUM[d].etiket, T[d] || 0, kolonIsaret(d))).join('')
     + chip('revize_gormus', 'Revize görmüş', T.revizeGormus, '<i class="kln-nokta kln-nokta-rev"></i>');
@@ -12231,10 +12241,18 @@ function kolonSayilariGuncelle() {
 function kolonBolgeTablosuHTML(V) {
   if (!V.bolgeler.length) return '';
   const sat = V.bolgeler.map(b => ({ b, toplam: 0, bekliyor: 0, isaretlendi: 0, delindi: 0, hazir: 0,
-                                     betonlandi: 0, tork_tup: 0, panel: 0, revize: 0, rev: 0 }));
+                                     betonlandi: 0, tork_tup: 0, panel: 0, revize: 0, rev: 0,
+                                     masa: 0, panelMasa: 0 }));
   V.trackerlar.forEach(t => {
     const ilgili = sat.filter(s => t.gx >= s.b.x && t.gx < s.b.x + s.b.w);
     if (!ilgili.length) return;
+    // Masa, en üst kolonunun bulunduğu bölgeye sayılır
+    const panelli = t.kolonlar.length && t.kolonlar.every(k => k[2] === 'panel');
+    ilgili.forEach(s => {
+      if (t.gy < s.b.y || t.gy >= s.b.y + s.b.h) return;
+      s.masa++;
+      if (panelli) s.panelMasa++;
+    });
     t.kolonlar.forEach(k => {
       const y = t.gy + k[1];
       ilgili.forEach(s => {
@@ -12259,7 +12277,7 @@ function kolonBolgeTablosuHTML(V) {
         <thead><tr>
           <th>Bölge</th><th class="num">Kolon</th><th class="num">İşaretlendi</th><th class="num">Delindi</th>
           <th class="num">Hazır</th><th class="num">Betonlandı</th><th class="num">Tork tüp</th>
-          <th class="num">Panel</th><th class="num">Açık revize</th>
+          <th class="num">Panel <span class="kln-birim">masa</span></th><th class="num">Açık revize</th>
           <th class="num">Toplam revize</th><th class="num">Beton %</th>
         </tr></thead>
         <tbody>${sira.map(([s, alt]) => `
@@ -12268,14 +12286,16 @@ function kolonBolgeTablosuHTML(V) {
             <td class="num">${sayiTR(s.toplam)}</td>
             ${hucre(s.isaretlendi, KOLON_DURUM.isaretlendi.renk)}${hucre(s.delindi, KOLON_DURUM.delindi.renk)}
             ${hucre(s.hazir, KOLON_DURUM.hazir.renk)}${hucre(s.betonlandi, KOLON_DURUM.betonlandi.renk)}
-            ${hucre(s.tork_tup, KOLON_DURUM.tork_tup.renk)}${hucre(s.panel, KOLON_DURUM.panel.renk)}
+            ${hucre(s.tork_tup, KOLON_DURUM.tork_tup.renk)}
+            <td class="num"${s.panelMasa ? ` style="color:${KOLON_DURUM.panel.renk}"` : ''}>${s.masa ? `${sayiTR(s.panelMasa)}<span class="kln-sifir"> / ${sayiTR(s.masa)}</span>` : '<span class="kln-sifir">–</span>'}</td>
             ${hucre(s.revize, KOLON_DURUM.revize.renk)}${hucre(s.rev, '#f87171')}
             <td class="num">${s.toplam ? '%' + (Math.round((s.betonlandi + s.tork_tup + s.panel) / s.toplam * 1000) / 10).toLocaleString('tr-TR') : '–'}</td>
           </tr>`).join('')}
         </tbody>
       </table>
     </div>
-    <div class="kln-ipucu">Satıra dokunarak bölgeye gidin. Kırmızı nokta: daha önce revize görmüş kolon.</div>`;
+    <div class="kln-ipucu">Satıra dokunarak bölgeye gidin. Kırmızı nokta: daha önce revize görmüş kolon.
+      Panel sütunu masa (sehpa) sayısıdır: tüm kolonları panel işaretlenen masa sayılır; diğer sütunlar kolon sayısıdır.</div>`;
 }
 
 function kolonBolgeyeGit(id) {
