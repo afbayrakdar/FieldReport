@@ -691,7 +691,7 @@ body.hed-acik{overflow:hidden}
 .hed-alt{padding:6px 12px;font-size:0.72rem;color:var(--text2);border-top:1px solid var(--border);background:var(--surface);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .hed-bolum{display:flex;flex-direction:column;gap:6px}
 .hed-bolum-bas{font-size:0.68rem;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.06em}
-.hed-tip{display:grid;grid-template-columns:14px minmax(0,1fr) 54px auto auto;gap:6px;align-items:center;padding:5px 6px;border-radius:8px;border:1px solid transparent;cursor:pointer}
+.hed-tip{display:grid;grid-template-columns:14px minmax(0,1fr) 54px 54px auto auto;gap:6px;align-items:center;padding:5px 6px;border-radius:8px;border:1px solid transparent;cursor:pointer}
 .hed-tip:hover{background:var(--surface2)}
 .hed-tip.aktif{border-color:var(--primary);background:var(--primary-dim)}
 .hed-panel input[type=text],.hed-panel input[type=number],.hed-panel select{padding:6px 8px;font-size:0.8rem}
@@ -11853,9 +11853,13 @@ function haritaToplamlar(V) {
   // kolon değil masa sayısıyla okunur (panel sayısı kolon sayısına eşit değil).
   const T = { toplam: 0, bekliyor: 0, isaretlendi: 0, delindi: 0, hazir: 0, betonlandi: 0, tork_tup: 0,
               panel: 0, revize: 0, toplamRevize: 0, revizeGormus: 0, gonderilmedi: 0,
-              masa: V.trackerlar.length, panelMasa: 0 };
+              masa: V.trackerlar.length, panelMasa: 0, panelAdet: 0, panelToplam: 0 };
+  // Masa tipinde panel sayısı tanımlıysa panel adedi de sayılır
+  const tipPanel = new Map((V.tipler || []).map(t => [t.id, t.panel || 0]));
   V.trackerlar.forEach(t => {
-    if (t.kolonlar.length && t.kolonlar.every(k => k[2] === 'panel')) T.panelMasa++;
+    const pa = tipPanel.get(t.tip_id) || 0;
+    T.panelToplam += pa;
+    if (t.kolonlar.length && t.kolonlar.every(k => k[2] === 'panel')) { T.panelMasa++; T.panelAdet += pa; }
     t.kolonlar.forEach(k => {
       T.toplam++;
       T[k[2]] = (T[k[2]] || 0) + 1;
@@ -12200,14 +12204,18 @@ function kolonSayilariGuncelle() {
     + kart('Hazır', sayiTR(T.hazir), 'hazir', 'yarın betonlanabilir', true)
     + kart('Betonlandı', sayiTR(T.betonlandi), 'betonlandi', `toplam ${sayiTR(betonlanmis)} · %${oran(betonlanmis)}`)
     + kart('Tork tüp', sayiTR(T.tork_tup), 'tork_tup', `toplam ${sayiTR(torkTuplu)} · %${oran(torkTuplu)}`)
-    + kart('Panel', `${sayiTR(T.panelMasa)}<span class="kln-kart-alt"> / ${sayiTR(T.masa)}</span>`, 'panel',
-           `paneli atılmış masa · %${(T.masa ? Math.round(T.panelMasa / T.masa * 1000) / 10 : 0).toLocaleString('tr-TR')}`)
+    + (T.panelToplam
+        ? kart('Panel', `${sayiTR(T.panelAdet)}<span class="kln-kart-alt"> / ${sayiTR(T.panelToplam)}</span>`, 'panel',
+               `atılmış panel · ${sayiTR(T.panelMasa)}/${sayiTR(T.masa)} masa · %${(T.panelToplam ? Math.round(T.panelAdet / T.panelToplam * 1000) / 10 : 0).toLocaleString('tr-TR')}`)
+        : kart('Panel', `${sayiTR(T.panelMasa)}<span class="kln-kart-alt"> / ${sayiTR(T.masa)}</span>`, 'panel',
+               `paneli atılmış masa · %${(T.masa ? Math.round(T.panelMasa / T.masa * 1000) / 10 : 0).toLocaleString('tr-TR')}`))
     + kart('Açık revize', sayiTR(T.revize), 'revize', 'yeniden delinecek')
     + kart('Toplam revize', sayiTR(T.toplamRevize), null, `${sayiTR(T.revizeGormus)} kolonda`)
     + kart('Tanımlı kolon', `${sayiTR(T.toplam)}${bom ? `<span class="kln-kart-alt"> / ${sayiTR(bom)}</span>` : ''}`, null, bom ? 'BOM' : '');
 
   const m = V.montaj || {};
-  document.getElementById('klnKarsilastir').innerHTML = (m.rokdelgisi || m.kolonmontaji || m.torktupmontaji) ? `
+  const panelKars = T.panelToplam && m.panelmontaji;   // yalnız panel sayısı tanımlı sahada
+  document.getElementById('klnKarsilastir').innerHTML = (m.rokdelgisi || m.kolonmontaji || m.torktupmontaji || panelKars) ? `
     <div class="kln-karsilastir">
       <i class="ph ph-scales"></i>
       <div>
@@ -12215,6 +12223,7 @@ function kolonSayilariGuncelle() {
         ${m.rokdelgisi ? `<div class="kln-kar-satir">Rok Delgisi: <b>${sayiTR(m.rokdelgisi.yapilan)}</b> ↔ haritada delinmiş (revize dahil): <b>${sayiTR(delinmis)}</b></div>` : ''}
         ${m.kolonmontaji ? `<div class="kln-kar-satir">Kolon Montajı: <b>${sayiTR(m.kolonmontaji.yapilan)}</b> ↔ haritada hazır ve betonlanmış: <b>${sayiTR(T.hazir + betonlanmis)}</b></div>` : ''}
         ${m.torktupmontaji ? `<div class="kln-kar-satir">Tork Tüp Montajı: <b>${sayiTR(m.torktupmontaji.yapilan)}</b> ↔ haritada tork tüp takılmış kolon: <b>${sayiTR(torkTuplu)}</b></div>` : ''}
+        ${panelKars ? `<div class="kln-kar-satir">Panel Montajı: <b>${sayiTR(m.panelmontaji.yapilan)}</b> ↔ haritada atılmış panel: <b>${sayiTR(T.panelAdet)}</b></div>` : ''}
         <div class="kln-kar-not">Şimdilik iki modül bağımsız — buradaki işaretlemeler Montaj sayılarını değiştirmez.</div>
       </div>
     </div>` : '';
@@ -12242,16 +12251,19 @@ function kolonBolgeTablosuHTML(V) {
   if (!V.bolgeler.length) return '';
   const sat = V.bolgeler.map(b => ({ b, toplam: 0, bekliyor: 0, isaretlendi: 0, delindi: 0, hazir: 0,
                                      betonlandi: 0, tork_tup: 0, panel: 0, revize: 0, rev: 0,
-                                     masa: 0, panelMasa: 0 }));
+                                     masa: 0, panelMasa: 0, panelAdet: 0, panelToplam: 0 }));
+  const tipPanelSayisi = new Map((V.tipler || []).map(t => [t.id, t.panel || 0]));
   V.trackerlar.forEach(t => {
     const ilgili = sat.filter(s => t.gx >= s.b.x && t.gx < s.b.x + s.b.w);
     if (!ilgili.length) return;
     // Masa, en üst kolonunun bulunduğu bölgeye sayılır
     const panelli = t.kolonlar.length && t.kolonlar.every(k => k[2] === 'panel');
+    const pa = tipPanelSayisi.get(t.tip_id) || 0;
     ilgili.forEach(s => {
       if (t.gy < s.b.y || t.gy >= s.b.y + s.b.h) return;
       s.masa++;
-      if (panelli) s.panelMasa++;
+      s.panelToplam += pa;
+      if (panelli) { s.panelMasa++; s.panelAdet += pa; }
     });
     t.kolonlar.forEach(k => {
       const y = t.gy + k[1];
@@ -12287,7 +12299,7 @@ function kolonBolgeTablosuHTML(V) {
             ${hucre(s.isaretlendi, KOLON_DURUM.isaretlendi.renk)}${hucre(s.delindi, KOLON_DURUM.delindi.renk)}
             ${hucre(s.hazir, KOLON_DURUM.hazir.renk)}${hucre(s.betonlandi, KOLON_DURUM.betonlandi.renk)}
             ${hucre(s.tork_tup, KOLON_DURUM.tork_tup.renk)}
-            <td class="num"${s.panelMasa ? ` style="color:${KOLON_DURUM.panel.renk}"` : ''}>${s.masa ? `${sayiTR(s.panelMasa)}<span class="kln-sifir"> / ${sayiTR(s.masa)}</span>` : '<span class="kln-sifir">–</span>'}</td>
+            <td class="num"${s.panelMasa ? ` style="color:${KOLON_DURUM.panel.renk}"` : ''}${s.panelToplam ? ` title="${sayiTR(s.panelAdet)} / ${sayiTR(s.panelToplam)} panel"` : ''}>${s.masa ? `${sayiTR(s.panelMasa)}<span class="kln-sifir"> / ${sayiTR(s.masa)}</span>` : '<span class="kln-sifir">–</span>'}</td>
             ${hucre(s.revize, KOLON_DURUM.revize.renk)}${hucre(s.rev, '#f87171')}
             <td class="num">${s.toplam ? '%' + (Math.round((s.betonlandi + s.tork_tup + s.panel) / s.toplam * 1000) / 10).toLocaleString('tr-TR') : '–'}</td>
           </tr>`).join('')}
@@ -12436,7 +12448,8 @@ async function haritaEditorAc(sid) {
 }
 
 function hedVeriyiYukle(V) {
-  HED.tipler = V.tipler.map((t, i) => ({ id: t.id, ad: t.ad, ayak: t.ayak, renk: t.renk || HARITA_TIP_RENK[i % HARITA_TIP_RENK.length] }));
+  HED.tipler = V.tipler.map((t, i) => ({ id: t.id, ad: t.ad, ayak: t.ayak, panel: t.panel || 0,
+                                        renk: t.renk || HARITA_TIP_RENK[i % HARITA_TIP_RENK.length] }));
   HED.bolgeler = V.bolgeler.map(b => ({ id: b.id, tur: b.tur, ad: b.ad, x: b.x, y: b.y, w: b.w, h: b.h, etiketler: b.etiketler || '' }));
   HED.trackerlar = V.trackerlar.map(t => ({ id: t.id, tip_id: t.tip_id, no: t.no || '', gx: t.gx, gy: t.gy }));
   // Silme / küçültme koruması için: tracker id → ilerlemesi olan en büyük sıra
@@ -12923,6 +12936,7 @@ function hedPanelCiz() {
       <span class="hed-renk" style="background:${escHtml(t.renk)}"></span>
       <input type="text" value="${escHtml(t.ad)}" maxlength="30" onclick="event.stopPropagation();hedTipSec(${idJ(t.id)}, true)" onchange="hedTipGuncelle(${idJ(t.id)}, 'ad', this.value)">
       <input type="number" value="${t.ayak}" min="1" max="60" title="Ayak (kolon) sayısı" onclick="event.stopPropagation();hedTipSec(${idJ(t.id)}, true)" onchange="hedTipGuncelle(${idJ(t.id)}, 'ayak', this.value)">
+      <input type="number" value="${t.panel || ''}" min="0" max="2000" placeholder="–" title="Masa başına panel sayısı (opsiyonel) — girilirse panel adedi de takip edilir" onclick="event.stopPropagation();hedTipSec(${idJ(t.id)}, true)" onchange="hedTipGuncelle(${idJ(t.id)}, 'panel', this.value)">
       <span class="hed-tip-n">${say.get(t.id) || 0}</span>
       <button class="hed-sil" title="Tipi sil" onclick="event.stopPropagation();hedTipSil(${idJ(t.id)})"><i class="ph ph-trash"></i></button>
     </div>`).join('');
@@ -12969,10 +12983,12 @@ function hedPanelCiz() {
       ${tipHTML || '<div class="hed-not">Henüz tip yok. Sahadaki tracker çeşitlerini ekleyin (ör. 15, 12, 8 ayaklı).</div>'}
       <div class="hed-satir" style="flex-wrap:nowrap">
         <input type="text" id="hedYeniTipAd" placeholder="Ad (ör. 15 ayaklı)" maxlength="30" style="flex:1;min-width:0">
-        <input type="number" id="hedYeniTipAyak" placeholder="Ayak" min="1" max="60" style="width:66px;flex-shrink:0" onkeydown="if(event.key==='Enter')hedTipEkle()">
+        <input type="number" id="hedYeniTipAyak" placeholder="Ayak" min="1" max="60" style="width:60px;flex-shrink:0" onkeydown="if(event.key==='Enter')hedTipEkle()">
+        <input type="number" id="hedYeniTipPanel" placeholder="Panel" min="0" max="2000" title="Masa başına panel sayısı (opsiyonel)" style="width:62px;flex-shrink:0" onkeydown="if(event.key==='Enter')hedTipEkle()">
         <button class="btn-primary btn-sm" onclick="hedTipEkle()" title="Tip ekle"><i class="ph ph-plus"></i></button>
       </div>
-      <div class="hed-not">Tipe tıklayın → Tracker aracıyla hücreye tıklayın. Numara, en üst kolonun üstüne yazılır.</div>
+      <div class="hed-not">Tipe tıklayın → Tracker aracıyla hücreye tıklayın. Numara, en üst kolonun üstüne yazılır.
+        Panel sütunu opsiyonel: masa başına panel sayısını girerseniz panel atımı adet olarak da takip edilir.</div>
     </div>
     <div class="hed-bolum">
       <div class="hed-bolum-bas">Yan yana yerleştirme</div>
@@ -12993,6 +13009,7 @@ function hedPanelCiz() {
         <div><span>Kolon</span><b>${sayiTR(kolonToplam)}</b></div>
         <div><span>BOM kolon</span><b>${HED.bom ? sayiTR(HED.bom) : '—'}</b></div>
         <div><span>Bölge</span><b>${HED.bolgeler.length}</b></div>
+        ${HED.trackerlar.some(t => (HED.tipMap.get(t.tip_id) || {}).panel) ? `<div><span>Panel</span><b>${sayiTR(HED.trackerlar.reduce((a, t) => a + ((HED.tipMap.get(t.tip_id) || {}).panel || 0), 0))}</b></div>` : ''}
       </div>
       ${HED.bom && kolonToplam > HED.bom ? `<div class="hed-not" style="color:#fbbf24">Tanımlı kolon sayısı BOM'u ${sayiTR(kolonToplam - HED.bom)} aşıyor.</div>` : ''}
       ${HED.trackerlar.length ? `<div class="hed-not"><i class="ph ph-list-numbers"></i> Sıra numaraları otomatik: her blokta 1'den başlar, soldan sağa artar; aynı sütundaki trackerlar (farklı section'da olsalar da) aynı numarayı alır.</div>` : ''}
@@ -13014,11 +13031,14 @@ function hedTipEkle() {
   const adEl = document.getElementById('hedYeniTipAd'), ayEl = document.getElementById('hedYeniTipAyak');
   const ayak = parseInt(ayEl.value, 10);
   if (!(ayak >= 1 && ayak <= 60)) { haritaUyari('Ayak sayısı 1–60 arası olmalı'); ayEl.focus(); return; }
+  const panelEl = document.getElementById('hedYeniTipPanel');
+  const panel = Math.max(0, Math.min(2000, parseInt(panelEl && panelEl.value, 10) || 0));
   const ad = adEl.value.trim().slice(0, 30) || `${ayak} ayaklı`;
   const id = 't' + (++HED.sayac);
   hedDegistir(() => {
-    HED.tipler.push({ id, ad, ayak, renk: HARITA_TIP_RENK[HED.tipler.length % HARITA_TIP_RENK.length] });
+    HED.tipler.push({ id, ad, ayak, panel, renk: HARITA_TIP_RENK[HED.tipler.length % HARITA_TIP_RENK.length] });
   });
+  if (panelEl) panelEl.value = '';
   HED.aktifTip = id;
   hedAracSec('tracker');
 }
@@ -13030,6 +13050,12 @@ function hedTipGuncelle(id, alan, deger) {
     const ad = String(deger).trim().slice(0, 30);
     if (!ad) { haritaUyari('Tip adı boş olamaz'); hedPanelCiz(); return; }
     hedDegistir(() => { t.ad = ad; });
+    return;
+  }
+  if (alan === 'panel') {
+    const panel = parseInt(deger, 10) || 0;
+    if (panel < 0 || panel > 2000) { haritaUyari('Panel sayısı 0–2000 arası olmalı'); hedPanelCiz(); return; }
+    hedDegistir(() => { t.panel = panel; });
     return;
   }
   const ayak = parseInt(deger, 10);

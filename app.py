@@ -1394,6 +1394,12 @@ def migrate_db():
                  "WHERE transfer_id IS NOT NULL AND transfer_id != ''")
     # Sevkiyat (BOM) kalemine bağlı depo kalemi. Sevkiyatla gelen miktar
     # depoya kopyalanmaz, stokta shipments tablosundan okunur.
+    # Masa (tracker) tipi başına panel sayısı — girilmezse 0, panel ilerlemesi
+    # masa sayısıyla okunur (eski davranış).
+    tip_cols = [r[1] for r in conn.execute("PRAGMA table_info(harita_tipleri)").fetchall()]
+    if tip_cols and 'panel_sayisi' not in tip_cols:
+        conn.execute("ALTER TABLE harita_tipleri ADD COLUMN panel_sayisi INTEGER DEFAULT 0")
+
     depo_item_cols = [r[1] for r in conn.execute("PRAGMA table_info(depo_items)").fetchall()]
     if 'bom_item_id' not in depo_item_cols:
         conn.execute("ALTER TABLE depo_items ADD COLUMN bom_item_id INTEGER")
@@ -2532,7 +2538,9 @@ def summarize_report_module(conn, sid, module_name, date):
             if n:
                 gun.append(f"{ad}: {fmt_report_number(n, 0)}")
         if B['panel_masa']:
-            gun.append(f"Panel: {fmt_report_number(B['panel_masa'], 0)} masa")
+            gun.append(f"Panel: {fmt_report_number(B['panel_adet'], 0)} panel "
+                       f"({B['panel_masa']} masa)" if T['panel_toplam']
+                       else f"Panel: {fmt_report_number(B['panel_masa'], 0)} masa")
         if B['revize_yeni']:
             gun.append(f"Yeni revize: {B['revize_yeni']}")
         return build_module_summary(
@@ -6953,8 +6961,10 @@ HARITA_DURUMLAR = ('bekliyor', 'isaretlendi', 'delindi', 'hazir', 'betonlandi', 
 # Montaj karşılaştırması: iş kalemi adı (norm_tr) → karşılaştırma anahtarı.
 # Sahalar aynı kalemi farklı yazabiliyor (Viranşehir: "Rock delgisi").
 HARITA_MONTAJ_KALEMLERI = {'rokdelgisi': 'rokdelgisi', 'rockdelgisi': 'rokdelgisi',
-                           'kolonmontaji': 'kolonmontaji', 'torktupmontaji': 'torktupmontaji'}
+                           'kolonmontaji': 'kolonmontaji', 'torktupmontaji': 'torktupmontaji',
+                           'panelmontaji': 'panelmontaji', 'modulmontaji': 'panelmontaji'}
 HARITA_MAX_AYAK = 60
+HARITA_MAX_PANEL = 2000
 HARITA_MAX_KOORD = 2000
 HARITA_MAX_TRACKER = 8000
 
@@ -6971,7 +6981,8 @@ def _harita_ilerleme_var(durum, revize_sayisi):
 
 
 def _harita_oku(conn, sid):
-    tipler = [{'id': r['id'], 'ad': r['ad'], 'ayak': r['ayak_sayisi'], 'renk': r['renk'] or ''}
+    tipler = [{'id': r['id'], 'ad': r['ad'], 'ayak': r['ayak_sayisi'], 'renk': r['renk'] or '',
+               'panel': r['panel_sayisi'] or 0}
               for r in conn.execute('SELECT * FROM harita_tipleri WHERE site_id=? ORDER BY sira, id', (sid,))]
     bolgeler = [{'id': r['id'], 'tur': r['tur'], 'ad': r['ad'], 'x': r['x'], 'y': r['y'],
                  'w': r['w'], 'h': r['h'], 'etiketler': r['satir_etiketleri'] or ''}
@@ -7059,15 +7070,16 @@ def save_harita(sid):
             if not ad:
                 raise _HaritaHata(400, 'Tracker tipinin adı boş olamaz')
             ayak = tam(t.get('ayak'), 1, HARITA_MAX_AYAK)
+            panel = tam(t.get('panel') or 0, 0, HARITA_MAX_PANEL)
             renk = str(t.get('renk') or '')[:20]
             tid = t.get('id')
             if isinstance(tid, int) and tid in mevcut_tip:
-                conn.execute('UPDATE harita_tipleri SET ad=?, ayak_sayisi=?, renk=?, sira=? WHERE id=? AND site_id=?',
-                             (ad, ayak, renk, sira, tid, sid))
+                conn.execute('UPDATE harita_tipleri SET ad=?, ayak_sayisi=?, renk=?, sira=?, panel_sayisi=? '
+                             'WHERE id=? AND site_id=?', (ad, ayak, renk, sira, panel, tid, sid))
                 gid = tid
             else:
-                gid = conn.execute('INSERT INTO harita_tipleri (site_id, ad, ayak_sayisi, renk, sira) VALUES (?,?,?,?,?)',
-                                   (sid, ad, ayak, renk, sira)).lastrowid
+                gid = conn.execute('INSERT INTO harita_tipleri (site_id, ad, ayak_sayisi, renk, sira, panel_sayisi) '
+                                   'VALUES (?,?,?,?,?,?)', (sid, ad, ayak, renk, sira, panel)).lastrowid
             tip_idmap[str(tid)] = gid
             tip_ayak[gid] = ayak
 
