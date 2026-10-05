@@ -1396,6 +1396,19 @@ def migrate_db():
     # depoya kopyalanmaz, stokta shipments tablosundan okunur.
     # Masa (tracker) tipi başına panel sayısı — girilmezse 0, panel ilerlemesi
     # masa sayısıyla okunur (eski davranış).
+    # Bölge üyeliği: tracker hangi blok/section'a ait. Boşsa geometriden
+    # türetilir (eski haritalar), çapraz yerleşimde elle atanabilir.
+    htr_cols = [r[1] for r in conn.execute("PRAGMA table_info(harita_trackerlari)").fetchall()]
+    if htr_cols and 'blok_id' not in htr_cols:
+        conn.execute("ALTER TABLE harita_trackerlari ADD COLUMN blok_id INTEGER")
+    if htr_cols and 'section_id' not in htr_cols:
+        conn.execute("ALTER TABLE harita_trackerlari ADD COLUMN section_id INTEGER")
+    hbol_cols = [r[1] for r in conn.execute("PRAGMA table_info(harita_bolgeleri)").fetchall()]
+    if hbol_cols and 'sekil' not in hbol_cols:
+        conn.execute("ALTER TABLE harita_bolgeleri ADD COLUMN sekil TEXT DEFAULT 'dikdortgen'")
+    if hbol_cols and 'harf_kaynak' not in hbol_cols:
+        conn.execute("ALTER TABLE harita_bolgeleri ADD COLUMN harf_kaynak TEXT DEFAULT 'bolge'")
+
     tip_cols = [r[1] for r in conn.execute("PRAGMA table_info(harita_tipleri)").fetchall()]
     if tip_cols and 'panel_sayisi' not in tip_cols:
         conn.execute("ALTER TABLE harita_tipleri ADD COLUMN panel_sayisi INTEGER DEFAULT 0")
@@ -6985,7 +6998,8 @@ def _harita_oku(conn, sid):
                'panel': r['panel_sayisi'] or 0}
               for r in conn.execute('SELECT * FROM harita_tipleri WHERE site_id=? ORDER BY sira, id', (sid,))]
     bolgeler = [{'id': r['id'], 'tur': r['tur'], 'ad': r['ad'], 'x': r['x'], 'y': r['y'],
-                 'w': r['w'], 'h': r['h'], 'etiketler': r['satir_etiketleri'] or ''}
+                 'w': r['w'], 'h': r['h'], 'etiketler': r['satir_etiketleri'] or '',
+                 'sekil': r['sekil'] or 'dikdortgen', 'harf_kaynak': r['harf_kaynak'] or 'bolge'}
                 for r in conn.execute('SELECT * FROM harita_bolgeleri WHERE site_id=? ORDER BY id', (sid,))]
     # Kompakt kolon: [id, sıra, durum, revize_sayisi, revize_notu]
     kmap = {}
@@ -6994,7 +7008,8 @@ def _harita_oku(conn, sid):
         kmap.setdefault(k['tracker_id'], []).append(
             [k['id'], k['sira'], k['durum'], k['revize_sayisi'] or 0, k['revize_notu'] or ''])
     trackerlar = [{'id': r['id'], 'tip_id': r['tip_id'], 'no': r['no'] or '',
-                   'gx': r['gx'], 'gy': r['gy'], 'kolonlar': kmap.get(r['id'], [])}
+                   'gx': r['gx'], 'gy': r['gy'], 'blok_id': r['blok_id'], 'section_id': r['section_id'],
+                   'kolonlar': kmap.get(r['id'], [])}
                   for r in conn.execute('SELECT * FROM harita_trackerlari WHERE site_id=? ORDER BY gx, gy', (sid,))]
     # Sıra numarası saklanan değerden değil düzenden gelir (kural değişince
     # eski haritalar da yeniden kaydedilmeden doğru görünsün)
@@ -7083,7 +7098,45 @@ def save_harita(sid):
             tip_idmap[str(tid)] = gid
             tip_ayak[gid] = ayak
 
-        # ── 2) Trackerları doğrula, hücre çakışması ───────────────
+        # ── 2) Bölgeler (kimlik korunur: atamalar bölgeye bağlı) ──
+        mevcut_bolge = {r['id'] for r in conn.execute('SELECT id FROM harita_bolgeleri WHERE site_id=?', (sid,))}
+        bolge_idmap, bolge_tur, kalan_bolge = {}, {}, set()
+        for b in bolgeler_in:
+            btur = b.get('tur') if b.get('tur') in ('blok', 'section') else 'section'
+            bad = (b.get('ad') or '').strip()[:40] or ('Blok' if btur == 'blok' else 'Section')
+            sekil = 'trackera_gore' if b.get('sekil') == 'trackera_gore' else 'dikdortgen'
+            harf_k = 'tracker' if b.get('harf_kaynak') == 'tracker' else 'bolge'
+            bx, by = tam(b.get('x')), tam(b.get('y'))
+            bw, bh = tam(b.get('w'), 1), tam(b.get('h'), 1)
+            et = str(b.get('etiketler') or '').strip()[:600]
+            bid = b.get('id')
+            if isinstance(bid, int) and bid in mevcut_bolge:
+                conn.execute('UPDATE harita_bolgeleri SET tur=?, ad=?, x=?, y=?, w=?, h=?, '
+                             'satir_etiketleri=?, sekil=?, harf_kaynak=? WHERE id=? AND site_id=?',
+                             (btur, bad, bx, by, bw, bh, et, sekil, harf_k, bid, sid))
+                gid = bid
+            else:
+                gid = conn.execute('INSERT INTO harita_bolgeleri (site_id, tur, ad, x, y, w, h, '
+                                   'satir_etiketleri, sekil, harf_kaynak) VALUES (?,?,?,?,?,?,?,?,?,?)',
+                                   (sid, btur, bad, bx, by, bw, bh, et, sekil, harf_k)).lastrowid
+            bolge_idmap[str(bid)] = gid
+            bolge_tur[gid] = btur
+            kalan_bolge.add(gid)
+        for eski_b in mevcut_bolge - kalan_bolge:
+            conn.execute('UPDATE harita_trackerlari SET blok_id=NULL WHERE blok_id=? AND site_id=?', (eski_b, sid))
+            conn.execute('UPDATE harita_trackerlari SET section_id=NULL WHERE section_id=? AND site_id=?', (eski_b, sid))
+            conn.execute('DELETE FROM harita_bolgeleri WHERE id=? AND site_id=?', (eski_b, sid))
+
+        def bolge_cevir(tr, anahtar, beklenen):
+            # Alan hiç gelmediyse None (okurken geometriden türetilir); geldiyse
+            # ama boşsa 0 (kullanıcı bilerek atamamış, türetme yapılmaz).
+            if anahtar not in tr:
+                return None
+            deger = tr.get(anahtar)
+            gid = bolge_idmap.get(str(deger)) if deger not in (None, '', 0) else None
+            return gid if gid is not None and bolge_tur.get(gid) == beklenen else 0
+
+        # ── 3) Trackerları doğrula, hücre çakışması ───────────────
         giris, dolu, cakisma = [], {}, []
         for tr in trackerlar_in:
             anahtar = str(tr.get('tip_id'))
@@ -7095,7 +7148,9 @@ def save_harita(sid):
             if gy + ayak - 1 > HARITA_MAX_KOORD:
                 raise _HaritaHata(400, 'Tracker harita sınırının dışına taşıyor')
             no = str(tr.get('no') or '').strip()[:12]
-            giris.append({'id': tr.get('id'), 'tip_id': gid, 'gx': gx, 'gy': gy, 'no': no, 'ayak': ayak})
+            giris.append({'id': tr.get('id'), 'tip_id': gid, 'gx': gx, 'gy': gy, 'no': no, 'ayak': ayak,
+                          'blok_id': bolge_cevir(tr, 'blok_id', 'blok'),
+                          'section_id': bolge_cevir(tr, 'section_id', 'section')})
             for yy in range(gy, gy + ayak):
                 if (gx, yy) in dolu:
                     cakisma.append({'gx': gx, 'gy': yy, 'no': no, 'diger': dolu[(gx, yy)]})
@@ -7105,7 +7160,7 @@ def save_harita(sid):
             raise _HaritaHata(409, f'{len(cakisma)} karede trackerlar üst üste geliyor',
                               {'cakisma': cakisma[:50]})
 
-        # ── 3) Mevcut trackerlarla fark ───────────────────────────
+        # ── 4) Mevcut trackerlarla fark ───────────────────────────
         mevcut = {r['id']: r for r in conn.execute('SELECT * FROM harita_trackerlari WHERE site_id=?', (sid,))}
         ilerleme_son = {}      # tracker_id -> ilerlemesi olan en büyük sıra
         for k in conn.execute('SELECT tracker_id, sira, durum, revize_sayisi FROM harita_kolonlari WHERE site_id=?', (sid,)):
@@ -7134,32 +7189,25 @@ def save_harita(sid):
                 elif tr['ayak'] > n_mevcut:
                     conn.executemany('INSERT INTO harita_kolonlari (site_id, tracker_id, sira) VALUES (?,?,?)',
                                      [(sid, tid, k) for k in range(n_mevcut, tr['ayak'])])
-                conn.execute('UPDATE harita_trackerlari SET tip_id=?, no=?, gx=?, gy=? WHERE id=? AND site_id=?',
-                             (tr['tip_id'], tr['no'], tr['gx'], tr['gy'], tid, sid))
+                conn.execute('UPDATE harita_trackerlari SET tip_id=?, no=?, gx=?, gy=?, blok_id=?, section_id=? '
+                             'WHERE id=? AND site_id=?',
+                             (tr['tip_id'], tr['no'], tr['gx'], tr['gy'], tr['blok_id'], tr['section_id'], tid, sid))
                 guncellenen += 1
             else:
-                tid = conn.execute('INSERT INTO harita_trackerlari (site_id, tip_id, no, gx, gy) VALUES (?,?,?,?,?)',
-                                   (sid, tr['tip_id'], tr['no'], tr['gx'], tr['gy'])).lastrowid
+                tid = conn.execute('INSERT INTO harita_trackerlari (site_id, tip_id, no, gx, gy, blok_id, section_id) '
+                                   'VALUES (?,?,?,?,?,?,?)',
+                                   (sid, tr['tip_id'], tr['no'], tr['gx'], tr['gy'],
+                                    tr['blok_id'], tr['section_id'])).lastrowid
                 conn.executemany('INSERT INTO harita_kolonlari (site_id, tracker_id, sira) VALUES (?,?,?)',
                                  [(sid, tid, k) for k in range(tr['ayak'])])
                 eklenen += 1
 
-        # ── 4) Düzende olmayan tipler ─────────────────────────────
+        # ── 5) Düzende olmayan tipler ─────────────────────────────
         kullanilan = set(tip_idmap.values())
         for eski in mevcut_tip - kullanilan:
             if conn.execute('SELECT 1 FROM harita_trackerlari WHERE tip_id=? LIMIT 1', (eski,)).fetchone():
                 raise _HaritaHata(400, 'Kullanılan bir tracker tipi silinemez')
             conn.execute('DELETE FROM harita_tipleri WHERE id=? AND site_id=?', (eski, sid))
-
-        # ── 5) Bölgeler (durum verisi yok, baştan yazılır) ────────
-        conn.execute('DELETE FROM harita_bolgeleri WHERE site_id=?', (sid,))
-        for b in bolgeler_in:
-            tur = b.get('tur') if b.get('tur') in ('blok', 'section') else 'section'
-            ad = (b.get('ad') or '').strip()[:40] or ('Blok' if tur == 'blok' else 'Section')
-            conn.execute(
-                'INSERT INTO harita_bolgeleri (site_id, tur, ad, x, y, w, h, satir_etiketleri) VALUES (?,?,?,?,?,?,?,?)',
-                (sid, tur, ad, tam(b.get('x')), tam(b.get('y')), tam(b.get('w'), 1), tam(b.get('h'), 1),
-                 str(b.get('etiketler') or '').strip()[:600]))
 
         # ── 6) Sıra numaraları düzenden türetilip saklanır ────────
         _t, _b, son_trackerlar = _harita_oku(conn, sid)

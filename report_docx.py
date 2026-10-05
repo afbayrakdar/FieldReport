@@ -1087,6 +1087,34 @@ def _harita_satir_etiketi(bolgeler, x, y, yedek):
     return liste[i] if i < len(liste) and liste[i] else _harita_harf(i)
 
 
+def harita_atamalar(bolgeler, trackerlar):
+    """Her tracker'ın blok ve section'ı. Kayıtlı atama varsa o geçerlidir;
+    yoksa (eski haritalar) en üst kolonunun içinde bulunduğu en küçük bölgeden
+    türetilir. Çapraz yerleşimde dikdörtgenler örtüştüğü için üyelik artık
+    atamayla taşınıyor."""
+    def ara(t, tur):
+        en = None
+        for b in bolgeler:
+            if (b['tur'] == tur and b['x'] <= t['gx'] < b['x'] + b['w']
+                    and b['y'] <= t['gy'] < b['y'] + b['h']
+                    and (en is None or b['w'] * b['h'] < en['w'] * en['h'])):
+                en = b
+        return en['id'] if en else None
+
+    gecerli = {b['id'] for b in bolgeler}
+    for t in trackerlar:
+        for alan, tur in (('blok_id', 'blok'), ('section_id', 'section')):
+            if t.get(alan) == 0:            # bilerek atanmamış (0 = yok)
+                t[alan] = None
+            elif t.get(alan) not in gecerli:   # kayıt yok ya da bölge silinmiş
+                t[alan] = ara(t, tur)
+    return trackerlar
+
+
+def harita_bolge(bolgeler, bid):
+    return next((b for b in bolgeler if b['id'] == bid), None) if bid else None
+
+
 def _harita_blok_bul(bolgeler, x, y):
     en = None
     for b in bolgeler:
@@ -1104,10 +1132,10 @@ def harita_sira_numaralari(bolgeler, trackerlar):
     paylaşır. Blok dışındakiler kendi aralarında numaralanır. Arayüzdeki
     haritaSiraNumarala ile aynı kural.
     """
+    harita_atamalar(bolgeler, trackerlar)
     grup, sutunlar = {}, {}
     for t in trackerlar:
-        b = _harita_blok_bul(bolgeler, t['gx'], t['gy'])
-        a = b['id'] if b else None
+        a = t.get('blok_id')
         grup[t['id']] = a
         sutunlar.setdefault(a, set()).add(t['gx'])
     sira = {}
@@ -1117,12 +1145,23 @@ def harita_sira_numaralari(bolgeler, trackerlar):
     return {t['id']: sira[(grup[t['id']], t['gx'])] for t in trackerlar}
 
 
-def harita_bolge_adi(bolgeler, x, y):
-    """Hücrenin 'Blok · Section' adı — sıra numarası blokta yeniden başladığı
-    için kolon kimliği bloksuz belirsizdir."""
-    icinde = [b for b in bolgeler if b['x'] <= x < b['x'] + b['w'] and b['y'] <= y < b['y'] + b['h']]
-    icinde.sort(key=lambda b: (0 if b['tur'] == 'blok' else 1, b['w'] * b['h']))
-    return ' · '.join(b['ad'] for b in icinde) or '—'
+def harita_bolge_adi(bolgeler, t):
+    """Tracker'ın 'Blok · Section' adı — sıra numarası blokta yeniden
+    başladığı için kolon kimliği bloksuz belirsizdir."""
+    adlar = [b['ad'] for b in (harita_bolge(bolgeler, t.get('blok_id')),
+                               harita_bolge(bolgeler, t.get('section_id'))) if b]
+    return ' · '.join(adlar) or '—'
+
+
+def harita_kolon_harfi(bolgeler, t, sira):
+    """Kolonun satır harfi: atandığı section'ın (yoksa bloğun) üst satırına göre."""
+    b = harita_bolge(bolgeler, t.get('section_id')) or harita_bolge(bolgeler, t.get('blok_id'))
+    if not b:
+        return _harita_harf(sira)
+    # Kademeli (çapraz) yerleşimde harfler her trackerda A'dan başlayabilir
+    i = sira if (b.get('harf_kaynak') or 'bolge') == 'tracker' else t['gy'] + sira - b['y']
+    liste = [x.strip() for x in (b['satir_etiketleri'] or '').split(',')] if b['satir_etiketleri'] else []
+    return (liste[i] if 0 <= i < len(liste) and liste[i] else _harita_harf(i if i >= 0 else sira))
 
 
 def harita_gun_ozeti(conn, sid, date):
@@ -1203,9 +1242,8 @@ def harita_gun_ozeti(conn, sid, date):
         for k in t['kolonlar']:
             if k['durum'] != 'revize':
                 continue
-            y = t['gy'] + k['sira']
-            bolge = harita_bolge_adi(bolgeler, t['gx'], y)
-            acik.append((f"{t['no'] or '?'}-{_harita_satir_etiketi(bolgeler, t['gx'], y, k['sira'])}",
+            bolge = harita_bolge_adi(bolgeler, t)
+            acik.append((f"{t['no'] or '?'}-{harita_kolon_harfi(bolgeler, t, k['sira'])}",
                          bolge, k['revize_sayisi'] or 0, k['revize_notu'] or '—'))
     sayilar = {k: len(v) for k, v in B.items()}
     sayilar['panel_masa'] = panel_masa_bugun
@@ -1229,11 +1267,59 @@ def _harita_kare(durum, px):
     return im.resize((max(4, px), max(4, px)), Image.LANCZOS)
 
 
+def harita_bolge_bantlari(bolgeler, trackerlar):
+    """{bolge_id: {gx: [y0, y1]}} — şekli 'trackera_gore' olan bölgeler için
+    atanmış trackerların doldurduğu sütun bantları (çapraz yerleşim)."""
+    bant = {b['id']: {} for b in bolgeler if (b.get('sekil') or 'dikdortgen') == 'trackera_gore'}
+    if not bant:
+        return bant
+    for t in trackerlar:
+        n = len(t.get('kolonlar') or [])
+        if not n:
+            continue
+        for bid in (t.get('blok_id'), t.get('section_id')):
+            m = bant.get(bid) if bid else None
+            if m is None:
+                continue
+            v = m.get(t['gx'])
+            if v is None:
+                m[t['gx']] = [t['gy'], t['gy'] + n - 1]
+            else:
+                v[0], v[1] = min(v[0], t['gy']), max(v[1], t['gy'] + n - 1)
+    return {k: v for k, v in bant.items() if v}
+
+
+def harita_bolge_kutusu(b, bantlar):
+    """Bölgenin kapladığı kutu: şekli varsa bantların sınırı."""
+    m = (bantlar or {}).get(b['id'])
+    if not m:
+        return b
+    x0, x1 = min(m), max(m) + 1
+    y0 = min(v[0] for v in m.values())
+    y1 = max(v[1] for v in m.values()) + 1
+    return dict(b, x=x0, y=y0, w=x1 - x0, h=y1 - y0)
+
+
+def _harita_bant_ciz(d, X, Y, m, renk, kalinlik):
+    """Sütun bantlarının birleşimi: yalnız dış kenarlar."""
+    for gx, (y0, y1) in m.items():
+        d.line([X(gx), Y(y0), X(gx + 1), Y(y0)], fill=renk, width=kalinlik)
+        d.line([X(gx), Y(y1 + 1), X(gx + 1), Y(y1 + 1)], fill=renk, width=kalinlik)
+        for komsu, x in ((m.get(gx - 1), gx), (m.get(gx + 1), gx + 1)):
+            if komsu is None:
+                d.line([X(x), Y(y0), X(x), Y(y1 + 1)], fill=renk, width=kalinlik)
+                continue
+            if y0 < komsu[0]:
+                d.line([X(x), Y(y0), X(x), Y(min(y1 + 1, komsu[0]))], fill=renk, width=kalinlik)
+            if y1 > komsu[1]:
+                d.line([X(x), Y(max(y0, komsu[1] + 1)), X(x), Y(y1 + 1)], fill=renk, width=kalinlik)
+
+
 def _harita_bolge_font(H):
     return _harita_font(max(14, H * 0.42))
 
 
-def _harita_etiket_yerleri(bolgeler, trackerlar, H):
+def _harita_etiket_yerleri(bolgeler0, trackerlar, H, bantlar=None):
     """Bölge adlarının yeri (hücre birimi): {bolge_id: (x, y, w, h, hiza)}.
 
     Blok adı üst kenarın üstüne, section adı alt kenarın altına; o yer kolon,
@@ -1242,6 +1328,7 @@ def _harita_etiket_yerleri(bolgeler, trackerlar, H):
     haritaEtiketYerleri ile aynı kural (blok ile section köşesi çakışınca
     adlar üst üste biniyordu).
     """
+    bolgeler = [harita_bolge_kutusu(b, bantlar) for b in bolgeler0] if bantlar else bolgeler0
     font = _harita_bolge_font(H)
     no_var, harf_var = H >= 16, H >= 14
     dolu = set()
@@ -1291,10 +1378,13 @@ def _harita_png(bolgeler, trackerlar, T):
     """Gün sonu durum haritası. Büyük sahada hücre küçülür, görsel sayfaya sığar."""
     if not trackerlar:
         return None
-    x0 = min([b['x'] for b in bolgeler] + [t['gx'] for t in trackerlar]) - 1.2
-    y0 = min([b['y'] for b in bolgeler] + [t['gy'] for t in trackerlar]) - 1.3
-    x1 = max([b['x'] + b['w'] for b in bolgeler] + [t['gx'] + 1 for t in trackerlar]) + 0.5
-    y1 = max([b['y'] + b['h'] for b in bolgeler] + [t['gy'] + len(t['kolonlar']) for t in trackerlar]) + 1.1
+    bantlar = harita_bolge_bantlari(bolgeler, trackerlar)
+    kutular = [harita_bolge_kutusu(b, bantlar) for b in bolgeler]
+    bolgeler_k = kutular
+    x0 = min([b['x'] for b in bolgeler_k] + [t['gx'] for t in trackerlar]) - 1.2
+    y0 = min([b['y'] for b in bolgeler_k] + [t['gy'] for t in trackerlar]) - 1.3
+    x1 = max([b['x'] + b['w'] for b in bolgeler_k] + [t['gx'] + 1 for t in trackerlar]) + 0.5
+    y1 = max([b['y'] + b['h'] for b in bolgeler_k] + [t['gy'] + len(t['kolonlar']) for t in trackerlar]) + 1.1
 
     def olcek(x0, y0, x1, y1):
         return int(max(5, min(56, 2000 / max(1.0, x1 - x0), 2400 / max(1.0, y1 - y0))))
@@ -1303,7 +1393,7 @@ def _harita_png(bolgeler, trackerlar, T):
     # iki tur yeterli (ikinci turda hücre ancak küçülür).
     H = olcek(x0, y0, x1, y1)
     for _tur in range(2):
-        yerler = _harita_etiket_yerleri(bolgeler, trackerlar, H)
+        yerler = _harita_etiket_yerleri(bolgeler, trackerlar, H, bantlar)
         ex0 = min([x0] + [x - 0.2 for x, y, w, h, _ in yerler.values()])
         ey0 = min([y0] + [y - 0.2 for x, y, w, h, _ in yerler.values()])
         ex1 = max([x1] + [x + w + 0.2 for x, y, w, h, _ in yerler.values()])
@@ -1332,11 +1422,17 @@ def _harita_png(bolgeler, trackerlar, T):
                    width=2 if gy % 10 == 0 else 1)
 
     section_var = any(b['tur'] == 'section' for b in bolgeler)
-    for b in bolgeler:
-        blok = b['tur'] == 'blok'
-        d.rectangle([X(b['x']), Y(b['y']), X(b['x'] + b['w']), Y(b['y'] + b['h'])],
-                    outline='#F59E0B' if blok else '#0EA5E9', width=4 if blok else 3)
-        if H >= 14 and not (section_var and blok):
+    for b0 in bolgeler:
+        blok = b0['tur'] == 'blok'
+        renk = '#F59E0B' if blok else '#0EA5E9'
+        kalin = 4 if blok else 3
+        b = harita_bolge_kutusu(b0, bantlar)
+        if b0['id'] in bantlar:
+            _harita_bant_ciz(d, X, Y, bantlar[b0['id']], renk, kalin)
+        else:
+            d.rectangle([X(b['x']), Y(b['y']), X(b['x'] + b['w']), Y(b['y'] + b['h'])],
+                        outline=renk, width=kalin)
+        if H >= 14 and not (section_var and blok) and (b0.get('harf_kaynak') or 'bolge') != 'tracker':
             for i in range(b['h']):
                 d.text((X(b['x']) - 6, Y(b['y'] + i + 0.5)),
                        _harita_satir_etiketi(bolgeler, b['x'], b['y'] + i, i),
