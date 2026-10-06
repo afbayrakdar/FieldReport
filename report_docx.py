@@ -580,11 +580,52 @@ def _firm_name(conn, sid, entity_type, entity_id):
     return 'Kendi Bünyemiz'
 
 
+MONTAJ_BOLUM_ADI = {'insaat': 'İnşaat İşleri', 'elektrik': 'Elektrik İşleri'}
+
+
+def _montaj_yuzdeleri(conn, sid, satirlar):
+    """(bölüm yüzdeleri, genel yüzde) — rapor tarihi itibarıyla, pursantaja göre.
+
+    Bölüm içi: Σ(ilerleme × pursantaj) / Σ(pursantaj); pursantaj girilmemişse
+    kalemlerin düz ortalaması. Bölümler arası: bölüm ağırlıkları (yoksa eşit).
+    Kural app.py'deki montaj_ilerleme ile aynıdır; buradaki fark, ilerlemenin
+    rapor tarihine kadar olan üretimden hesaplanmasıdır.
+    """
+    def ilerleme(r):
+        if r['item_type'] == 'checkbox':
+            return 100.0 if (r['actual_qty'] or 0) >= 1 else 0.0
+        planned = r['planned_qty'] or 0
+        yapilan = (r['onceki'] or 0) + (r['today'] or 0)
+        return min(100.0, yapilan / planned * 100) if planned > 0 else 0.0
+
+    bolumler = {}
+    for r in satirlar:
+        bolumler.setdefault(r['section_id'], []).append(r)
+    yuzde = {}
+    for sec, kalemler in bolumler.items():
+        toplam_w = sum(k['weight'] or 0 for k in kalemler)
+        if toplam_w > 0:
+            yuzde[sec] = round(min(100.0, sum(ilerleme(k) * (k['weight'] or 0) for k in kalemler) / toplam_w), 1)
+        else:
+            yuzde[sec] = round(sum(ilerleme(k) for k in kalemler) / len(kalemler), 1)
+    try:
+        bw = {r['section_id']: (r['weight'] or 0) for r in conn.execute(
+            'SELECT section_id, weight FROM work_section_weights WHERE site_id=?', (sid,))}
+    except Exception:
+        bw = {}
+    kullanilan = ({sec: bw.get(sec, 0) for sec in yuzde} if any(bw.get(sec) for sec in yuzde)
+                  else {sec: 1.0 for sec in yuzde})
+    toplam = sum(kullanilan.values())
+    genel = round(sum(yuzde[s] * kullanilan[s] for s in yuzde) / toplam, 1) if toplam else 0.0
+    return yuzde, genel, kullanilan
+
+
 def _render_tasks(doc, conn, sid, date):
     # Rapor tarihine göre "o güne kadar" ve "o gün" ayrı ayrı hesaplanır;
     # rapor tarihinden SONRAKİ kayıtlar bu rapora sızmaz.
     rows = conn.execute(
-        '''SELECT w.id, w.item_name, w.item_type, w.planned_qty, w.actual_qty,
+        '''SELECT w.id, w.item_name, w.item_type, w.planned_qty, w.actual_qty, w.section_id,
+                  COALESCE(w.weight,0) AS weight,
                   COALESCE((SELECT SUM(quantity) FROM production_log
                             WHERE work_item_id=w.id AND date=?),0) today,
                   COALESCE((SELECT SUM(quantity) FROM production_log
@@ -615,12 +656,15 @@ def _render_tasks(doc, conn, sid, date):
     hp = _para(doc, 'Genel İlerleme', size=10, bold=True, color=C_NAVY,
                space_before=8, space_after=3)
     _keep_with_next(hp)
+    pursantaj_var = any((r['weight'] or 0) > 0 for r in overall)
     body = []
     for r in overall:
+        pur = [f"%{_fmt(r['weight'], 0) if (r['weight'] or 0) % 1 == 0 else _fmt(r['weight'], 1)}"
+               if (r['weight'] or 0) > 0 else '—'] if pursantaj_var else []
         # Onay kutulu kalemler production_log'a yazılmaz; durumu ayrı gösterilir
         if r['item_type'] == 'checkbox':
             done = (r['actual_qty'] or 0) >= 1
-            body.append([r['item_name'], '—', '—', '—', '—',
+            body.append([r['item_name']] + pur + ['—', '—', '—', '—',
                          'Tamamlandı' if done else 'Bekliyor'])
             continue
         planned = r['planned_qty'] or 0
@@ -629,17 +673,31 @@ def _render_tasks(doc, conn, sid, date):
         actual = onceki + today                     # rapor tarihi itibarıyla
         remaining = max(0.0, planned - actual) if planned else 0
         pct = round(min(100, actual / planned * 100)) if planned > 0 else 0
-        body.append([r['item_name'], _fmt(onceki, 0), _fmt(today, 0),
+        body.append([r['item_name']] + pur + [_fmt(onceki, 0), _fmt(today, 0),
                      _fmt(planned, 0) if planned else '—',
                      _fmt(remaining, 0) if planned else '—',
                      f"%{pct}" if planned else '—'])
-    _data_table(doc,
-                ['İş Kalemi', f"{_dmy(date, -1)}'e kadar", _dmy(date),
-                 'Planlanan', 'Kalan', 'İlerleme'],
-                body, [54, 30, 26, 24, 22, 20],
-                aligns=[None, WD_ALIGN_PARAGRAPH.RIGHT, WD_ALIGN_PARAGRAPH.RIGHT,
-                        WD_ALIGN_PARAGRAPH.RIGHT, WD_ALIGN_PARAGRAPH.RIGHT,
-                        WD_ALIGN_PARAGRAPH.CENTER])
+    basliklar = (['İş Kalemi'] + (['Pursantaj'] if pursantaj_var else [])
+                 + [f"{_dmy(date, -1)}'e kadar", _dmy(date), 'Planlanan', 'Kalan', 'İlerleme'])
+    genislik = [46, 18, 28, 24, 22, 20, 18] if pursantaj_var else [54, 30, 26, 24, 22, 20]
+    hizalar = ([None] + ([WD_ALIGN_PARAGRAPH.CENTER] if pursantaj_var else [])
+               + [WD_ALIGN_PARAGRAPH.RIGHT, WD_ALIGN_PARAGRAPH.RIGHT, WD_ALIGN_PARAGRAPH.RIGHT,
+                  WD_ALIGN_PARAGRAPH.RIGHT, WD_ALIGN_PARAGRAPH.CENTER])
+    _data_table(doc, basliklar, body, genislik, aligns=hizalar)
+
+    # Bölüm ve genel ilerleme — pursantaja göre. Tablo yalnız planı/üretimi
+    # olan kalemleri listeler; yüzde hesabı bütün kalemler üzerinden yapılır
+    # ki uygulamadaki sayıyla aynı olsun.
+    yuzde, genel, bolum_w = _montaj_yuzdeleri(conn, sid, rows)
+    if yuzde:
+        parcalar = []
+        for sec, deger in yuzde.items():
+            ad = MONTAJ_BOLUM_ADI.get(sec, sec.title())
+            pay = bolum_w.get(sec)
+            ek = f" (pursantaj %{_fmt(pay, 0)})" if any(bolum_w.get(s) for s in yuzde) and pay else ''
+            parcalar.append(f"{ad}: %{_fmt(deger, 1)}{ek}")
+        _para(doc, ' · '.join(parcalar) + f" · Montaj geneli: %{_fmt(genel, 1)}",
+              size=9, color=C_DARKTX, space_before=4, space_after=2)
 
 
 def _render_shipments(doc, conn, sid, date):

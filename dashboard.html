@@ -1509,6 +1509,24 @@ body.hed-acik{overflow:hidden}
 
 /* ── GÖREV TAKİBİ — YENİ SÜTUNLAR ── */
 .btn-ghost.aktif-sira{border-color:var(--primary);color:var(--text);background:var(--primary-dim)}
+.wi-pur-liste{display:flex;flex-direction:column;gap:2px}
+.wi-pur-satir{display:grid;grid-template-columns:1fr 54px 76px 14px;gap:8px;align-items:center;padding:5px 2px;border-bottom:1px solid var(--border2)}
+.wi-pur-satir:last-child{border-bottom:none}
+.wi-pur-ad{font-size:0.84rem;color:var(--text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.wi-pur-ilerleme{font-size:0.75rem;color:var(--muted);text-align:right}
+.wi-pur-giris{text-align:center;padding:5px 6px!important;font-size:0.85rem!important}
+.wi-pur-yuzde{color:var(--muted);font-size:0.8rem}
+.wi-pur-alt{display:flex;align-items:center;gap:10px;padding:8px 2px 2px}
+.wi-pur-toplam{font-size:0.8rem;font-weight:600;display:flex;align-items:center;gap:5px}
+.wi-pur-toplam.tamam{color:var(--success)}
+.wi-pur-toplam.eksik{color:#F59E0B}
+.wi-pur-rozet{font-size:0.62rem;color:var(--muted);background:var(--surface2);padding:1px 5px;border-radius:5px;margin-left:5px;white-space:nowrap}
+.wi-pur-bolum{display:flex;align-items:center;gap:5px;font-size:0.72rem;color:var(--muted);white-space:nowrap}
+.wi-pur-bolum-giris{width:58px;text-align:center;padding:4px 6px!important;font-size:0.8rem!important}
+@media (max-width:640px){
+  .wi-pur-satir{grid-template-columns:1fr 44px 64px 12px;gap:6px}
+  .wi-pur-ad{font-size:0.78rem}
+}
 .wi-sira-bilgi{font-size:0.75rem;color:var(--muted);padding:2px 0 8px;line-height:1.5}
 .wi-sira-satir{display:flex;align-items:center;gap:8px;padding:8px 6px;border-bottom:1px solid var(--border2);
   background:var(--surface);border-radius:8px;position:relative;
@@ -4785,9 +4803,101 @@ async function changeSumNoteDate(tarih) {
 // ── Montaj: iş kalemi sıralaması ─────────────────────────────────────
 // Sıra sunucuda saha verisinde tutulur (work_items.sort_order); Montaj
 // ekranı, günlük imalat girişi ve rapor aynı sırayı kullanır.
+function tasksPursantajAcKapa() {
+  if (S.tasksPursantaj && pursantajDegisti() && !confirm('Kaydedilmemiş pursantaj değişiklikleri var. Çıkılsın mı?')) return;
+  S.tasksPursantaj = !S.tasksPursantaj;
+  if (S.tasksPursantaj) S.tasksSirala = false;
+  renderTasksTab();
+  if (S.tasksPursantaj) pursantajOzetTazele();
+}
+
+function pursantajGirdileri() {
+  return [...document.querySelectorAll('.wi-pur-liste')].map(liste => ({
+    sec: liste.dataset.sec,
+    girisler: [...liste.querySelectorAll('.wi-pur-giris')],
+  }));
+}
+
+function pursantajDegisti() {
+  const wi = S.workItems;
+  if (!wi || !document.querySelector('.wi-pur-liste')) return false;
+  return pursantajGirdileri().some(({ sec, girisler }) => {
+    const kalemler = (wi.sections[sec] || {}).items || [];
+    return girisler.some(g => {
+      const it = kalemler.find(x => x.id === +g.dataset.wid);
+      return it && Math.abs((parseFloat(g.value) || 0) - (it.weight || 0)) > 0.001;
+    });
+  }) || [...document.querySelectorAll('.wi-pur-bolum-giris')].some(g => {
+    const kayitli = (wi.sections[g.dataset.sec] || {}).weight || 0;
+    return Math.abs((parseFloat(g.value) || 0) - kayitli) > 0.001;
+  });
+}
+
+// Bölüm toplamları ve uyarı
+function pursantajOzetTazele() {
+  pursantajGirdileri().forEach(({ sec, girisler }) => {
+    const toplam = girisler.reduce((a, g) => a + (parseFloat(g.value) || 0), 0);
+    const el = document.getElementById('purToplam_' + sec);
+    if (!el) return;
+    const yuvarlak = Math.round(toplam * 10) / 10;
+    const tamam = Math.abs(yuvarlak - 100) < 0.05;
+    el.className = 'wi-pur-toplam' + (tamam ? ' tamam' : ' eksik');
+    el.innerHTML = tamam
+      ? `<i class="ph ph-check-circle"></i> Toplam %100`
+      : `<i class="ph ph-warning"></i> Toplam %${fmt(yuvarlak, 1)} — ${yuvarlak < 100 ? `%${fmt(100 - yuvarlak, 1)} eksik` : `%${fmt(yuvarlak - 100, 1)} fazla`}`;
+  });
+}
+
+function pursantajEsitDagit(sec) {
+  const liste = document.querySelector(`.wi-pur-liste[data-sec="${sec}"]`);
+  if (!liste) return;
+  const girisler = [...liste.querySelectorAll('.wi-pur-giris')];
+  if (!girisler.length) return;
+  const pay = Math.round(100 / girisler.length * 10) / 10;
+  girisler.forEach((g, i) => {
+    // Yuvarlama farkı son kaleme eklenir, toplam tam %100 olsun
+    g.value = i === girisler.length - 1 ? fmt(Math.round((100 - pay * (girisler.length - 1)) * 10) / 10, 1) : fmt(pay, 1);
+  });
+  pursantajOzetTazele();
+}
+
+async function pursantajKaydet() {
+  const btn = document.getElementById('purKaydetBtn');
+  const bolumler = {};
+  let uyari = '';
+  pursantajGirdileri().forEach(({ sec, girisler }) => {
+    const items = {};
+    let toplam = 0;
+    girisler.forEach(g => {
+      const w = Math.max(0, Math.min(100, parseFloat(g.value) || 0));
+      items[g.dataset.wid] = w;
+      toplam += w;
+    });
+    bolumler[sec] = { items };
+    if (girisler.length && Math.abs(toplam - 100) > 0.05) {
+      const ad = (WORK_SECTIONS.find(x => x.id === sec) || {}).label || sec;
+      uyari += `${ad}: toplam %${fmt(Math.round(toplam * 10) / 10, 1)}\n`;
+    }
+  });
+  [...document.querySelectorAll('.wi-pur-bolum-giris')].forEach(g => {
+    bolumler[g.dataset.sec] = bolumler[g.dataset.sec] || {};
+    bolumler[g.dataset.sec].weight = g.value === '' ? 0 : Math.max(0, Math.min(100, parseFloat(g.value) || 0));
+  });
+  if (uyari && !confirm(`Bölüm toplamları %100 değil:\n${uyari}\nYüzdeler yine de girilen oranlara göre hesaplanır. Kaydedilsin mi?`)) return;
+  if (btn) btn.disabled = true;
+  const res = await api('PUT', `/api/sites/${S.site.id}/work-items/weights`, { sections: bolumler });
+  if (btn) btn.disabled = false;
+  if (!res || res.error) { toast((res && res.error) || 'Kaydedilemedi', 'error'); return; }
+  S.workItems = await api('GET', `/api/sites/${S.site.id}/work-items`);
+  S.tasksPursantaj = false;
+  renderTasksTab();
+  toast('<i class="ph ph-check"></i> Pursantaj kaydedildi');
+}
+
 function tasksSiralaAcKapa() {
   if (!userCan('montaj', 'edit')) { toast('Sıralamayı değiştirme yetkiniz yok', 'error'); return; }
   S.tasksSirala = !S.tasksSirala;
+  if (S.tasksSirala) S.tasksPursantaj = false;
   renderTasksTab();
 }
 
@@ -4955,6 +5065,11 @@ function renderTasksTab() {
                 title="İş kalemlerinin ekrandaki ve rapordaki sırasını değiştir">
           <i class="ph ph-list-numbers"></i> ${S.tasksSirala ? 'Sıralamayı bitir' : 'Sırala'}
         </button>
+        <button class="btn-ghost btn-sm${S.tasksPursantaj ? ' aktif-sira' : ''}" onclick="tasksPursantajAcKapa()"
+                title="Kalemlerin ilerlemeye etkisini (pursantaj) düzenle">
+          <i class="ph ph-percent"></i> ${S.tasksPursantaj ? 'Pursantajı bitir' : 'Pursantaj'}
+        </button>
+        ${S.tasksPursantaj ? `<button class="btn-primary btn-sm" id="purKaydetBtn" onclick="pursantajKaydet()"><i class="ph ph-check"></i> Kaydet</button>` : ''}
         <a href="/api/sites/${sid}/work-items/template" class="btn-ghost btn-sm" download><i class="ph ph-download-simple"></i> Şablon</a>
         <button class="btn-ghost btn-sm" onclick="document.getElementById('workItemsUpload').click()"><i class="ph ph-upload-simple"></i> Excel</button>
         <input type="file" id="workItemsUpload" accept=".xlsx,.xls" style="display:none"
@@ -4972,7 +5087,11 @@ function renderTasksTab() {
             <div class="tasks-section-icon" style="background:${sec.color}"></div>
             <div class="tasks-section-name" style="color:${sec.color}">${sec.label}</div>
             <div class="tasks-section-avg">%${fmt(sd.progress,0)}</div>
-            <button class="btn-ghost btn-xs" onclick="openAddWorkItemModal('${sec.id}','${sec.label}')">+ Ekle</button>
+            ${S.tasksPursantaj ? `<label class="wi-pur-bolum" title="Bu bölümün montaj geneline etkisi. Boş bırakılırsa bölümler eşit sayılır.">
+              Bölüm payı <input type="number" min="0" max="100" step="1" class="wi-pur-bolum-giris"
+                data-sec="${sec.id}" value="${sd.weight ? fmt(sd.weight, 0) : ''}" placeholder="eşit"
+                oninput="pursantajOzetTazele()"> %
+            </label>` : `<button class="btn-ghost btn-xs" onclick="openAddWorkItemModal('${sec.id}','${sec.label}')">+ Ekle</button>`}
           </div>
           <div class="tasks-list-inner">
             ${!items.length
@@ -4992,6 +5111,23 @@ function renderTasksTab() {
                     <button class="wi-sira-btn" ${i === items.length - 1 ? 'disabled' : ''} title="Aşağı taşı"
                             onclick="wiSiraTasi('${sec.id}', ${it.id}, 1)"><i class="ph ph-arrow-down"></i></button>` : ''}
                   </div>`).join('')}
+                </div>`
+              : S.tasksPursantaj ? `
+                <div class="wi-sira-bilgi">Her kalemin ilerlemeye etkisini girin; bölüm içinde toplam %100 olmalı. Etkisi olmayan kalemlere 0 verin (ör. "Tam Sehpa …" kalemleri yapılan montajın kaç tam masa ettiğini gösterir, kolonları Kolon Montajı'nda sayılır).</div>
+                <div class="wi-pur-liste" data-sec="${sec.id}">
+                ${items.map(it => `
+                  <div class="wi-pur-satir">
+                    <span class="wi-pur-ad" title="${escHtml(it.item_name)}">${escHtml(it.item_name)}</span>
+                    <span class="wi-pur-ilerleme">%${fmt(it.progress, 0)}</span>
+                    <input type="number" class="wi-pur-giris" min="0" max="100" step="0.5"
+                           data-wid="${it.id}" value="${(it.weight || 0) ? fmt(it.weight, (it.weight % 1 ? 1 : 0)) : '0'}"
+                           oninput="pursantajOzetTazele()">
+                    <span class="wi-pur-yuzde">%</span>
+                  </div>`).join('')}
+                </div>
+                <div class="wi-pur-alt">
+                  <span id="purToplam_${sec.id}" class="wi-pur-toplam"></span>
+                  <button class="btn-ghost btn-xs" onclick="pursantajEsitDagit('${sec.id}')"><i class="ph ph-equals"></i> Eşit dağıt</button>
                 </div>`
               : `${hasNum ? `
                 <div style="display:grid;grid-template-columns:${HDR_GRID};gap:8px;padding:0 0 7px;border-bottom:1px solid rgba(255,255,255,0.07);margin-bottom:4px;align-items:end">
@@ -5035,6 +5171,7 @@ function renderTasksTab() {
                   return `
                   <div class="task-item" id="wi_${it.id}" style="display:grid;grid-template-columns:${ROW_GRID};gap:8px;align-items:center">
                     <div class="task-item-name">${it.item_name}
+                      ${(sd.weight_total > 0) ? `<span class="wi-pur-rozet" title="Pursantaj: bu kalemin bölüm ilerlemesine etkisi">%${fmt(it.weight || 0, (it.weight % 1 ? 1 : 0))}</span>` : ''}
                       ${!isMobile ? `<span style="font-size:0.62rem;color:var(--muted);margin-left:3px">[${unit}]</span>` : ''}
                     </div>
                     <input class="task-day-input ${bekleyenMap[it.id] ? 'bekliyor' : ''}"

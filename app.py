@@ -544,6 +544,38 @@ MONTAJ_MATERIAL_SOURCE = {
 }
 
 
+def montaj_varsayilan_agirliklar(system_type, section_id, item_adlari):
+    """{index: ağırlık} — bölüm içinde toplamı 100.
+
+    Tracker sahalarda İnşaat bölümü MONTAJ_WEIGHT_GROUPS'tan türetilir (grup
+    ağırlığı, gruptaki mevcut kalemlere eşit bölünür): eski hesabın birebir
+    aynısı. Diğer bölümlerde kalemler eşit paylaşır. 'Tam Sehpa …' gibi türev
+    kalemler gruplarda olmadığı için 0 alır (mükerrer sayım olmasın).
+    """
+    n = len(item_adlari)
+    if not n:
+        return {}
+    stype = str(system_type or '').lower()
+    gruplar = MONTAJ_WEIGHT_GROUPS.get('tracker') if stype.startswith('track') else None
+    if gruplar and section_id == 'insaat':
+        normlu = [norm_tr(ad) for ad in item_adlari]
+        agirlik = {i: 0.0 for i in range(n)}
+        toplam_grup = 0.0
+        for _etiket, w, anahtarlar in gruplar:
+            idx = [i for i, k in enumerate(normlu) if k in anahtarlar]
+            if not idx:
+                continue
+            toplam_grup += w
+            for i in idx:
+                agirlik[i] += w * 100.0 / len(idx)
+        if toplam_grup > 0:
+            # Eksik grupların payı dağıtılır → toplam yine 100
+            olcek = 100.0 / (toplam_grup * 100.0)
+            return {i: round(v * olcek, 4) for i, v in agirlik.items()}
+    pay = round(100.0 / n, 4)
+    return {i: pay for i in range(n)}
+
+
 def work_items_for(system_type):
     """Saha tipine göre varsayılan iş kalemleri (tracker → farklı İnşaat listesi)."""
     if str(system_type or '').lower().startswith('track'):
@@ -1297,7 +1329,27 @@ def migrate_db():
     # İş kalemi sıralaması sahaya göre yönetiliyor (her işveren farklı sıra
     # isteyebiliyor). Mevcut kayıtlar bugünkü sıralarını korusun diye bir kez
     # numaralanır; sıralanmamış (0) kalemler eskisi gibi ekleme sırasına düşer.
+    conn.execute('''CREATE TABLE IF NOT EXISTS work_section_weights (
+                        site_id    INTEGER NOT NULL,
+                        section_id TEXT    NOT NULL,
+                        weight     REAL    DEFAULT 0,
+                        PRIMARY KEY (site_id, section_id)
+                    )''')
     wi_cols = [r[1] for r in conn.execute("PRAGMA table_info(work_items)").fetchall()]
+    if 'weight' not in wi_cols:
+        # Pursantaj: bölüm içinde toplamı 100. Mevcut sahalara bugünkü
+        # hesabın aynısını veren değerler yazılır (yüzdeler değişmesin).
+        conn.execute("ALTER TABLE work_items ADD COLUMN weight REAL DEFAULT 0")
+        for s in conn.execute('SELECT id, system_type FROM sites').fetchall():
+            bolumler = {}
+            # sort_order göçü daha aşağıda; burada id sırası yeterli
+            for r in conn.execute('SELECT id, section_id, item_name FROM work_items '
+                                  'WHERE site_id=? ORDER BY section_id, id', (s[0],)):
+                bolumler.setdefault(r[1], []).append((r[0], r[2]))
+            for sec, kalemler in bolumler.items():
+                agirlik = montaj_varsayilan_agirliklar(s[1], sec, [k[1] for k in kalemler])
+                conn.executemany('UPDATE work_items SET weight=? WHERE id=?',
+                                 [(agirlik.get(i, 0.0), kalemler[i][0]) for i in range(len(kalemler))])
     if 'sort_order' not in wi_cols:
         conn.execute("ALTER TABLE work_items ADD COLUMN sort_order INTEGER DEFAULT 0")
         sira = {}
@@ -1869,32 +1921,55 @@ def _item_progress(it):
     return min(100.0, (it['actual_qty'] or 0) / plan * 100) if plan > 0 else 0.0
 
 
-def calc_work_progress(site_id, conn):
+def montaj_bolum_agirliklari(site_id, conn):
+    """{section_id: ağırlık}. Kayıt yoksa bölümler eşit sayılır."""
+    try:
+        kayit = {r['section_id']: (r['weight'] or 0) for r in conn.execute(
+            'SELECT section_id, weight FROM work_section_weights WHERE site_id=?', (site_id,))}
+    except sqlite3.OperationalError:
+        kayit = {}
+    return kayit
+
+
+def montaj_ilerleme(site_id, conn):
+    """(bölüm yüzdeleri, genel yüzde) — pursantaja göre.
+
+    Bölüm içi: Σ(kalem ilerlemesi × pursantaj) / Σ(pursantaj). Hiçbir kalemde
+    pursantaj yoksa kalemlerin düz ortalaması (eski davranış).
+    Bölümler arası: bölüm ağırlıkları (girilmemişse eşit).
+    """
     items = conn.execute(
-        'SELECT item_name, item_type, planned_qty, actual_qty FROM work_items WHERE site_id=?', (site_id,)
+        'SELECT section_id, item_name, item_type, planned_qty, actual_qty, '
+        'COALESCE(weight,0) AS weight FROM work_items WHERE site_id=?', (site_id,)
     ).fetchall()
     if not items:
-        return 0.0
+        return {}, 0.0
+    bolumler = {}
+    for it in items:
+        bolumler.setdefault(it['section_id'], []).append(it)
 
-    srow = conn.execute('SELECT system_type FROM sites WHERE id=?', (site_id,)).fetchone()
-    stype = ((srow['system_type'] if srow else '') or 'fixed').lower()
-    groups = MONTAJ_WEIGHT_GROUPS.get(stype)
+    yuzde = {}
+    for sec, kalemler in bolumler.items():
+        toplam_w = sum(k['weight'] or 0 for k in kalemler)
+        if toplam_w > 0:
+            puan = sum(_item_progress(k) * (k['weight'] or 0) for k in kalemler)
+            yuzde[sec] = round(min(100.0, puan / toplam_w), 1)
+        else:
+            yuzde[sec] = round(sum(_item_progress(k) for k in kalemler) / len(kalemler), 1)
 
-    if groups:
-        by_key = {norm_tr(it['item_name']): it for it in items}
-        total_w, score = 0.0, 0.0
-        for _label, weight, keys in groups:
-            vals = [_item_progress(by_key[k]) for k in keys if k in by_key]
-            if not vals:
-                continue                      # kalem yoksa ağırlığı dağıtılır
-            total_w += weight
-            score += (sum(vals) / len(vals)) * weight
-        if total_w > 0:
-            # score = Σ(alt başlık ortalaması × ağırlık) → ağırlıklı ortalama
-            return round(min(100.0, score / total_w), 1)
+    bw = montaj_bolum_agirliklari(site_id, conn)
+    agirlik = {sec: (bw.get(sec) if bw.get(sec) is not None else None) for sec in yuzde}
+    if any(v for v in agirlik.values()):
+        kullanilan = {sec: (agirlik[sec] or 0) for sec in yuzde}
+    else:
+        kullanilan = {sec: 1.0 for sec in yuzde}      # bölümler eşit
+    toplam = sum(kullanilan.values())
+    genel = round(sum(yuzde[sec] * kullanilan[sec] for sec in yuzde) / toplam, 1) if toplam else 0.0
+    return yuzde, genel
 
-    progs = [_item_progress(it) for it in items]
-    return round(sum(progs) / len(progs), 1)
+
+def calc_work_progress(site_id, conn):
+    return montaj_ilerleme(site_id, conn)[1]
 
 # Sevkiyat ilerlemesinde kategori ağırlıkları.
 # Saf adet toplamı yanıltıcıydı: tracker BOM'unda cıvata/pim gibi kalemler
@@ -2164,7 +2239,8 @@ def summarize_report_module(conn, sid, module_name, date):
                     done_count += 1
                 if actual > 0 and len(highlights) < 3:
                     highlights.append(f"{tr(row['item_name'])}: {fmt_report_number(actual, 0)}")
-        pct = round(min(100, total_actual * 100 / total_planned), 1) if total_planned > 0 else 0
+        # Genel yüzde pursantajdan gelir (miktar toplamı kalemleri eşitlerdi)
+        pct = montaj_ilerleme(sid, conn)[1]
         return build_module_summary(
             module_name, label,
             f"%{fmt_report_number(pct, 1)}",
@@ -3120,9 +3196,18 @@ def add_site():
          d.get('company', ''), system_type, (d.get('site_manager') or '').strip())
     )
     site_id = c.lastrowid
-    for (sec_id, name, itype, qty) in work_items_for(system_type):
+    kalemler = work_items_for(system_type)
+    for (sec_id, name, itype, qty) in kalemler:
         c.execute('INSERT INTO work_items (site_id, section_id, item_name, item_type, planned_qty) VALUES (?,?,?,?,?)',
                   (site_id, sec_id, name, itype, qty))
+    # Varsayılan pursantaj (bölüm içinde toplam %100)
+    for sec_id in dict.fromkeys(k[0] for k in kalemler):
+        adlar = [k[1] for k in kalemler if k[0] == sec_id]
+        agirlik = montaj_varsayilan_agirliklar(system_type, sec_id, adlar)
+        satirlar = c.execute('SELECT id FROM work_items WHERE site_id=? AND section_id=? ORDER BY id',
+                             (site_id, sec_id)).fetchall()
+        for i, r in enumerate(satirlar):
+            c.execute('UPDATE work_items SET weight=? WHERE id=?', (agirlik.get(i, 0.0), r[0]))
     # Varsayılan elektrik BOM kalemleri ('Elektrik' kategorisi)
     for (code, name, unit) in DEFAULT_BOM_ELEKTRIK:
         c.execute('INSERT INTO bom_items (site_id, part_code, category, material_name, unit, planned_qty) VALUES (?,?,?,?,?,0)',
@@ -3208,11 +3293,14 @@ def get_work_items(sid):
                     it['shipped'] = montaj_shipped(conn2, sid, it['item_name'], bom_cache)
             else:
                 it['shipped'] = None
-        sec_prog = round(sum(i['progress'] for i in items) / len(items), 1) if items else 0.0
-        result[sec['id']] = {**sec, 'items': items, 'progress': sec_prog}
+        result[sec['id']] = {**sec, 'items': items, 'progress': 0.0,
+                             'weight_total': round(sum(i.get('weight') or 0 for i in items), 2)}
+    yuzde, overall = montaj_ilerleme(sid, conn)
+    bolum_w = montaj_bolum_agirliklari(sid, conn)
+    for sec_id, veri in result.items():
+        veri['progress'] = yuzde.get(sec_id, 0.0)
+        veri['weight'] = bolum_w.get(sec_id)
     conn.close()
-    all_progs = [i['progress'] for s in result.values() for i in s['items']]
-    overall   = round(sum(all_progs) / len(all_progs), 1) if all_progs else 0.0
     return jsonify({'sections': result, 'overall': overall,
                     'section_order': [s['id'] for s in WORK_SECTIONS]})
 
@@ -3246,6 +3334,44 @@ def update_work_item(sid, wid):
         conn.commit()
     conn.close()
     return jsonify({'ok': True})
+
+@app.route('/api/sites/<int:sid>/work-items/weights', methods=['PUT'])
+def set_work_item_weights(sid):
+    """Pursantaj: kalem ağırlıkları (bölüm içinde toplam 100) + bölüm ağırlığı.
+
+    Gövde: {"sections": {"insaat": {"weight": 70, "items": {"12": 15, "13": 0}}}}
+    Bölüm ağırlığı null/0 ise bölümler eşit sayılır.
+    """
+    d = request.get_json(force=True, silent=True) or {}
+    bolumler = d.get('sections') or {}
+    conn = get_db()
+    gecerli = {r['id']: r['section_id'] for r in conn.execute(
+        'SELECT id, section_id FROM work_items WHERE site_id=?', (sid,))}
+    try:
+        for sec_id, veri in bolumler.items():
+            kalemler = (veri or {}).get('items') or {}
+            for ham_id, ham_w in kalemler.items():
+                iid = int(ham_id)
+                if gecerli.get(iid) != sec_id:
+                    conn.close()
+                    return jsonify({'error': 'Kalem bu bölüme ait değil'}), 400
+                w = round(max(0.0, min(100.0, float(ham_w or 0))), 4)
+                conn.execute('UPDATE work_items SET weight=? WHERE id=? AND site_id=?', (w, iid, sid))
+            if 'weight' in (veri or {}):
+                bw = veri.get('weight')
+                bw = 0.0 if bw in (None, '') else round(max(0.0, min(100.0, float(bw))), 4)
+                conn.execute('INSERT INTO work_section_weights (site_id, section_id, weight) VALUES (?,?,?) '
+                             'ON CONFLICT(site_id, section_id) DO UPDATE SET weight=excluded.weight',
+                             (sid, sec_id, bw))
+    except (TypeError, ValueError):
+        conn.rollback()
+        conn.close()
+        return jsonify({'error': 'Pursantaj değerleri sayı olmalı'}), 400
+    conn.commit()
+    yuzde, genel = montaj_ilerleme(sid, conn)
+    conn.close()
+    return jsonify({'ok': True, 'sections': yuzde, 'overall': genel})
+
 
 @app.route('/api/sites/<int:sid>/work-items/order', methods=['PUT'])
 def set_work_items_order(sid):
