@@ -6389,6 +6389,52 @@ def get_production_monthly(sid):
         'items':          [dict(i) for i in items],
     })
 
+@app.route('/api/sites/<int:sid>/production/calendar', methods=['GET'])
+def get_production_calendar(sid):
+    """Kalem × gün üretim tablosu (günlük montaj takvimi).
+
+    Veri seyrek döner: yalnız giriş yapılmış gün/kalem çiftleri. Gün sütunlarını
+    istemci from–to aralığından üretir; 'gunler' ise üretim yapılmış günlerdir
+    (boş günleri gizleme seçeneği bunu kullanır).
+    """
+    conn = get_db()
+    sinir = conn.execute('SELECT MIN(date) a, MAX(date) b FROM production_log WHERE site_id=?',
+                         (sid,)).fetchone()
+    ilk, son = (sinir['a'], sinir['b']) if sinir else (None, None)
+
+    def tarih(deger, yedek):
+        d = (deger or '').strip()
+        return d if re.fullmatch(r'\d{4}-\d{2}-\d{2}', d) else yedek
+
+    bugun = datetime.now().strftime('%Y-%m-%d')
+    bas = tarih(request.args.get('from'), ilk or bugun)
+    bit = tarih(request.args.get('to'), son or bugun)
+    if bas > bit:
+        bas, bit = bit, bas
+
+    kalemler = [dict(r) for r in conn.execute(
+        'SELECT id, section_id, item_name, item_type, planned_qty, actual_qty, COALESCE(weight,0) weight '
+        'FROM work_items WHERE site_id=? ORDER BY section_id, sort_order, id', (sid,))]
+    satirlar = conn.execute(
+        'SELECT work_item_id, date, SUM(quantity) q FROM production_log '
+        'WHERE site_id=? AND date BETWEEN ? AND ? GROUP BY work_item_id, date',
+        (sid, bas, bit)).fetchall()
+    conn.close()
+
+    veri, toplam, gunler = {}, {}, set()
+    for r in satirlar:
+        q = r['q'] or 0
+        if not q:
+            continue
+        anahtar = str(r['work_item_id'])
+        veri.setdefault(anahtar, {})[r['date']] = round(q, 3)
+        toplam[anahtar] = round(toplam.get(anahtar, 0) + q, 3)
+        gunler.add(r['date'])
+    return jsonify({'from': bas, 'to': bit, 'ilk': ilk, 'son': son,
+                    'items': kalemler, 'veri': veri, 'toplam': toplam,
+                    'gunler': sorted(gunler)})
+
+
 @app.route('/api/sites/<int:sid>/production/<int:lid>', methods=['DELETE'])
 def delete_production_entry(sid, lid):
     conn = get_db()
