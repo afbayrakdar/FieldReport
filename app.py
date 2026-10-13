@@ -7535,6 +7535,14 @@ def undo_harita_durum(sid):
 def download_backup():
     """Anlık bir yedek alıp indirir."""
     try:
+        onceki = os.path.getsize(DB_PATH) if os.path.exists(DB_PATH) else 0
+        d = disk_durumu()
+        if d and d['free'] < onceki * 1.05:
+            mevcut = list_backups()
+            return jsonify({'error': 'Sunucuda yeni kopya için yer yok. Aşağıdaki mevcut yedeği '
+                                     'indirip sunucudan silerek yer açabilirsiniz.',
+                            'free': d['free'], 'need': int(onceki * 1.05),
+                            'latest': mevcut[0]['name'] if mevcut else None}), 507
         stamp = datetime.now().strftime('%Y-%m-%d_%H%M')
         tmp   = os.path.join(BACKUP_DIR, f'{BACKUP_PREFIX}indirme-{stamp}.db')
         backup_db(tmp)
@@ -7582,9 +7590,13 @@ def prune_backup_files():
     """
     d = request.get_json(force=True, silent=True) or {}
     try:
-        keep = max(1, int(d.get('keep', 4)))     # en az 1 yedek daima kalır
+        keep = max(0, int(d.get('keep', 4)))
     except (TypeError, ValueError):
         keep = 4
+    # Sonuncuyu silmek ancak açık onayla: indirildiğinden emin olunmalı
+    if keep == 0 and not d.get('hepsini_sil'):
+        return jsonify({'error': 'Son yedeği silmek için hepsini_sil=true gerekir '
+                                 '(önce yedeği indirin)'}), 400
     dosyalar = sorted(glob.glob(os.path.join(BACKUP_DIR, f'{BACKUP_PREFIX}*.db')), reverse=True)
     silinen, kazanc = [], 0
     for f in dosyalar[keep:]:
@@ -7623,6 +7635,62 @@ def get_photo_stats():
         return jsonify({'count': r['n'], 'total': r['toplam'],
                         'saved': r['kazanc'], 'pending': r['bekleyen']})
     except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/admin/db-stats', methods=['GET'])
+def get_db_stats():
+    """Veritabanı dosyasının içindeki boş alan.
+
+    Fotoğraf sıkıştırması blob'ları küçültüyor ama SQLite dosyası kendiliğinden
+    küçülmüyor; boşalan sayfalar 'freelist'te birikiyor. auto_vacuum kapalı
+    olduğu için incremental_vacuum da işe yaramıyor — alanı geri vermenin yolu
+    VACUUM (bkz. /api/admin/compact).
+    """
+    try:
+        conn = get_db()
+        sayfa = conn.execute('PRAGMA page_size').fetchone()[0]
+        toplam = conn.execute('PRAGMA page_count').fetchone()[0]
+        bos = conn.execute('PRAGMA freelist_count').fetchone()[0]
+        av = conn.execute('PRAGMA auto_vacuum').fetchone()[0]
+        conn.close()
+        wal = DB_PATH + '-wal'
+        return jsonify({'db_size': os.path.getsize(DB_PATH) if os.path.exists(DB_PATH) else 0,
+                        'wal_size': os.path.getsize(wal) if os.path.exists(wal) else 0,
+                        'page_size': sayfa, 'pages': toplam, 'free_pages': bos,
+                        'reclaimable': bos * sayfa, 'auto_vacuum': av,
+                        'disk': disk_durumu()})
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/admin/compact', methods=['POST'])
+def compact_db():
+    """VACUUM: dosya içindeki boş alanı diske geri verir.
+
+    Tüm veritabanını kilitler (170 MB'lık dosyada ~10-30 sn) ve geçici olarak
+    dosya boyutu kadar boş alan ister; bu yüzden yer yoksa çalıştırılmaz.
+    Bundan sonra auto_vacuum=INCREMENTAL devrede olur, boşalan sayfalar
+    kendiliğinden geri verilebilir hale gelir.
+    """
+    try:
+        onceki = os.path.getsize(DB_PATH) if os.path.exists(DB_PATH) else 0
+        d = disk_durumu()
+        if d and d['free'] < onceki * 1.1:
+            return jsonify({'error': 'Diskte yer yok: VACUUM dosya boyutu kadar geçici alan ister. '
+                                     'Önce sunucudaki yedekleri silin.',
+                            'need': int(onceki * 1.1), 'free': d['free']}), 507
+        conn = sqlite3.connect(DB_PATH, timeout=60.0)
+        conn.execute('PRAGMA auto_vacuum = INCREMENTAL')   # VACUUM ile kalıcı olur
+        conn.execute('VACUUM')
+        conn.execute('PRAGMA wal_checkpoint(TRUNCATE)')
+        conn.close()
+        sonraki = os.path.getsize(DB_PATH) if os.path.exists(DB_PATH) else 0
+        print(f'[VACUUM] {onceki/1024/1024:.1f} MB -> {sonraki/1024/1024:.1f} MB', flush=True)
+        return jsonify({'ok': True, 'before': onceki, 'after': sonraki,
+                        'freed': max(0, onceki - sonraki), 'disk': disk_durumu()})
+    except Exception as e:
+        print(f'[VACUUM] hata: {e}', flush=True)
         return jsonify({'error': str(e)}), 500
 
 

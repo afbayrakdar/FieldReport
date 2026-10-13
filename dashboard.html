@@ -601,6 +601,8 @@ input:-webkit-autofill,input:-webkit-autofill:hover,input:-webkit-autofill:focus
 .sys-badge.fixed{background:rgba(59,130,246,0.16);color:#7fb0ff;border:1px solid rgba(59,130,246,0.3)}
 .sys-badge.tracker{background:rgba(251,191,36,0.16);color:#fbd24a;border:1px solid rgba(251,191,36,0.32)}
 .admin-site-meta{font-size:0.72rem;color:var(--muted)}
+.bk-araclar{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.bk-indir{color:var(--accent);margin-left:8px;font-size:0.9rem}
 .bk-row{display:flex;align-items:center;gap:10px;padding:6px 0;border-bottom:1px solid var(--border2);font-size:0.78rem}
 .bk-row:last-child{border-bottom:none}
 .bk-row .bk-name{font-family:'Space Grotesk',monospace;color:var(--text)}
@@ -1844,7 +1846,13 @@ table.tkv td.tkv-v:hover,table.tkv td.tkv-b:hover{background:rgba(59,130,246,0.1
       </div>
       <div id="diskDurum" class="disk-durum"></div>
       <div id="photoStats" style="margin-bottom:10px"></div>
+      <div id="dbStats" style="margin-bottom:10px"></div>
       <div id="backupList"><div class="loader">Yükleniyor…</div></div>
+      <div class="bk-araclar">
+        <button class="btn-ghost btn-sm" onclick="bkSil(1, this)"><i class="ph ph-trash"></i> Eski yedekleri sil</button>
+        <button class="btn-ghost btn-sm" onclick="bkSil(0, this)" title="Son yedek dahil hepsini siler — önce indirin"><i class="ph ph-trash"></i> Hepsini sil</button>
+        <button class="btn-ghost btn-sm" onclick="bkSikistir(this)" title="Dosya içindeki boş alanı diske geri verir"><i class="ph ph-arrows-in-simple"></i> Veritabanını sıkıştır</button>
+      </div>
     </div>
   </div>
 
@@ -14201,7 +14209,51 @@ async function renderBackupList() {
       <span class="bk-name">${escHtml(b.name)}</span>
       <span class="bk-when">${escHtml(b.mtime)}${i === 0 ? ' · <span class="bk-latest">en yeni</span>' : ''}</span>
       <span class="bk-size">${fmtBytes(b.size)}</span>
+      <a class="bk-indir" href="${API}/api/admin/backup-file?name=${encodeURIComponent(b.name)}"
+         download title="Sunucudaki bu dosyayı indir (yeni kopya oluşturmaz)"><i class="ph ph-download-simple"></i></a>
     </div>`).join('');
+  renderDbStats();
+}
+
+// Dosya içindeki boş alan — VACUUM ile geri alınabilecek kısım
+async function renderDbStats() {
+  const el = document.getElementById('dbStats');
+  if (!el) return;
+  const r = await api('GET', '/api/admin/db-stats');
+  if (!r || r.error) { el.innerHTML = ''; return; }
+  const geri = r.reclaimable || 0;
+  el.innerHTML = `
+    <div style="display:flex;align-items:center;gap:8px;font-size:0.75rem;padding:8px 10px;
+                background:var(--surface2);border:1px solid var(--border);border-radius:var(--radius-sm)">
+      <i class="ph ph-database" style="color:var(--muted)"></i>
+      <span>Veritabanı <b>${fmtBytes(r.db_size)}</b>${r.wal_size ? ` · WAL ${fmtBytes(r.wal_size)}` : ''}</span>
+      ${geri > 1024 * 1024 ? `<span style="color:var(--warning,#f59e0b)">dosya içinde ${fmtBytes(geri)} boş alan — "Veritabanını sıkıştır" ile geri alınır</span>` : ''}
+    </div>`;
+}
+
+async function bkSil(keep, btn) {
+  const mesaj = keep === 0
+    ? 'Sunucudaki TÜM yedekler silinecek. Güncel yedeği bilgisayarınıza indirdiğinizden emin misiniz?\n\nSaha verisine dokunulmaz, yalnızca veritabanının kopyaları silinir.'
+    : 'En yeni yedek kalacak, eskiler silinecek. Devam edilsin mi?';
+  if (!confirm(mesaj)) return;
+  const eski = btn.innerHTML;
+  btn.disabled = true; btn.innerHTML = '<i class="ph ph-spinner"></i> Siliniyor…';
+  const res = await api('POST', '/api/admin/backup-prune', keep === 0 ? { keep: 0, hepsini_sil: true } : { keep });
+  btn.disabled = false; btn.innerHTML = eski;
+  if (!res || res.error) { toast((res && res.error) || 'Silinemedi', 'error'); return; }
+  toast(`<i class="ph ph-check"></i> ${res.removed.length} dosya silindi · ${fmtBytes(res.freed)} yer açıldı`);
+  renderBackupList();
+}
+
+async function bkSikistir(btn) {
+  if (!confirm('Veritabanı sıkıştırılacak (VACUUM). İşlem sırasında kayıt yazılamaz, 170 MB için yaklaşık yarım dakika sürer.\n\nDevam edilsin mi?')) return;
+  const eski = btn.innerHTML;
+  btn.disabled = true; btn.innerHTML = '<i class="ph ph-spinner"></i> Sıkıştırılıyor…';
+  const res = await api('POST', '/api/admin/compact', {});
+  btn.disabled = false; btn.innerHTML = eski;
+  if (!res || res.error) { toast((res && res.error) || 'Sıkıştırılamadı', 'error'); return; }
+  toast(`<i class="ph ph-check"></i> ${fmtBytes(res.before)} → ${fmtBytes(res.after)} · ${fmtBytes(res.freed)} geri alındı`);
+  renderBackupList();
 }
 
 // Yedeği tarayıcı üzerinden indirir. Blob'a alıp indiriyoruz ki oturum
