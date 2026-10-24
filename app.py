@@ -5128,7 +5128,7 @@ def export_puantaj_xlsx(sid):
     ws.append([f"{saha['name'] if saha else ''} · Puantaj", f'{gun_fmt(bas)} – {gun_fmt(bit)}'])
     ws['A1'].font = Font(bold=True, size=13)
     ws.append([])
-    basliklar = ['Personel', 'Firma', 'Görev'] + [t[8:] + '.' + t[5:7] for t in tarihler] + \
+    basliklar = ['Personel', 'TC No', 'Firma', 'Görev'] + [t[8:] + '.' + t[5:7] for t in tarihler] + \
                 ['Çalışılan', 'Yarım', 'Gelmedi', 'FM (saat)', 'Ücretli gün', 'Hak ediş']
     ws.append(basliklar)
     for h in ws[3]:
@@ -5138,29 +5138,31 @@ def export_puantaj_xlsx(sid):
         h.border = kenar
     for s in satirlar:
         p = s['person']
-        satir = [p['full_name'], s['firma'], p['category_name'] or p['role'] or '']
+        satir = [p['full_name'], p['tc_no'] or '', s['firma'],
+                 p['category_name'] or p['role'] or '']
         for t in tarihler:
             r = s['gunler'].get(t)
             satir.append(PUAN_STATU_KISA.get(r['status'], '') if r else '')
         satir += [s['calisilan'], s['counts'].get('half_day', 0), s['counts'].get('absent', 0),
                   s['ot'], s['ucretli'], s['hakedis']]
         ws.append(satir)
+    ilk_gun, son_gun = 5, len(tarihler) + 4        # gün sütunlarının aralığı
     for i, sut in enumerate(ws.iter_cols(min_row=3, max_row=ws.max_row), start=1):
         harf = sut[0].column_letter
-        ws.column_dimensions[harf].width = 26 if i == 1 else (16 if i <= 3 else
-                                                              (11 if i > len(tarihler) + 3 else 5))
+        ws.column_dimensions[harf].width = (26 if i == 1 else 14 if i == 2 else
+                                            16 if i <= 4 else 5 if i <= son_gun else 11)
         for h in sut[1:]:
             h.border = kenar
-            if 3 < i <= len(tarihler) + 3:
+            if ilk_gun <= i <= son_gun:
                 h.alignment = orta
-    ws.freeze_panes = 'D4'
+    ws.freeze_panes = 'E4'
 
     # ── Sayfa 2: özet ve hak ediş ──
     ws2 = wb.create_sheet('Özet ve Hak Ediş')
     ws2.append([f"{saha['name'] if saha else ''} · Hak ediş özeti", f'{gun_fmt(bas)} – {gun_fmt(bit)}'])
     ws2['A1'].font = Font(bold=True, size=13)
     ws2.append([])
-    ozet_basliklar = ['Personel', 'Firma', 'Görev', 'Çalıştı', 'Yarım gün', 'Hafta sonu çalıştı',
+    ozet_basliklar = ['Personel', 'TC No', 'Firma', 'Görev', 'Çalıştı', 'Yarım gün', 'Hafta sonu çalıştı',
                       'Resmi tatil', 'Ücretli izin', 'Yıllık izin', 'Raporlu', 'Ücretsiz izin',
                       'Gelmedi', 'Fazla mesai (saat)', 'Ücretli gün', 'Aylık ücret',
                       'Para birimi', 'Hak ediş']
@@ -5172,7 +5174,8 @@ def export_puantaj_xlsx(sid):
         h.border = kenar
     for s in satirlar:
         p, c = s['person'], s['counts']
-        ws2.append([p['full_name'], s['firma'], p['category_name'] or p['role'] or '',
+        ws2.append([p['full_name'], p['tc_no'] or '', s['firma'],
+                    p['category_name'] or p['role'] or '',
                     c.get('worked', 0), c.get('half_day', 0), c.get('weekend_worked', 0),
                     c.get('holiday_worked', 0), c.get('paid_leave', 0), c.get('annual_leave', 0),
                     c.get('sick', 0), c.get('unpaid_leave', 0), c.get('absent', 0),
@@ -5180,18 +5183,19 @@ def export_puantaj_xlsx(sid):
                     p['currency'] or 'TRY', s['hakedis']])
     son = ws2.max_row
     if satirlar:
-        ws2.append(['TOPLAM', '', ''] + [f'=SUM({h}4:{h}{son})' for h in
-                                         ('D', 'E', 'F', 'G', 'H', 'I', 'J', 'K', 'L', 'M', 'N')]
-                   + ['', '', f'=SUM(Q4:Q{son})'])
+        ws2.append(['TOPLAM', '', '', ''] + [f'=SUM({h}4:{h}{son})' for h in
+                                             ('E', 'F', 'G', 'H', 'I', 'J', 'K', 'L', 'M', 'N', 'O')]
+                   + ['', '', f'=SUM(R4:R{son})'])
         for h in ws2[ws2.max_row]:
             h.font = kalin
             h.fill = gri
     for i, sut in enumerate(ws2.iter_cols(min_row=3, max_row=ws2.max_row), start=1):
         harf = sut[0].column_letter
-        ws2.column_dimensions[harf].width = 26 if i == 1 else (18 if i in (2, 3) else 13)
+        ws2.column_dimensions[harf].width = (26 if i == 1 else 14 if i == 2 else
+                                             18 if i in (3, 4) else 13)
         for h in sut[1:]:
             h.border = kenar
-            if i > 3:
+            if i > 4:
                 h.alignment = orta
     ws2.freeze_panes = 'A4'
 
