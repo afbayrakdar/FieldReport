@@ -404,7 +404,7 @@ def _gather(conn, sid, date, report_row=None):
         prow = conn.execute(
             '''SELECT COUNT(*) c FROM puantaj_person_days d
                JOIN puantaj_persons p ON p.id=d.person_id
-               WHERE d.site_id=? AND d.date=? AND d.status IN ('worked','holiday_worked','weekend_worked') AND p.active=1''',
+               WHERE d.site_id=? AND d.date=? AND d.status IN ('worked','holiday_worked','weekend_worked','half_day') AND p.active=1''',
             (sid, date)
         ).fetchone()
         workers_today = prow['c'] if prow else 0
@@ -415,7 +415,7 @@ def _gather(conn, sid, date, report_row=None):
                    FROM puantaj_person_days d
                    JOIN puantaj_persons p ON p.id=d.person_id
                    LEFT JOIN subcontractors s ON s.id=p.entity_id AND p.entity_type='sub'
-                   WHERE d.site_id=? AND d.date=? AND d.status IN ('worked','holiday_worked','weekend_worked') AND p.active=1
+                   WHERE d.site_id=? AND d.date=? AND d.status IN ('worked','holiday_worked','weekend_worked','half_day') AND p.active=1
                    GROUP BY firm ORDER BY c DESC''',
                 (sid, date)
             ).fetchall()
@@ -515,13 +515,13 @@ def _weather_icon_path(weather_kind, get_weather_icon_path_fn):
 
 
 # ── Detaylı (isim isim) günlük modül render'ları ────────────────────────
-PUAN_ST = {'worked': 'Çalıştı', 'paid_leave': 'Ücretli İzin', 'annual_leave': 'Yıllık İzin',
+PUAN_ST = {'worked': 'Çalıştı', 'half_day': 'Yarım Gün', 'paid_leave': 'Ücretli İzin', 'annual_leave': 'Yıllık İzin',
            'unpaid_leave': 'Ücretsiz İzin', 'sick': 'Raporlu', 'absent': 'Gelmedi',
            'holiday_worked': 'Resmi Tatil Çalıştı',
            'weekend_worked': 'Haftasonu - Çalıştı', 'weekend_off': 'Haftasonu - Çalışmadı'}
 MAK_ST = {'worked': 'Çalıştı', 'idle': 'Çalışmadı', 'broken': 'Arızalı',
           'maintenance': 'Bakım', 'waiting': 'Bekleme'}
-PRESENT = ('worked', 'holiday_worked', 'weekend_worked')
+PRESENT = ('worked', 'holiday_worked', 'weekend_worked', 'half_day')
 
 
 def _fit_photo_mm(blob, max_w=150.0, max_h=170.0):

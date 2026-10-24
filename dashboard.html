@@ -961,7 +961,11 @@ body.hed-acik{overflow:hidden}
 .puan-detail-section{margin-top:24px;padding-top:18px;border-top:1px solid var(--border)}
 .puan-detail-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;flex-wrap:wrap;gap:8px}
 .puan-detail-title{margin:0;font-size:1rem;font-weight:700;color:var(--text)}
-.puan-detail-tablewrap{overflow-x:auto;border:1px solid var(--border);border-radius:var(--radius-sm)}
+.puan-detail-tablewrap{overflow:auto;border:1px solid var(--border);border-radius:var(--radius-sm)}
+@media (min-width:641px){
+  .puan-detail-tablewrap{max-height:70vh}
+  .puan-detail-tablewrap thead th{position:sticky;top:0;z-index:3}
+}
 .puan-detail-table{width:100%;border-collapse:collapse;font-size:0.82rem}
 .puan-detail-table th{background:var(--surface2);color:var(--text2);font-size:0.72rem;font-weight:700;padding:8px 10px;text-align:left;border-bottom:1px solid var(--border);text-transform:uppercase;letter-spacing:0.04em}
 .puan-detail-table td{padding:7px 10px;border-bottom:1px solid var(--border2);color:var(--text)}
@@ -987,7 +991,20 @@ body.hed-acik{overflow:hidden}
 .mak-dt-input:not(:placeholder-shown){border-color:rgba(239,68,68,0.4);color:#ef4444}
 
 /* ── AYLIK ÖZET ── */
-.puan-monthly-tablewrap{overflow-x:auto;border:1px solid var(--border);border-radius:var(--radius-sm)}
+/* Yatay kaydırma çubuğu tablonun en altında kalıyordu: 60-70 satırlık tabloda
+   çubuğa ulaşmak için sayfayı sonuna kadar kaydırmak gerekiyordu, üstelik o
+   noktada gün başlıkları da görünmüyordu. Yükseklik sınırlanınca çubuk hep
+   ekranda, başlık satırı da yapışkan. */
+.puan-monthly-tablewrap{overflow:auto;border:1px solid var(--border);border-radius:var(--radius-sm)}
+.puan-monthly-table .puan-mn-name{z-index:2}
+/* Yükseklik sınırı yalnız masaüstünde: dar ekranda iç kaydırma sayfayı
+   kaydırmayı zorlaştırıyor, telefonda tabloyu parmakla yana kaydırmak
+   zaten çalışıyor. */
+@media (min-width:641px){
+  .puan-monthly-tablewrap{max-height:70vh}
+  .puan-monthly-tablewrap thead th{position:sticky;top:0;z-index:3}
+  .puan-monthly-tablewrap thead .puan-mn-name{z-index:4}
+}
 .puan-monthly-table{border-collapse:collapse;font-size:0.78rem;min-width:100%}
 .puan-monthly-table th{background:var(--surface2);color:var(--text2);font-size:0.68rem;font-weight:700;padding:6px 4px;text-align:center;border-bottom:1px solid var(--border);white-space:nowrap}
 .puan-monthly-table td{padding:5px 4px;border-bottom:1px solid var(--border2);text-align:center;color:var(--text);white-space:nowrap}
@@ -2615,6 +2632,40 @@ table.tkv td.tkv-v:hover,table.tkv td.tkv-b:hover{background:rgba(59,130,246,0.1
     </div>
     <div class="modal-footer">
       <button class="btn-ghost" onclick="closeModal('modalMakineCategories')">Kapat</button>
+    </div>
+  </div>
+</div>
+
+<!-- ── MODAL: PUANTAJ EXCEL AKTARIMI ── -->
+<div class="modal-overlay" id="modalPuanExport">
+  <div class="modal" style="max-width:460px">
+    <div class="modal-title">
+      <i class="ph ph-microsoft-excel-logo"></i> Puantajı Excel'e aktar
+      <button class="modal-close" onclick="closeModal('modalPuanExport')"><i class="ph ph-x"></i></button>
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label>Başlangıç</label>
+        <input type="date" id="pxBas">
+      </div>
+      <div class="form-group">
+        <label>Bitiş</label>
+        <input type="date" id="pxBit">
+      </div>
+    </div>
+    <div class="hed-not" style="margin-bottom:10px">
+      Hazır aralıklar:
+      <button class="btn-ghost btn-xs" onclick="puanExportHazir('buay')">Bu ay</button>
+      <button class="btn-ghost btn-xs" onclick="puanExportHazir('gecenay')">Geçen ay</button>
+      <button class="btn-ghost btn-xs" onclick="puanExportHazir('tumu')">Tümü</button>
+    </div>
+    <div class="hed-not">Dosyada üç sayfa olur: gün gün puantaj, kişi bazında özet ve hak ediş,
+      bir de kısaltmaların açıklaması. Yarım günler 0,5 yevmiye sayılır.</div>
+    <div class="modal-footer">
+      <button class="btn-ghost" onclick="closeModal('modalPuanExport')">İptal</button>
+      <button class="btn-primary" id="pxIndirBtn" onclick="puanExportIndir()">
+        <i class="ph ph-download-simple"></i> İndir
+      </button>
     </div>
   </div>
 </div>
@@ -5938,10 +5989,13 @@ function renderPuantajTab() {
     <div class="puan-detail-section">
       <div class="puan-detail-header">
         <h3 class="puan-detail-title">Aylık Özet ve Hak Ediş</h3>
-        <div style="display:flex;gap:8px;align-items:center">
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
           <button class="btn-ghost btn-sm" onclick="puanMonthShift(-1)"><i class="ph ph-caret-left"></i></button>
           <span id="puanMonthLabel" style="font-weight:600">—</span>
           <button class="btn-ghost btn-sm" onclick="puanMonthShift(1)"><i class="ph ph-caret-right"></i></button>
+          <button class="btn-primary btn-sm" onclick="openPuanExport()" title="Seçtiğiniz tarih aralığı için puantaj ve hak ediş tablosunu Excel olarak indirir">
+            <i class="ph ph-microsoft-excel-logo"></i> Excel'e aktar
+          </button>
         </div>
       </div>
       <div id="puanMonthlyWrap"></div>
@@ -6120,6 +6174,7 @@ async function refreshPuantajAndFinance() {
 const PUAN_STATUS_OPTS = [
   { val: '',                label: '—',                   color: '#6b7280' },
   { val: 'worked',          label: 'Çalıştı',             color: '#10b981' },
+  { val: 'half_day',        label: 'Yarım Gün Çalıştı',   color: '#84cc16' },
   { val: 'paid_leave',      label: 'Ücretli İzin',        color: '#3b82f6' },
   { val: 'annual_leave',    label: 'Yıllık İzin',         color: '#0ea5e9' },
   { val: 'unpaid_leave',    label: 'Ücretsiz İzin',       color: '#f59e0b' },
@@ -6131,10 +6186,16 @@ const PUAN_STATUS_OPTS = [
 ];
 // Hafta sonu çalışıldığında otomatik eklenen fazla mesai (saat)
 const WEEKEND_WORKED_OT = 8;
-// Fiilen çalışılan gün sayısı (hafta sonu çalışması dahil, hafta sonu tatili hariç)
+// Fiilen çalışılan gün sayısı (hafta sonu çalışması dahil, hafta sonu tatili
+// hariç). Yarım gün 0,5 yevmiye sayılır.
 function puanWorkedDays(cnt) {
   cnt = cnt || {};
-  return (cnt.worked || 0) + (cnt.holiday_worked || 0) + (cnt.weekend_worked || 0);
+  return (cnt.worked || 0) + (cnt.holiday_worked || 0) + (cnt.weekend_worked || 0)
+       + (cnt.half_day || 0) * 0.5;
+}
+// 3 / 3,5 gibi: yarım günler ondalıkla, tamlar sade
+function puanGun(n) {
+  return (Math.round((n || 0) * 10) / 10).toLocaleString('tr-TR');
 }
 
 function puanStatusLabel(v) {
@@ -6348,6 +6409,63 @@ async function deletePuanPerson() {
   toast('Personel silindi');
 }
 
+// ── PUANTAJ EXCEL AKTARIMI ────────────────────────────────────────────
+function openPuanExport() {
+  const ay = puanCurrentMonth || (S.puantaj?.date || today()).slice(0, 7);
+  const [y, m] = ay.split('-').map(Number);
+  document.getElementById('pxBas').value = `${ay}-01`;
+  document.getElementById('pxBit').value = `${ay}-${String(new Date(y, m, 0).getDate()).padStart(2, '0')}`;
+  openModal('modalPuanExport');
+}
+
+function puanExportHazir(hangi) {
+  const bugun = new Date();
+  let bas, bit;
+  if (hangi === 'tumu') {
+    bas = '2020-01-01';
+    bit = today();
+  } else {
+    const kaydir = hangi === 'gecenay' ? -1 : 0;
+    const ilk = new Date(bugun.getFullYear(), bugun.getMonth() + kaydir, 1);
+    const son = new Date(bugun.getFullYear(), bugun.getMonth() + kaydir + 1, 0);
+    const yaz = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    bas = yaz(ilk); bit = yaz(son);
+  }
+  document.getElementById('pxBas').value = bas;
+  document.getElementById('pxBit').value = bit;
+}
+
+async function puanExportIndir() {
+  const bas = document.getElementById('pxBas').value;
+  const bit = document.getElementById('pxBit').value;
+  if (!bas || !bit) { toast('Tarih aralığı seçin', 'error'); return; }
+  const btn = document.getElementById('pxIndirBtn');
+  const eski = btn.innerHTML;
+  btn.disabled = true; btn.innerHTML = '<i class="ph ph-spinner"></i> Hazırlanıyor…';
+  try {
+    const r = await fetch(`${API}/api/sites/${S.site.id}/puantaj/export?from=${bas}&to=${bit}`);
+    if (!r.ok) {
+      let msg = `HTTP ${r.status}`;
+      try { msg = (await r.json()).error || msg; } catch (e) {}
+      toast(msg, 'error');
+      return;
+    }
+    const blob = await r.blob();
+    const ad = (r.headers.get('content-disposition') || '').match(/filename\*?=(?:UTF-8'')?"?([^";]+)/);
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = ad ? decodeURIComponent(ad[1]) : `puantaj_${bas}_${bit}.xlsx`;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+    closeModal('modalPuanExport');
+    toast('<i class="ph ph-check"></i> Excel indirildi');
+  } catch (e) {
+    toast('İndirilemedi: ' + e.message, 'error');
+  } finally {
+    btn.disabled = false; btn.innerHTML = eski;
+  }
+}
+
 // ── PUANTAJ AYLIK ÖZET ────────────────────────────────────────────────
 let puanCurrentMonth = null;
 
@@ -6380,7 +6498,7 @@ async function loadAndRenderPuanMonthly() {
   }
 
   const STATUS_CHAR = {
-    worked: 'Ç', paid_leave: 'Üİ', annual_leave: 'Yİ', unpaid_leave: 'ÜZ',
+    worked: 'Ç', half_day: 'Y', paid_leave: 'Üİ', annual_leave: 'Yİ', unpaid_leave: 'ÜZ',
     sick: 'R', absent: 'G', holiday_worked: 'T',
     weekend_off: 'HT', weekend_worked: 'HÇ',
   };
@@ -6423,7 +6541,7 @@ async function loadAndRenderPuanMonthly() {
                 return `<td class="puan-mn-day" title="${d.date}: ${puanStatusLabel(d.status)}${d.overtime?` (+${d.overtime}sa)`:''}"
                             style="color:${ch?co:'transparent'};font-weight:700">${ch || '·'}</td>`;
               }).join('')}
-              <td class="puan-mn-tot">${puanWorkedDays(p.counts)}</td>
+              <td class="puan-mn-tot">${puanGun(puanWorkedDays(p.counts))}</td>
               <td class="puan-mn-tot">${(p.counts?.absent || 0) + (p.counts?.unpaid_leave || 0)}</td>
               <td class="puan-mn-tot">${p.ot_total || 0}</td>
               <td class="puan-mn-earn">${symCur}${(p.earnings || 0).toLocaleString('tr-TR', {minimumFractionDigits: 2, maximumFractionDigits: 2})}</td>
@@ -6432,7 +6550,7 @@ async function loadAndRenderPuanMonthly() {
         </tbody>
       </table>
       <div style="font-size:0.7rem;color:var(--muted);margin-top:8px">
-        <strong>Ç</strong> Çalıştı · <strong>Üİ</strong> Ücretli İzin · <strong>Yİ</strong> Yıllık İzin · <strong>ÜZ</strong> Ücretsiz İzin ·
+        <strong>Ç</strong> Çalıştı · <strong>Y</strong> Yarım Gün (0,5 yevmiye) · <strong>Üİ</strong> Ücretli İzin · <strong>Yİ</strong> Yıllık İzin · <strong>ÜZ</strong> Ücretsiz İzin ·
         <strong>R</strong> Raporlu · <strong>G</strong> Gelmedi · <strong>T</strong> Resmi Tatil Çalıştı ·
         <strong>HT</strong> Haftasonu Çalışmadı · <strong>HÇ</strong> Haftasonu Çalıştı · <strong>FM</strong> Fazla Mesai (saat) ·
         <strong>×</strong> Çıkış sonrası
@@ -6452,7 +6570,8 @@ function renderPuanCharts(persons, daysInMonth) {
   }
   persons.forEach(p => {
     (p.days || []).forEach(dd => {
-      if (dd.status === 'worked' || dd.status === 'holiday_worked' || dd.status === 'weekend_worked') {
+      if (dd.status === 'worked' || dd.status === 'holiday_worked' || dd.status === 'weekend_worked'
+          || dd.status === 'half_day') {
         const day = parseInt(dd.date.slice(-2));
         dailyActive[day] = (dailyActive[day] || 0) + 1;
       }
@@ -6464,7 +6583,7 @@ function renderPuanCharts(persons, daysInMonth) {
                    Math.max(1, dailyVals.filter(v => v > 0).length);
 
   // 2) Statü dağılımı (donut)
-  const statusTotals = {worked: 0, paid_leave: 0, annual_leave: 0, unpaid_leave: 0, sick: 0, absent: 0,
+  const statusTotals = {worked: 0, half_day: 0, paid_leave: 0, annual_leave: 0, unpaid_leave: 0, sick: 0, absent: 0,
                         holiday_worked: 0, weekend_worked: 0, weekend_off: 0};
   persons.forEach(p => {
     Object.keys(statusTotals).forEach(k => {
@@ -6472,12 +6591,12 @@ function renderPuanCharts(persons, daysInMonth) {
     });
   });
   const statusColors = {
-    worked: '#10b981', paid_leave: '#3b82f6', annual_leave: '#0ea5e9',
+    worked: '#10b981', half_day: '#84cc16', paid_leave: '#3b82f6', annual_leave: '#0ea5e9',
     unpaid_leave: '#f59e0b', sick: '#a855f7', absent: '#ef4444', holiday_worked: '#06b6d4',
     weekend_worked: '#14b8a6', weekend_off: '#64748b',
   };
   const statusLabels = {
-    worked: 'Çalıştı', paid_leave: 'Ücretli İzin', annual_leave: 'Yıllık İzin',
+    worked: 'Çalıştı', half_day: 'Yarım Gün', paid_leave: 'Ücretli İzin', annual_leave: 'Yıllık İzin',
     unpaid_leave: 'Ücretsiz İzin', sick: 'Raporlu', absent: 'Gelmedi', holiday_worked: 'Resmi Tatil Çalıştı',
     weekend_worked: 'Haftasonu - Çalıştı', weekend_off: 'Haftasonu - Çalışmadı',
   };

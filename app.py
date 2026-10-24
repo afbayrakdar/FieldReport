@@ -4909,10 +4909,33 @@ def save_puantaj(sid):
 # ─── PUANTAJ PERSONELLER ───────────────────────────────────────────────
 # Sahada fiilen bulunan sayılan statüler (günlük personel sayısı için)
 # Not: 'weekend_off' sahada değildir — ücretli sayılır ama başı sayılmaz.
-PUAN_WORKING_STATUSES = ('worked', 'holiday_worked', 'weekend_worked')
+PUAN_WORKING_STATUSES = ('worked', 'holiday_worked', 'weekend_worked', 'half_day')
 # Ücretli (hak edişte gün olarak sayılan) statüler
 PUAN_PAID_STATUSES = ('worked', 'holiday_worked', 'weekend_worked', 'weekend_off',
-                      'paid_leave', 'sick', 'annual_leave')
+                      'paid_leave', 'sick', 'annual_leave', 'half_day')
+# Gün ağırlığı: yarım gün yevmiyenin yarısı sayılır (kişi sayımında 1 kişidir)
+PUAN_GUN_AGIRLIK = {'half_day': 0.5}
+PUAN_STATU_ETIKET = {
+    'worked': 'Çalıştı', 'half_day': 'Yarım Gün', 'paid_leave': 'Ücretli İzin',
+    'annual_leave': 'Yıllık İzin', 'unpaid_leave': 'Ücretsiz İzin', 'sick': 'Raporlu',
+    'absent': 'Gelmedi', 'holiday_worked': 'Resmi Tatil Çalıştı',
+    'weekend_off': 'Haftasonu - Çalışmadı', 'weekend_worked': 'Haftasonu - Çalıştı',
+}
+PUAN_STATU_KISA = {
+    'worked': 'Ç', 'half_day': 'Y', 'paid_leave': 'Üİ', 'annual_leave': 'Yİ',
+    'unpaid_leave': 'ÜZ', 'sick': 'R', 'absent': 'G', 'holiday_worked': 'T',
+    'weekend_off': 'HT', 'weekend_worked': 'HÇ',
+}
+
+
+def puan_gun_sayisi(cnt):
+    """Ücretli gün toplamı — yarım gün 0,5 sayılır."""
+    return sum((cnt.get(s, 0) or 0) * PUAN_GUN_AGIRLIK.get(s, 1.0) for s in PUAN_PAID_STATUSES)
+
+
+def puan_calisilan_gun(cnt):
+    """Fiilen çalışılan gün — yarım gün 0,5."""
+    return sum((cnt.get(s, 0) or 0) * PUAN_GUN_AGIRLIK.get(s, 1.0) for s in PUAN_WORKING_STATUSES)
 # Hafta sonu çalışması otomatik fazla mesai (saat)
 WEEKEND_WORKED_OT = 8.0
 
@@ -5014,6 +5037,187 @@ def delete_puantaj_person(sid, pid):
     conn.close()
     return jsonify({'ok': True})
 
+def puantaj_aralik_verisi(conn, sid, bas, bit):
+    """Aralıktaki personel × gün puantajı, sayımlar ve hak ediş.
+
+    Aylık özetle aynı kurallar: ücretli günler × (aylık ücret / 30),
+    yarım gün 0,5 sayılır.
+    """
+    persons = conn.execute(
+        '''SELECT p.*, c.name AS category_name FROM puantaj_persons p
+           LEFT JOIN puantaj_categories c ON c.id = p.category_id
+           WHERE p.site_id=? AND p.active=1
+           ORDER BY p.entity_type, p.entity_id, p.full_name''', (sid,)).fetchall()
+    gunler = conn.execute(
+        'SELECT person_id, date, status, overtime_hours FROM puantaj_person_days '
+        'WHERE site_id=? AND date BETWEEN ? AND ?', (sid, bas, bit)).fetchall()
+    subs = {s['id']: s['name'] for s in conn.execute(
+        'SELECT id, name FROM subcontractors WHERE site_id=?', (sid,))}
+
+    kisi_gun = {}
+    for r in gunler:
+        kisi_gun.setdefault(r['person_id'], {})[r['date']] = r
+
+    tarihler = []
+    d = datetime.strptime(bas, '%Y-%m-%d')
+    son = datetime.strptime(bit, '%Y-%m-%d')
+    while d <= son and len(tarihler) <= 400:
+        tarihler.append(d.strftime('%Y-%m-%d'))
+        d += timedelta(days=1)
+
+    satirlar = []
+    for p in persons:
+        gun = kisi_gun.get(p['id'], {})
+        if not gun:
+            continue                       # aralıkta hiç kaydı olmayan kişiyi yazma
+        cnt, ot = {}, 0.0
+        for t in tarihler:
+            r = gun.get(t)
+            if not r:
+                continue
+            cnt[r['status']] = cnt.get(r['status'], 0) + 1
+            ot += r['overtime_hours'] or 0
+        maas = p['monthly_salary'] or 0
+        ucretli = puan_gun_sayisi(cnt)
+        satirlar.append({
+            'person': dict(p),
+            'firma': subs.get(p['entity_id']) if p['entity_type'] == 'sub' else 'Kendi Bünyemiz',
+            'gunler': {t: gun[t] for t in tarihler if t in gun},
+            'counts': cnt, 'ot': ot,
+            'calisilan': puan_calisilan_gun(cnt), 'ucretli': ucretli,
+            'hakedis': round((maas / 30.0) * ucretli, 2) if maas > 0 else 0,
+        })
+    return tarihler, satirlar
+
+
+@app.route('/api/sites/<int:sid>/puantaj/export', methods=['GET'])
+def export_puantaj_xlsx(sid):
+    """Tarih aralığı için puantaj + hak ediş tablosu (Excel)."""
+    from openpyxl.styles import Font, PatternFill, Alignment, Border, Side
+
+    def tarih(deger, yedek):
+        d = (deger or '').strip()
+        return d if re.fullmatch(r'\d{4}-\d{2}-\d{2}', d) else yedek
+
+    def gun_fmt(t):
+        return datetime.strptime(t, '%Y-%m-%d').strftime('%d.%m.%Y')
+
+    bugun = datetime.now()
+    bas = tarih(request.args.get('from'), bugun.replace(day=1).strftime('%Y-%m-%d'))
+    bit = tarih(request.args.get('to'), bugun.strftime('%Y-%m-%d'))
+    if bas > bit:
+        bas, bit = bit, bas
+
+    conn = get_db()
+    saha = conn.execute('SELECT name FROM sites WHERE id=?', (sid,)).fetchone()
+    tarihler, satirlar = puantaj_aralik_verisi(conn, sid, bas, bit)
+    conn.close()
+
+    wb = openpyxl.Workbook()
+    kalin = Font(bold=True)
+    beyaz = Font(bold=True, color='FFFFFF')
+    baslik_dolgu = PatternFill('solid', fgColor='1E3A5F')
+    gri = PatternFill('solid', fgColor='F1F5F9')
+    orta = Alignment(horizontal='center', vertical='center')
+    ince = Side(style='thin', color='D0D7E2')
+    kenar = Border(left=ince, right=ince, top=ince, bottom=ince)
+
+    # ── Sayfa 1: gün gün puantaj ──
+    ws = wb.active
+    ws.title = 'Puantaj'
+    ws.append([f"{saha['name'] if saha else ''} · Puantaj", f'{gun_fmt(bas)} – {gun_fmt(bit)}'])
+    ws['A1'].font = Font(bold=True, size=13)
+    ws.append([])
+    basliklar = ['Personel', 'Firma', 'Görev'] + [t[8:] + '.' + t[5:7] for t in tarihler] + \
+                ['Çalışılan', 'Yarım', 'Gelmedi', 'FM (saat)', 'Ücretli gün', 'Hak ediş']
+    ws.append(basliklar)
+    for h in ws[3]:
+        h.font = beyaz
+        h.fill = baslik_dolgu
+        h.alignment = orta
+        h.border = kenar
+    for s in satirlar:
+        p = s['person']
+        satir = [p['full_name'], s['firma'], p['category_name'] or p['role'] or '']
+        for t in tarihler:
+            r = s['gunler'].get(t)
+            satir.append(PUAN_STATU_KISA.get(r['status'], '') if r else '')
+        satir += [s['calisilan'], s['counts'].get('half_day', 0), s['counts'].get('absent', 0),
+                  s['ot'], s['ucretli'], s['hakedis']]
+        ws.append(satir)
+    for i, sut in enumerate(ws.iter_cols(min_row=3, max_row=ws.max_row), start=1):
+        harf = sut[0].column_letter
+        ws.column_dimensions[harf].width = 26 if i == 1 else (16 if i <= 3 else
+                                                              (11 if i > len(tarihler) + 3 else 5))
+        for h in sut[1:]:
+            h.border = kenar
+            if 3 < i <= len(tarihler) + 3:
+                h.alignment = orta
+    ws.freeze_panes = 'D4'
+
+    # ── Sayfa 2: özet ve hak ediş ──
+    ws2 = wb.create_sheet('Özet ve Hak Ediş')
+    ws2.append([f"{saha['name'] if saha else ''} · Hak ediş özeti", f'{gun_fmt(bas)} – {gun_fmt(bit)}'])
+    ws2['A1'].font = Font(bold=True, size=13)
+    ws2.append([])
+    ozet_basliklar = ['Personel', 'Firma', 'Görev', 'Çalıştı', 'Yarım gün', 'Hafta sonu çalıştı',
+                      'Resmi tatil', 'Ücretli izin', 'Yıllık izin', 'Raporlu', 'Ücretsiz izin',
+                      'Gelmedi', 'Fazla mesai (saat)', 'Ücretli gün', 'Aylık ücret',
+                      'Para birimi', 'Hak ediş']
+    ws2.append(ozet_basliklar)
+    for h in ws2[3]:
+        h.font = beyaz
+        h.fill = baslik_dolgu
+        h.alignment = orta
+        h.border = kenar
+    for s in satirlar:
+        p, c = s['person'], s['counts']
+        ws2.append([p['full_name'], s['firma'], p['category_name'] or p['role'] or '',
+                    c.get('worked', 0), c.get('half_day', 0), c.get('weekend_worked', 0),
+                    c.get('holiday_worked', 0), c.get('paid_leave', 0), c.get('annual_leave', 0),
+                    c.get('sick', 0), c.get('unpaid_leave', 0), c.get('absent', 0),
+                    s['ot'], s['ucretli'], p['monthly_salary'] or 0,
+                    p['currency'] or 'TRY', s['hakedis']])
+    son = ws2.max_row
+    if satirlar:
+        ws2.append(['TOPLAM', '', ''] + [f'=SUM({h}4:{h}{son})' for h in
+                                         ('D', 'E', 'F', 'G', 'H', 'I', 'J', 'K', 'L', 'M', 'N')]
+                   + ['', '', f'=SUM(Q4:Q{son})'])
+        for h in ws2[ws2.max_row]:
+            h.font = kalin
+            h.fill = gri
+    for i, sut in enumerate(ws2.iter_cols(min_row=3, max_row=ws2.max_row), start=1):
+        harf = sut[0].column_letter
+        ws2.column_dimensions[harf].width = 26 if i == 1 else (18 if i in (2, 3) else 13)
+        for h in sut[1:]:
+            h.border = kenar
+            if i > 3:
+                h.alignment = orta
+    ws2.freeze_panes = 'A4'
+
+    # ── Sayfa 3: kısaltmalar ──
+    ws3 = wb.create_sheet('Açıklama')
+    ws3.append(['Kısaltma', 'Anlamı', 'Yevmiye'])
+    for h in ws3[1]:
+        h.font = beyaz
+        h.fill = baslik_dolgu
+    for anahtar, kisa in PUAN_STATU_KISA.items():
+        ws3.append([kisa, PUAN_STATU_ETIKET.get(anahtar, anahtar),
+                    PUAN_GUN_AGIRLIK.get(anahtar, 1.0) if anahtar in PUAN_PAID_STATUSES else 0])
+    ws3.append([])
+    ws3.append(['Hak ediş', 'Ücretli gün × (aylık ücret / 30)'])
+    ws3.column_dimensions['A'].width = 12
+    ws3.column_dimensions['B'].width = 34
+    ws3.column_dimensions['C'].width = 10
+
+    cikti = io.BytesIO()
+    wb.save(cikti)
+    cikti.seek(0)
+    ad = f"puantaj_{(saha['name'] if saha else 'saha').replace(' ', '_')}_{bas}_{bit}.xlsx"
+    return send_file(cikti, as_attachment=True, download_name=ad,
+                     mimetype='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+
+
 @app.route('/api/sites/<int:sid>/puantaj/persons/day-status', methods=['POST'])
 def save_puantaj_person_day(sid):
     d = request.json or {}
@@ -5089,7 +5293,7 @@ def get_puantaj_monthly(sid):
         pd = dict(p)
         statuses = by_person.get(p['id'], {})
         # Sayım
-        cnt = {'worked': 0, 'holiday_worked': 0, 'paid_leave': 0,
+        cnt = {'worked': 0, 'half_day': 0, 'holiday_worked': 0, 'paid_leave': 0,
                'unpaid_leave': 0, 'sick': 0, 'absent': 0, 'annual_leave': 0,
                'weekend_worked': 0, 'weekend_off': 0}
         ot_total = 0.0
@@ -5105,7 +5309,7 @@ def get_puantaj_monthly(sid):
         # Ücretli: çalıştı + ücretli izin + raporlu + resmi tatil çalıştı + yıllık izin
         #          + hafta sonu (çalışsın ya da çalışmasın 8 saat çalıştı sayılır)
         salary    = p['monthly_salary'] or 0
-        paid_days = sum(cnt.get(s, 0) for s in PUAN_PAID_STATUSES)
+        paid_days = puan_gun_sayisi(cnt)            # yarım gün 0,5
         earnings  = (salary / 30.0) * paid_days if salary > 0 else 0
         pd['days']        = days_arr
         pd['counts']      = cnt
