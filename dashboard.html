@@ -958,6 +958,23 @@ body.hed-acik{overflow:hidden}
 .ppc-val{font-size:0.88rem;color:var(--text);font-weight:500}
 
 /* ── DETAYLI PUANTAJ TABLOSU ── */
+.pa-bolum{font-size:0.72rem;font-weight:700;color:var(--muted);text-transform:uppercase;
+  letter-spacing:0.06em;margin:14px 0 8px;padding-bottom:5px;border-bottom:1px solid var(--border2)}
+.pa-bolum:first-of-type{margin-top:0}
+.pa-ip{font-weight:400;color:var(--muted);font-size:0.7rem}
+.pa-gunler{display:flex;gap:6px;flex-wrap:wrap}
+.pa-gun{display:flex;align-items:center;gap:5px;padding:5px 10px;border:1px solid var(--border);
+  border-radius:8px;font-size:0.78rem;color:var(--text2);cursor:pointer;user-select:none}
+.pa-gun.secili{border-color:var(--primary);color:var(--text);background:rgba(59,130,246,0.12)}
+.pa-gun input{width:auto;margin:0}
+.pa-anahtar{display:flex;align-items:center;gap:8px;font-size:0.85rem;color:var(--text);cursor:pointer}
+.pa-anahtar input{width:auto;margin:0}
+.pa-onizleme{margin-top:16px;padding:12px 14px;background:var(--surface2);border:1px solid var(--border);
+  border-radius:var(--radius)}
+.pa-on-bas{font-size:0.8rem;font-weight:600;color:var(--text);margin-bottom:8px;display:flex;gap:6px;align-items:center}
+.pa-on-satir{display:flex;justify-content:space-between;font-size:0.8rem;color:var(--text2);padding:3px 0}
+.pa-on-satir b{color:var(--text);font-family:'Space Grotesk',sans-serif}
+.pa-on-not{font-size:0.72rem;color:var(--muted);margin-top:8px;line-height:1.5}
 .puan-detail-section{margin-top:24px;padding-top:18px;border-top:1px solid var(--border)}
 .puan-detail-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;flex-wrap:wrap;gap:8px}
 .puan-detail-title{margin:0;font-size:1rem;font-weight:700;color:var(--text)}
@@ -2636,6 +2653,103 @@ table.tkv td.tkv-v:hover,table.tkv td.tkv-b:hover{background:rgba(59,130,246,0.1
   </div>
 </div>
 
+<!-- ── MODAL: PUANTAJ AYARLARI ── -->
+<div class="modal-overlay" id="modalPuanAyar">
+  <div class="modal modal-lg">
+    <div class="modal-title">
+      <i class="ph ph-sliders-horizontal"></i> Puantaj ve Hak Ediş Ayarları
+      <button class="modal-close" onclick="closeModal('modalPuanAyar')"><i class="ph ph-x"></i></button>
+    </div>
+    <div class="pa-bolum">Ücretlendirme</div>
+    <div class="form-row">
+      <div class="form-group">
+        <label>Maaş tipi (saha varsayılanı)</label>
+        <select id="paMaasTipi" onchange="puanAyarOnizle()">
+          <option value="aylik">Aylık</option>
+          <option value="haftalik">Haftalık</option>
+          <option value="gunluk">Günlük (yevmiye)</option>
+          <option value="saatlik">Saatlik</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label>Ayda kaç gün <span class="pa-ip">(aylık ücreti güne bölerken)</span></label>
+        <input type="number" id="paAyGun" min="1" max="31" step="1" onchange="puanAyarOnizle()">
+      </div>
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label>Haftalık çalışma saati</label>
+        <input type="number" id="paHaftalikSaat" min="0" max="99" step="0.5" onchange="puanAyarOnizle()">
+      </div>
+      <div class="form-group">
+        <label>Günlük çalışma saati <span class="pa-ip">(saatlik ücret buradan çıkar)</span></label>
+        <input type="number" id="paGunlukSaat" min="0" max="24" step="0.5" onchange="puanAyarOnizle()">
+      </div>
+    </div>
+
+    <div class="pa-bolum">Hafta sonu ve resmi tatil</div>
+    <div class="form-group">
+      <label>Hafta sonu günleri</label>
+      <div class="pa-gunler" id="paGunler"></div>
+      <div class="hed-not" style="margin-top:4px">Seçtiğiniz günler "Haftasonu" statüleriyle işaretlenir; haftalık ücret bu günler dışındaki günlere bölünür.</div>
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label>Hafta sonu çalışma çarpanı</label>
+        <input type="number" id="paHsCarpan" min="0" max="5" step="0.25" onchange="puanAyarOnizle()">
+      </div>
+      <div class="form-group">
+        <label>Resmi tatil çalışma çarpanı</label>
+        <input type="number" id="paRtCarpan" min="0" max="5" step="0.25" onchange="puanAyarOnizle()">
+      </div>
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label>Yarım gün oranı</label>
+        <input type="number" id="paYarimOran" min="0" max="1" step="0.05" onchange="puanAyarOnizle()">
+      </div>
+      <div class="form-group">
+        <label>Varsayılan para birimi</label>
+        <select id="paParaBirimi">
+          <option value="TRY">₺ TRY</option>
+          <option value="USD">$ USD</option>
+          <option value="EUR">€ EUR</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="pa-bolum">Fazla mesai</div>
+    <label class="pa-anahtar">
+      <input type="checkbox" id="paFmUcretli" onchange="puanAyarFmGoster();puanAyarOnizle()">
+      Fazla mesai saatleri hak edişe eklensin
+    </label>
+    <div class="hed-not" style="margin:4px 0 8px">Kapalıyken bugünkü davranış sürer: saatler kaydedilir ama ücrete girmez.</div>
+    <div id="paFmKutu" style="display:none">
+      <div class="form-row">
+        <div class="form-group">
+          <label>Hafta içi çarpan</label>
+          <input type="number" id="paFmCarpan" min="0" max="5" step="0.25" onchange="puanAyarOnizle()">
+        </div>
+        <div class="form-group">
+          <label>Hafta sonu çarpan</label>
+          <input type="number" id="paFmHsCarpan" min="0" max="5" step="0.25" onchange="puanAyarOnizle()">
+        </div>
+      </div>
+      <label class="pa-anahtar">
+        <input type="checkbox" id="paFmHsDahil" onchange="puanAyarOnizle()">
+        Hafta sonu günlerindeki fazla mesai de ücrete eklensin
+      </label>
+      <div class="hed-not" style="margin-top:4px">Hafta sonu çalışması işaretlenince otomatik 8 saat fazla mesai yazılıyor. Hem hafta sonu çarpanını hem bunu açarsanız aynı iş iki kez ödenir; bu yüzden varsayılan kapalı.</div>
+    </div>
+
+    <div class="pa-onizleme" id="paOnizleme"></div>
+    <div class="modal-footer">
+      <button class="btn-ghost" onclick="closeModal('modalPuanAyar')">İptal</button>
+      <button class="btn-primary" id="paKaydetBtn" onclick="puanAyarKaydet()">Kaydet</button>
+    </div>
+  </div>
+</div>
+
 <!-- ── MODAL: PUANTAJ EXCEL AKTARIMI ── -->
 <div class="modal-overlay" id="modalPuanExport">
   <div class="modal" style="max-width:460px">
@@ -3455,8 +3569,18 @@ table.tkv td.tkv-v:hover,table.tkv td.tkv-b:hover{background:rgba(59,130,246,0.1
     </div>
     <div class="form-row">
       <div class="form-group">
-        <label>Aylık Maaş</label>
+        <label id="ppSalaryLabel">Aylık Maaş</label>
         <input type="number" id="ppSalary" min="0" step="0.01" placeholder="0">
+      </div>
+      <div class="form-group">
+        <label>Maaş tipi</label>
+        <select id="ppSalaryType" onchange="ppMaasEtiketi()">
+          <option value="">Saha varsayılanı</option>
+          <option value="aylik">Aylık</option>
+          <option value="haftalik">Haftalık</option>
+          <option value="gunluk">Günlük (yevmiye)</option>
+          <option value="saatlik">Saatlik</option>
+        </select>
       </div>
       <div class="form-group">
         <label>Para Birimi</label>
@@ -5993,6 +6117,9 @@ function renderPuantajTab() {
           <button class="btn-ghost btn-sm" onclick="puanMonthShift(-1)"><i class="ph ph-caret-left"></i></button>
           <span id="puanMonthLabel" style="font-weight:600">—</span>
           <button class="btn-ghost btn-sm" onclick="puanMonthShift(1)"><i class="ph ph-caret-right"></i></button>
+          <button class="btn-ghost btn-sm" onclick="openPuanAyar()" title="Maaş tipi, çalışma saatleri, hafta sonu ve resmi tatil çarpanları">
+            <i class="ph ph-sliders-horizontal"></i> Ayarlar
+          </button>
           <button class="btn-primary btn-sm" onclick="openPuanExport()" title="Seçtiğiniz tarih aralığı için puantaj ve hak ediş tablosunu Excel olarak indirir">
             <i class="ph ph-microsoft-excel-logo"></i> Excel'e aktar
           </button>
@@ -6364,7 +6491,10 @@ function openPuanPerson(pid) {
   document.getElementById('ppIban').value      = p?.iban           || '';
   document.getElementById('ppPhone').value     = p?.phone          || '';
   document.getElementById('ppSalary').value    = p?.monthly_salary || '';
-  document.getElementById('ppCurrency').value  = p?.currency       || 'TRY';
+  document.getElementById('ppSalaryType').value = p?.salary_type   || '';
+  document.getElementById('ppCurrency').value  = p?.currency
+    || (S.puanAyar && S.puanAyar.para_birimi) || 'TRY';
+  ppMaasEtiketi();
   openModal('modalPuanPerson');
 }
 
@@ -6386,6 +6516,7 @@ async function submitPuanPerson() {
     phone:          document.getElementById('ppPhone').value.trim(),
     monthly_salary: parseFloat(document.getElementById('ppSalary').value) || 0,
     currency:       document.getElementById('ppCurrency').value,
+    salary_type:    document.getElementById('ppSalaryType').value,
   };
   if (pid) {
     await api('PUT', `/api/sites/${sid}/puantaj/persons/${pid}`, body);
@@ -6407,6 +6538,110 @@ async function deletePuanPerson() {
   await renderPuanDetailTable();
   loadAndRenderPuanMonthly();
   toast('Personel silindi');
+}
+
+// ── PUANTAJ AYARLARI ──────────────────────────────────────────────────
+// Varsayılanlar bugünkü hesabın aynısı: aylık ücret / 30, çarpanlar 1,
+// fazla mesai ücrete dahil değil. Değiştirilmediği sürece rakamlar değişmez.
+const PA_GUN_ADLARI = [[1, 'Pzt'], [2, 'Sal'], [3, 'Çar'], [4, 'Per'], [5, 'Cum'], [6, 'Cmt'], [7, 'Paz']];
+const PA_TIP_ETIKET = { aylik: 'Aylık Maaş', haftalik: 'Haftalık Ücret',
+                        gunluk: 'Günlük Yevmiye', saatlik: 'Saatlik Ücret' };
+
+async function openPuanAyar() {
+  const a = await api('GET', `/api/sites/${S.site.id}/puantaj/ayarlar`);
+  if (!a || a.error) { toast('Ayarlar alınamadı', 'error'); return; }
+  S.puanAyar = a;
+  document.getElementById('paMaasTipi').value   = a.maas_tipi || 'aylik';
+  document.getElementById('paAyGun').value      = a.ay_gun_sayisi ?? 30;
+  document.getElementById('paHaftalikSaat').value = a.haftalik_saat ?? 45;
+  document.getElementById('paGunlukSaat').value = a.gunluk_saat ?? 9;
+  document.getElementById('paHsCarpan').value   = a.hafta_sonu_carpani ?? 1;
+  document.getElementById('paRtCarpan').value   = a.resmi_tatil_carpani ?? 1;
+  document.getElementById('paYarimOran').value  = a.yarim_gun_orani ?? 0.5;
+  document.getElementById('paParaBirimi').value = a.para_birimi || 'TRY';
+  document.getElementById('paFmUcretli').checked = !!a.fm_ucretli;
+  document.getElementById('paFmCarpan').value   = a.fm_carpani ?? 1.5;
+  document.getElementById('paFmHsCarpan').value = a.fm_hafta_sonu_carpani ?? 2;
+  document.getElementById('paFmHsDahil').checked = !!a.fm_hafta_sonu_dahil;
+  const secili = new Set(String(a.hafta_sonu_gunleri || '6,7').split(',').map(x => +x));
+  document.getElementById('paGunler').innerHTML = PA_GUN_ADLARI.map(([n, ad]) => `
+    <label class="pa-gun${secili.has(n) ? ' secili' : ''}">
+      <input type="checkbox" value="${n}" ${secili.has(n) ? 'checked' : ''}
+             onchange="this.closest('.pa-gun').classList.toggle('secili', this.checked);puanAyarOnizle()">
+      ${ad}
+    </label>`).join('');
+  puanAyarFmGoster();
+  puanAyarOnizle();
+  openModal('modalPuanAyar');
+}
+
+function puanAyarFmGoster() {
+  document.getElementById('paFmKutu').style.display =
+    document.getElementById('paFmUcretli').checked ? '' : 'none';
+}
+
+function puanAyarTopla() {
+  const say = id => parseFloat(document.getElementById(id).value) || 0;
+  return {
+    maas_tipi: document.getElementById('paMaasTipi').value,
+    ay_gun_sayisi: say('paAyGun') || 30,
+    haftalik_saat: say('paHaftalikSaat'),
+    gunluk_saat: say('paGunlukSaat') || 9,
+    hafta_sonu_gunleri: [...document.querySelectorAll('#paGunler input:checked')].map(i => +i.value),
+    hafta_sonu_carpani: say('paHsCarpan'),
+    resmi_tatil_carpani: say('paRtCarpan'),
+    yarim_gun_orani: say('paYarimOran'),
+    para_birimi: document.getElementById('paParaBirimi').value,
+    fm_ucretli: document.getElementById('paFmUcretli').checked,
+    fm_carpani: say('paFmCarpan'),
+    fm_hafta_sonu_carpani: say('paFmHsCarpan'),
+    fm_hafta_sonu_dahil: document.getElementById('paFmHsDahil').checked,
+  };
+}
+
+// Örnek hesap: ayarların parasal karşılığını anında göster
+function puanAyarOnizle() {
+  const a = puanAyarTopla();
+  // Örnek tutar tipe göre anlamlı olsun (saatlikte 30.000 TL saçma görünüyordu)
+  const ornek = { aylik: 30000, haftalik: 7500, gunluk: 1500, saatlik: 150 }[a.maas_tipi] || 30000;
+  const calismaGunu = Math.max(1, 7 - a.hafta_sonu_gunleri.length);
+  const gunluk = a.maas_tipi === 'saatlik' ? ornek * a.gunluk_saat
+    : a.maas_tipi === 'gunluk' ? ornek
+    : a.maas_tipi === 'haftalik' ? ornek / calismaGunu
+    : ornek / a.ay_gun_sayisi;
+  const saatlik = a.gunluk_saat ? gunluk / a.gunluk_saat : 0;
+  const para = n => '₺' + (n || 0).toLocaleString('tr-TR', { maximumFractionDigits: 2 });
+  const birim = PA_TIP_ETIKET[a.maas_tipi] || 'Ücret';
+  document.getElementById('paOnizleme').innerHTML = `
+    <div class="pa-on-bas"><i class="ph ph-calculator"></i> Örnek: ${birim.toLowerCase()} ${para(ornek)} olan bir personel</div>
+    <div class="pa-on-satir"><span>Normal çalışılan gün</span><b>${para(gunluk)}</b></div>
+    <div class="pa-on-satir"><span>Yarım gün (×${a.yarim_gun_orani})</span><b>${para(gunluk * a.yarim_gun_orani)}</b></div>
+    <div class="pa-on-satir"><span>Hafta sonu çalıştı (×${a.hafta_sonu_carpani})</span><b>${para(gunluk * a.hafta_sonu_carpani)}</b></div>
+    <div class="pa-on-satir"><span>Resmi tatil çalıştı (×${a.resmi_tatil_carpani})</span><b>${para(gunluk * a.resmi_tatil_carpani)}</b></div>
+    <div class="pa-on-satir"><span>Saatlik ücret</span><b>${para(saatlik)}</b></div>
+    ${a.fm_ucretli ? `<div class="pa-on-satir"><span>Fazla mesai saati (×${a.fm_carpani})</span><b>${para(saatlik * a.fm_carpani)}</b></div>` : ''}
+    <div class="pa-on-not">Çalışılmayan hafta sonu, ücretli izin, raporlu ve yıllık izin tam yevmiye sayılır; gelmedi ve ücretsiz izin sayılmaz.</div>`;
+}
+
+async function puanAyarKaydet() {
+  const btn = document.getElementById('paKaydetBtn');
+  btn.disabled = true;
+  const res = await api('PUT', `/api/sites/${S.site.id}/puantaj/ayarlar`, puanAyarTopla());
+  btn.disabled = false;
+  if (!res || res.error) { toast((res && res.error) || 'Kaydedilemedi', 'error'); return; }
+  S.puanAyar = res;
+  closeModal('modalPuanAyar');
+  toast('<i class="ph ph-check"></i> Ayarlar kaydedildi');
+  loadAndRenderPuanMonthly();
+}
+
+// Kişi kartı: maaş alanının etiketi seçilen tipe göre
+function ppMaasEtiketi() {
+  const tip = document.getElementById('ppSalaryType').value;
+  const sahaTip = (S.puanAyar && S.puanAyar.maas_tipi) || 'aylik';
+  const et = PA_TIP_ETIKET[tip || sahaTip] || 'Maaş';
+  document.getElementById('ppSalaryLabel').textContent =
+    tip ? et : `${et} (saha varsayılanı)`;
 }
 
 // ── PUANTAJ EXCEL AKTARIMI ────────────────────────────────────────────
@@ -6479,6 +6714,10 @@ function puanMonthShift(delta) {
 
 async function loadAndRenderPuanMonthly() {
   const sid   = S.site.id;
+  if (!S.puanAyar || S.puanAyar._sid !== sid) {
+    const a = await api('GET', `/api/sites/${sid}/puantaj/ayarlar`);
+    if (a && !a.error) { a._sid = sid; S.puanAyar = a; }
+  }
   const month = puanCurrentMonth || (S.puantaj?.date || new Date().toISOString().slice(0,10)).slice(0,7);
   puanCurrentMonth = month;
   const MONTHS = ['Ocak','Şubat','Mart','Nisan','Mayıs','Haziran',

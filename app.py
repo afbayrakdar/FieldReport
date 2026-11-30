@@ -1448,6 +1448,29 @@ def migrate_db():
     # depoya kopyalanmaz, stokta shipments tablosundan okunur.
     # Masa (tracker) tipi başına panel sayısı — girilmezse 0, panel ilerlemesi
     # masa sayısıyla okunur (eski davranış).
+    # Puantaj ayarları (saha başına). Varsayılanlar bugünkü hesabın aynısı:
+    # aylık ücret / 30, çarpanlar 1, fazla mesai ücrete dahil değil.
+    conn.execute('''CREATE TABLE IF NOT EXISTS puantaj_ayarlari (
+                        site_id              INTEGER PRIMARY KEY,
+                        maas_tipi            TEXT    DEFAULT 'aylik',
+                        ay_gun_sayisi        REAL    DEFAULT 30,
+                        haftalik_saat        REAL    DEFAULT 45,
+                        gunluk_saat          REAL    DEFAULT 9,
+                        hafta_sonu_gunleri   TEXT    DEFAULT '6,7',
+                        hafta_sonu_carpani   REAL    DEFAULT 1,
+                        resmi_tatil_carpani  REAL    DEFAULT 1,
+                        yarim_gun_orani      REAL    DEFAULT 0.5,
+                        fm_ucretli           INTEGER DEFAULT 0,
+                        fm_carpani           REAL    DEFAULT 1.5,
+                        fm_hafta_sonu_carpani REAL   DEFAULT 2,
+                        fm_hafta_sonu_dahil  INTEGER DEFAULT 0,
+                        para_birimi          TEXT    DEFAULT 'TRY'
+                    )''')
+    pp_cols = [r[1] for r in conn.execute("PRAGMA table_info(puantaj_persons)").fetchall()]
+    if pp_cols and 'salary_type' not in pp_cols:
+        # Boş = sahanın varsayılanı geçerli
+        conn.execute("ALTER TABLE puantaj_persons ADD COLUMN salary_type TEXT DEFAULT ''")
+
     # Bölge üyeliği: tracker hangi blok/section'a ait. Boşsa geometriden
     # türetilir (eski haritalar), çapraz yerleşimde elle atanabilir.
     htr_cols = [r[1] for r in conn.execute("PRAGMA table_info(harita_trackerlari)").fetchall()]
@@ -4928,6 +4951,91 @@ PUAN_STATU_KISA = {
 }
 
 
+PUAN_AYAR_VARSAYILAN = {
+    'maas_tipi': 'aylik', 'ay_gun_sayisi': 30.0, 'haftalik_saat': 45.0, 'gunluk_saat': 9.0,
+    'hafta_sonu_gunleri': '6,7', 'hafta_sonu_carpani': 1.0, 'resmi_tatil_carpani': 1.0,
+    'yarim_gun_orani': 0.5, 'fm_ucretli': 0, 'fm_carpani': 1.5,
+    'fm_hafta_sonu_carpani': 2.0, 'fm_hafta_sonu_dahil': 0, 'para_birimi': 'TRY',
+}
+
+
+def puan_ayarlari(conn, sid):
+    """Sahanın puantaj ayarları; kayıt yoksa varsayılanlar."""
+    ayar = dict(PUAN_AYAR_VARSAYILAN)
+    try:
+        r = conn.execute('SELECT * FROM puantaj_ayarlari WHERE site_id=?', (sid,)).fetchone()
+    except sqlite3.OperationalError:
+        return ayar
+    if r:
+        for k in ayar:
+            if k in r.keys() and r[k] is not None:
+                ayar[k] = r[k]
+    return ayar
+
+
+def puan_birim_ucret(ayar, kisi):
+    """(günlük ücret, saatlik ücret) — kişinin maaş tipi yoksa sahanınki."""
+    tutar = (kisi['monthly_salary'] if 'monthly_salary' in kisi.keys() else 0) or 0
+    tip = ((kisi['salary_type'] if 'salary_type' in kisi.keys() else '') or '').strip() \
+        or ayar['maas_tipi']
+    saat = ayar['gunluk_saat'] or 9.0
+    if tip == 'saatlik':
+        return tutar * saat, tutar
+    if tip == 'gunluk':
+        gunluk = tutar
+    elif tip == 'haftalik':
+        calisma_gunu = max(1, 7 - len(puan_hafta_sonu_gunleri(ayar)))
+        gunluk = tutar / calisma_gunu
+    else:                                   # aylık
+        gunluk = tutar / (ayar['ay_gun_sayisi'] or 30.0)
+    return gunluk, (gunluk / saat if saat else 0)
+
+
+def puan_hafta_sonu_gunleri(ayar):
+    """{1..7} — 1 Pazartesi, 7 Pazar (isoweekday)."""
+    ham = str(ayar.get('hafta_sonu_gunleri') or '')
+    out = set()
+    for p in ham.split(','):
+        p = p.strip()
+        if p.isdigit() and 1 <= int(p) <= 7:
+            out.add(int(p))
+    return out
+
+
+def puan_durum_agirligi(ayar, durum):
+    """Statünün yevmiye ağırlığı (çarpan dahil)."""
+    if durum == 'half_day':
+        return ayar['yarim_gun_orani']
+    if durum == 'weekend_worked':
+        return ayar['hafta_sonu_carpani']
+    if durum == 'holiday_worked':
+        return ayar['resmi_tatil_carpani']
+    if durum in PUAN_PAID_STATUSES:
+        return 1.0
+    return 0.0
+
+
+def puan_hakedis(ayar, kisi, gunler):
+    """gunler: [(durum, fazla_mesai_saat), ...] → (hak ediş, ücretli gün, FM tutarı).
+
+    Varsayılan ayarlarla sonuç eski kuralla aynıdır: ücretli gün × (maaş / 30),
+    fazla mesai ücrete girmez.
+    """
+    gunluk, saatlik = puan_birim_ucret(ayar, kisi)
+    gun_toplam, fm_tutar = 0.0, 0.0
+    for durum, ot in gunler:
+        gun_toplam += puan_durum_agirligi(ayar, durum)
+        if ayar['fm_ucretli'] and ot:
+            if durum == 'weekend_worked':
+                # Hafta sonu zaten otomatik 8 saat FM işaretliyor; çarpan da
+                # uygulandıysa aynı iş iki kez ödenmesin diye varsayılan hariç.
+                if ayar['fm_hafta_sonu_dahil']:
+                    fm_tutar += ot * saatlik * (ayar['fm_hafta_sonu_carpani'] or 0)
+            else:
+                fm_tutar += ot * saatlik * (ayar['fm_carpani'] or 0)
+    return round(gun_toplam * gunluk + fm_tutar, 2), round(gun_toplam, 3), round(fm_tutar, 2)
+
+
 def puan_gun_sayisi(cnt):
     """Ücretli gün toplamı — yarım gün 0,5 sayılır."""
     return sum((cnt.get(s, 0) or 0) * PUAN_GUN_AGIRLIK.get(s, 1.0) for s in PUAN_PAID_STATUSES)
@@ -4980,8 +5088,8 @@ def add_puantaj_person(sid):
     c.execute(
         '''INSERT INTO puantaj_persons
            (site_id, entity_type, entity_id, category_id, full_name, tc_no,
-            hire_date, leave_date, role, iban, phone, monthly_salary, currency)
-           VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)''',
+            hire_date, leave_date, role, iban, phone, monthly_salary, currency, salary_type)
+           VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)''',
         (sid,
          d.get('entity_type', 'own'),
          int(d.get('entity_id', 0)),
@@ -4994,7 +5102,8 @@ def add_puantaj_person(sid):
          d.get('iban', '').strip(),
          d.get('phone', '').strip(),
          float(d.get('monthly_salary', 0) or 0),
-         d.get('currency', 'TRY'))
+         d.get('currency', 'TRY'),
+         d.get('salary_type') if d.get('salary_type') in ('aylik', 'haftalik', 'gunluk', 'saatlik') else '')
     )
     conn.commit()
     pid = c.lastrowid
@@ -5009,7 +5118,7 @@ def update_puantaj_person(sid, pid):
         '''UPDATE puantaj_persons SET
              entity_type=?, entity_id=?, category_id=?, full_name=?, tc_no=?,
              hire_date=?, leave_date=?, role=?, iban=?, phone=?,
-             monthly_salary=?, currency=?
+             monthly_salary=?, currency=?, salary_type=?
            WHERE id=? AND site_id=?''',
         (d.get('entity_type', 'own'),
          int(d.get('entity_id', 0)),
@@ -5023,6 +5132,7 @@ def update_puantaj_person(sid, pid):
          d.get('phone', '').strip(),
          float(d.get('monthly_salary', 0) or 0),
          d.get('currency', 'TRY'),
+         d.get('salary_type') if d.get('salary_type') in ('aylik', 'haftalik', 'gunluk', 'saatlik') else '',
          pid, sid)
     )
     conn.commit()
@@ -5053,6 +5163,7 @@ def puantaj_aralik_verisi(conn, sid, bas, bit):
         'WHERE site_id=? AND date BETWEEN ? AND ?', (sid, bas, bit)).fetchall()
     subs = {s['id']: s['name'] for s in conn.execute(
         'SELECT id, name FROM subcontractors WHERE site_id=?', (sid,))}
+    ayar = puan_ayarlari(conn, sid)
 
     kisi_gun = {}
     for r in gunler:
@@ -5077,17 +5188,64 @@ def puantaj_aralik_verisi(conn, sid, bas, bit):
                 continue
             cnt[r['status']] = cnt.get(r['status'], 0) + 1
             ot += r['overtime_hours'] or 0
-        maas = p['monthly_salary'] or 0
-        ucretli = puan_gun_sayisi(cnt)
+        gun_listesi = [(gun[t]['status'], gun[t]['overtime_hours'] or 0)
+                       for t in tarihler if t in gun]
+        hakedis, ucretli, fm_tutar = puan_hakedis(ayar, p, gun_listesi)
         satirlar.append({
             'person': dict(p),
             'firma': subs.get(p['entity_id']) if p['entity_type'] == 'sub' else 'Kendi Bünyemiz',
             'gunler': {t: gun[t] for t in tarihler if t in gun},
             'counts': cnt, 'ot': ot,
             'calisilan': puan_calisilan_gun(cnt), 'ucretli': ucretli,
-            'hakedis': round((maas / 30.0) * ucretli, 2) if maas > 0 else 0,
+            'hakedis': hakedis, 'fm_tutar': fm_tutar,
+            'gunluk': round(puan_birim_ucret(ayar, p)[0], 2),
         })
-    return tarihler, satirlar
+    return tarihler, satirlar, ayar
+
+
+@app.route('/api/sites/<int:sid>/puantaj/ayarlar', methods=['GET'])
+def get_puantaj_ayarlari(sid):
+    conn = get_db()
+    ayar = puan_ayarlari(conn, sid)
+    conn.close()
+    return jsonify(ayar)
+
+
+@app.route('/api/sites/<int:sid>/puantaj/ayarlar', methods=['PUT'])
+def set_puantaj_ayarlari(sid):
+    d = request.get_json(force=True, silent=True) or {}
+    ayar = dict(PUAN_AYAR_VARSAYILAN)
+    try:
+        for k in ayar:
+            if k not in d:
+                continue
+            if k == 'maas_tipi':
+                ayar[k] = d[k] if d[k] in ('aylik', 'haftalik', 'gunluk', 'saatlik') else 'aylik'
+            elif k == 'hafta_sonu_gunleri':
+                gunler = [str(int(x)) for x in (d[k] or []) if 1 <= int(x) <= 7] \
+                    if isinstance(d[k], list) else \
+                    [p for p in str(d[k] or '').split(',') if p.strip().isdigit()]
+                ayar[k] = ','.join(sorted(set(gunler), key=int))
+            elif k in ('fm_ucretli', 'fm_hafta_sonu_dahil'):
+                ayar[k] = 1 if d[k] else 0
+            elif k == 'para_birimi':
+                ayar[k] = str(d[k] or 'TRY')[:3].upper()
+            else:
+                ayar[k] = max(0.0, min(999.0, float(d[k] or 0)))
+    except (TypeError, ValueError):
+        return jsonify({'error': 'Ayar değerleri sayı olmalı'}), 400
+    if ayar['ay_gun_sayisi'] <= 0:
+        ayar['ay_gun_sayisi'] = 30.0
+    if ayar['gunluk_saat'] <= 0:
+        ayar['gunluk_saat'] = 9.0
+    conn = get_db()
+    alanlar = ', '.join(ayar.keys())
+    isaret = ', '.join('?' * (len(ayar) + 1))
+    conn.execute(f'INSERT OR REPLACE INTO puantaj_ayarlari (site_id, {alanlar}) VALUES ({isaret})',
+                 (sid, *ayar.values()))
+    conn.commit()
+    conn.close()
+    return jsonify({'ok': True, **ayar})
 
 
 @app.route('/api/sites/<int:sid>/puantaj/export', methods=['GET'])
@@ -5110,7 +5268,7 @@ def export_puantaj_xlsx(sid):
 
     conn = get_db()
     saha = conn.execute('SELECT name FROM sites WHERE id=?', (sid,)).fetchone()
-    tarihler, satirlar = puantaj_aralik_verisi(conn, sid, bas, bit)
+    tarihler, satirlar, ayar = puantaj_aralik_verisi(conn, sid, bas, bit)
     conn.close()
 
     wb = openpyxl.Workbook()
@@ -5205,11 +5363,35 @@ def export_puantaj_xlsx(sid):
     for h in ws3[1]:
         h.font = beyaz
         h.fill = baslik_dolgu
+    agirlik = {'half_day': ayar['yarim_gun_orani'],
+               'weekend_worked': ayar['hafta_sonu_carpani'],
+               'holiday_worked': ayar['resmi_tatil_carpani']}
     for anahtar, kisa in PUAN_STATU_KISA.items():
         ws3.append([kisa, PUAN_STATU_ETIKET.get(anahtar, anahtar),
-                    PUAN_GUN_AGIRLIK.get(anahtar, 1.0) if anahtar in PUAN_PAID_STATUSES else 0])
+                    agirlik.get(anahtar, 1.0) if anahtar in PUAN_PAID_STATUSES else 0])
     ws3.append([])
-    ws3.append(['Hak ediş', 'Ücretli gün × (aylık ücret / 30)'])
+    tip_ad = {'aylik': 'Aylık', 'haftalik': 'Haftalık', 'gunluk': 'Günlük (yevmiye)',
+              'saatlik': 'Saatlik'}.get(ayar['maas_tipi'], ayar['maas_tipi'])
+    birim_aciklama = {
+        'aylik': f"günlük ücret = aylık ücret / {ayar['ay_gun_sayisi']:g}",
+        'haftalik': 'günlük ücret = haftalık ücret / haftalık çalışma günü',
+        'gunluk': 'girilen tutar günlük yevmiyedir',
+        'saatlik': f"günlük ücret = saatlik ücret × {ayar['gunluk_saat']:g} saat",
+    }.get(ayar['maas_tipi'], '')
+    ws3.append(['Kullanılan ayarlar', ''])
+    ws3.append(['Maaş tipi', f'{tip_ad} — {birim_aciklama}'])
+    ws3.append(['Haftalık / günlük saat', f"{ayar['haftalik_saat']:g} saat / {ayar['gunluk_saat']:g} saat"])
+    ws3.append(['Hafta sonu çarpanı', ayar['hafta_sonu_carpani']])
+    ws3.append(['Resmi tatil çarpanı', ayar['resmi_tatil_carpani']])
+    ws3.append(['Yarım gün oranı', ayar['yarim_gun_orani']])
+    ws3.append(['Fazla mesai ücreti',
+                (f"Dahil — hafta içi ×{ayar['fm_carpani']}, hafta sonu "
+                 f"×{ayar['fm_hafta_sonu_carpani']}"
+                 f"{'' if ayar['fm_hafta_sonu_dahil'] else ' (hafta sonu FM hariç)'}")
+                if ayar['fm_ucretli'] else 'Hak edişe dahil değil'])
+    ws3.append([])
+    ws3.append(['Hak ediş', 'Σ (gün ağırlığı × günlük ücret)'
+                + (' + fazla mesai' if ayar['fm_ucretli'] else '')])
     ws3.column_dimensions['A'].width = 12
     ws3.column_dimensions['B'].width = 34
     ws3.column_dimensions['C'].width = 10
@@ -5283,6 +5465,7 @@ def get_puantaj_monthly(sid):
     ).fetchall()
     subs = {s['id']: s['name'] for s in conn.execute(
         'SELECT id, name FROM subcontractors WHERE site_id=?', (sid,)).fetchall()}
+    ayar = puan_ayarlari(conn, sid)
     conn.close()
 
     # Kişi başı statü map'i
@@ -5312,13 +5495,15 @@ def get_puantaj_monthly(sid):
         # Hak ediş: ücretli sayılan günler × günlük yevmiye
         # Ücretli: çalıştı + ücretli izin + raporlu + resmi tatil çalıştı + yıllık izin
         #          + hafta sonu (çalışsın ya da çalışmasın 8 saat çalıştı sayılır)
-        salary    = p['monthly_salary'] or 0
-        paid_days = puan_gun_sayisi(cnt)            # yarım gün 0,5
-        earnings  = (salary / 30.0) * paid_days if salary > 0 else 0
+        gun_listesi = [(e['status'], e['overtime'] or 0) for e in statuses.values()]
+        earnings, paid_days, fm_tutar = puan_hakedis(ayar, p, gun_listesi)
         pd['days']        = days_arr
         pd['counts']      = cnt
         pd['ot_total']    = ot_total
-        pd['earnings']    = round(earnings, 2)
+        pd['earnings']    = earnings
+        pd['paid_days']   = paid_days
+        pd['fm_earnings'] = fm_tutar
+        pd['gunluk_ucret'] = round(puan_birim_ucret(ayar, p)[0], 2)
         pd['entity_name'] = subs.get(p['entity_id']) if p['entity_type'] == 'sub' else 'Kendi Bünyemiz'
         result.append(pd)
 
