@@ -4,4 +4,6 @@ __pycache__/
 *.pyd
 .git/
 fieldreport.db
+fieldreport.db-shm
+fieldreport.db-wal
 weather_icons/

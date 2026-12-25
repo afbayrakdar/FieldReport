@@ -5686,6 +5686,165 @@ def get_beton_monthly(sid):
         'past_requesters': past_requesters,
     })
 
+@app.route('/api/sites/<int:sid>/beton/export', methods=['GET'])
+def export_beton_xlsx(sid):
+    """Tarih aralığı için beton teslimatları + özet (Excel)."""
+    from openpyxl.styles import Font, PatternFill, Alignment, Border, Side
+
+    def tarih(deger, yedek):
+        d = (deger or '').strip()
+        return d if re.fullmatch(r'\d{4}-\d{2}-\d{2}', d) else yedek
+
+    def gun_fmt(t):
+        try:
+            return datetime.strptime(t, '%Y-%m-%d').strftime('%d.%m.%Y')
+        except ValueError:
+            return t
+
+    bugun = datetime.now()
+    conn = get_db()
+    sinir = conn.execute('SELECT MIN(date) a, MAX(date) b FROM beton_entries WHERE site_id=?',
+                         (sid,)).fetchone()
+    bas = tarih(request.args.get('from'), (sinir['a'] if sinir and sinir['a'] else
+                                           bugun.replace(day=1).strftime('%Y-%m-%d')))
+    bit = tarih(request.args.get('to'), (sinir['b'] if sinir and sinir['b'] else
+                                         bugun.strftime('%Y-%m-%d')))
+    if bas > bit:
+        bas, bit = bit, bas
+    saha = conn.execute('SELECT name FROM sites WHERE id=?', (sid,)).fetchone()
+    kayitlar = [dict(r) for r in conn.execute(
+        'SELECT * FROM beton_entries WHERE site_id=? AND date BETWEEN ? AND ? '
+        'ORDER BY date, created_at, id', (sid, bas, bit))]
+    conn.close()
+
+    wb = openpyxl.Workbook()
+    kalin = Font(bold=True)
+    beyaz = Font(bold=True, color='FFFFFF')
+    baslik_dolgu = PatternFill('solid', fgColor='1E3A5F')
+    gri = PatternFill('solid', fgColor='F1F5F9')
+    orta = Alignment(horizontal='center', vertical='center')
+    ince = Side(style='thin', color='D0D7E2')
+    kenar = Border(left=ince, right=ince, top=ince, bottom=ince)
+    ad_saha = saha['name'] if saha else ''
+
+    def baslik_yaz(ws, basliklar, satir=3):
+        ws.append(basliklar)
+        for h in ws[satir]:
+            h.font = beyaz
+            h.fill = baslik_dolgu
+            h.alignment = orta
+            h.border = kenar
+
+    def sutun_duzen(ws, genislikler, ortala_baslangic=None, ilk_satir=3):
+        for i, sut in enumerate(ws.iter_cols(min_row=ilk_satir, max_row=ws.max_row), start=1):
+            harf = sut[0].column_letter
+            ws.column_dimensions[harf].width = genislikler[i - 1] if i <= len(genislikler) else 13
+            for h in sut[1:]:
+                h.border = kenar
+                if ortala_baslangic and i >= ortala_baslangic:
+                    h.alignment = orta
+
+    # ── Sayfa 1: teslimatlar ──
+    ws = wb.active
+    ws.title = 'Teslimatlar'
+    ws.append([f'{ad_saha} · Beton teslimatları', f'{gun_fmt(bas)} – {gun_fmt(bit)}'])
+    ws['A1'].font = Font(bold=True, size=13)
+    ws.append([])
+    baslik_yaz(ws, ['Tarih', 'Sınıf', 'Söylenen (m³)', 'Gelen (m³)', 'Fark (m³)', 'Santral',
+                    'İsteyen', 'İrsaliye No', 'Plaka', 'Kullanım yeri', 'Slump (cm)',
+                    'Slump uygun', 'Numune', 'Not'])
+    for e in kayitlar:
+        soylenen = e.get('ordered_m3') or 0
+        gelen = e.get('m3') or 0
+        slump_ok = e.get('slump_ok')
+        ws.append([gun_fmt(e['date']), e.get('concrete_class') or '', soylenen, gelen,
+                   round(gelen - soylenen, 2), e.get('plant') or '', e.get('requested_by') or '',
+                   e.get('irsaliye_no') or '', e.get('plaka') or '', e.get('kullanim') or '',
+                   e.get('slump_cm') if e.get('slump_cm') is not None else '',
+                   '' if slump_ok is None else ('Evet' if slump_ok else 'Hayır'),
+                   'Alındı' if e.get('sample_taken') else '', e.get('notes') or ''])
+    son = ws.max_row
+    if kayitlar:
+        ws.append(['TOPLAM', '', f'=SUM(C4:C{son})', f'=SUM(D4:D{son})', f'=SUM(E4:E{son})'])
+        for h in ws[ws.max_row]:
+            h.font = kalin
+            h.fill = gri
+    sutun_duzen(ws, [12, 10, 14, 12, 11, 18, 16, 16, 12, 26, 11, 12, 10, 30], ortala_baslangic=3)
+    ws.freeze_panes = 'C4'
+
+    # ── Sayfa 2: özet ──
+    ws2 = wb.create_sheet('Özet')
+    ws2.append([f'{ad_saha} · Beton özeti', f'{gun_fmt(bas)} – {gun_fmt(bit)}'])
+    ws2['A1'].font = Font(bold=True, size=13)
+    ws2.append([])
+    soylenen_t = sum(e.get('ordered_m3') or 0 for e in kayitlar)
+    gelen_t = sum(e.get('m3') or 0 for e in kayitlar)
+    slump_olcum = [e for e in kayitlar if e.get('slump_ok') is not None]
+    slump_uygun = [e for e in slump_olcum if e['slump_ok']]
+    numune = [e for e in kayitlar if e.get('sample_taken')]
+    baslik_yaz(ws2, ['Başlık', 'Değer'])
+    for ad, deger in (('Teslimat sayısı', len(kayitlar)),
+                      ('Söylenen toplam (m³)', round(soylenen_t, 2)),
+                      ('Gelen toplam (m³)', round(gelen_t, 2)),
+                      ('Fark (m³)', round(gelen_t - soylenen_t, 2)),
+                      ('Slump ölçülen / uygun', f'{len(slump_olcum)} / {len(slump_uygun)}'),
+                      ('Numune alınan teslimat', len(numune)),
+                      ('Gün sayısı (teslimat yapılan)', len({e['date'] for e in kayitlar}))):
+        ws2.append([ad, deger])
+    for kirilim, alan, etiket in (('Beton sınıfı', 'concrete_class', 'Sınıf'),
+                                  ('Santral', 'plant', 'Santral'),
+                                  ('Kullanım yeri', 'kullanim', 'Kullanım yeri')):
+        ws2.append([])
+        ws2.append([kirilim, 'm³', 'Teslimat'])
+        for h in ws2[ws2.max_row]:
+            h.font = kalin
+            h.fill = gri
+            h.border = kenar
+        toplam = {}
+        for e in kayitlar:
+            anahtar = (e.get(alan) or '').strip() or 'Belirtilmemiş'
+            t = toplam.setdefault(anahtar, [0.0, 0])
+            t[0] += e.get('m3') or 0
+            t[1] += 1
+        for anahtar, (m3, adet) in sorted(toplam.items(), key=lambda x: -x[1][0]):
+            ws2.append([anahtar, round(m3, 2), adet])
+    sutun_duzen(ws2, [34, 16, 12], ortala_baslangic=2)
+
+    # ── Sayfa 3: günlük döküm ──
+    ws3 = wb.create_sheet('Günlük')
+    ws3.append([f'{ad_saha} · Günlük beton', f'{gun_fmt(bas)} – {gun_fmt(bit)}'])
+    ws3['A1'].font = Font(bold=True, size=13)
+    ws3.append([])
+    baslik_yaz(ws3, ['Tarih', 'Teslimat', 'Söylenen (m³)', 'Gelen (m³)', 'Sınıflar'])
+    gunluk = {}
+    for e in kayitlar:
+        g = gunluk.setdefault(e['date'], {'adet': 0, 'soylenen': 0.0, 'gelen': 0.0, 'sinif': set()})
+        g['adet'] += 1
+        g['soylenen'] += e.get('ordered_m3') or 0
+        g['gelen'] += e.get('m3') or 0
+        if (e.get('concrete_class') or '').strip():
+            g['sinif'].add(e['concrete_class'].strip())
+    for t in sorted(gunluk):
+        g = gunluk[t]
+        ws3.append([gun_fmt(t), g['adet'], round(g['soylenen'], 2), round(g['gelen'], 2),
+                    ', '.join(sorted(g['sinif']))])
+    son3 = ws3.max_row
+    if gunluk:
+        ws3.append(['TOPLAM', f'=SUM(B4:B{son3})', f'=SUM(C4:C{son3})', f'=SUM(D4:D{son3})'])
+        for h in ws3[ws3.max_row]:
+            h.font = kalin
+            h.fill = gri
+    sutun_duzen(ws3, [14, 12, 15, 13, 30], ortala_baslangic=2)
+    ws3.freeze_panes = 'A4'
+
+    cikti = io.BytesIO()
+    wb.save(cikti)
+    cikti.seek(0)
+    dosya = f"beton_{ad_saha.replace(' ', '_') or 'saha'}_{bas}_{bit}.xlsx"
+    return send_file(cikti, as_attachment=True, download_name=dosya,
+                     mimetype='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+
+
 # ─── MUHASEBE ──────────────────────────────────────────────────────────
 
 @app.route('/api/sites/<int:sid>/muhasebe/categories', methods=['GET'])

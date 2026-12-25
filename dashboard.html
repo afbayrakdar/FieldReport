@@ -2653,6 +2653,40 @@ table.tkv td.tkv-v:hover,table.tkv td.tkv-b:hover{background:rgba(59,130,246,0.1
   </div>
 </div>
 
+<!-- ── MODAL: BETON EXCEL AKTARIMI ── -->
+<div class="modal-overlay" id="modalBetonExport">
+  <div class="modal" style="max-width:460px">
+    <div class="modal-title">
+      <i class="ph ph-microsoft-excel-logo"></i> Beton dökümünü Excel'e aktar
+      <button class="modal-close" onclick="closeModal('modalBetonExport')"><i class="ph ph-x"></i></button>
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label>Başlangıç</label>
+        <input type="date" id="bxBas">
+      </div>
+      <div class="form-group">
+        <label>Bitiş</label>
+        <input type="date" id="bxBit">
+      </div>
+    </div>
+    <div class="hed-not" style="margin-bottom:10px">
+      Hazır aralıklar:
+      <button class="btn-ghost btn-xs" onclick="betonExportHazir('buay')">Bu ay</button>
+      <button class="btn-ghost btn-xs" onclick="betonExportHazir('gecenay')">Geçen ay</button>
+      <button class="btn-ghost btn-xs" onclick="betonExportHazir('tumu')">Tümü</button>
+    </div>
+    <div class="hed-not">Dosyada üç sayfa olur: teslimat dökümü (irsaliye, plaka, slump, numune),
+      sınıf/santral/kullanım yeri özeti ve günlük toplamlar.</div>
+    <div class="modal-footer">
+      <button class="btn-ghost" onclick="closeModal('modalBetonExport')">İptal</button>
+      <button class="btn-primary" id="bxIndirBtn" onclick="betonExportIndir()">
+        <i class="ph ph-download-simple"></i> İndir
+      </button>
+    </div>
+  </div>
+</div>
+
 <!-- ── MODAL: PUANTAJ AYARLARI ── -->
 <div class="modal-overlay" id="modalPuanAyar">
   <div class="modal modal-lg">
@@ -7117,7 +7151,12 @@ function renderBetonTab() {
         <span class="puan-date-display">${monthLabel}</span>
         <button class="btn-ghost btn-sm" onclick="betonMonthShift(1)"><i class="ph ph-caret-right"></i></button>
       </div>
-      <button class="btn-primary btn-sm" style="margin-left:auto" onclick="openBetonEntry()"><i class="ph ph-plus"></i> Teslimat Ekle</button>
+      <div style="display:flex;gap:8px;margin-left:auto;flex-wrap:wrap">
+        <button class="btn-ghost btn-sm" onclick="openBetonExport()" title="Seçtiğiniz tarih aralığı için beton dökümünü Excel olarak indirir">
+          <i class="ph ph-microsoft-excel-logo"></i> Excel'e aktar
+        </button>
+        <button class="btn-primary btn-sm" onclick="openBetonEntry()"><i class="ph ph-plus"></i> Teslimat Ekle</button>
+      </div>
     </div>
 
     <!-- KPI KARTLARI -->
@@ -7342,6 +7381,62 @@ async function deleteBetonEntryFromModal() {
   closeModal('modalBetonEntry');
   await refreshBeton();
   toast('Kayıt silindi');
+}
+
+// ── BETON EXCEL AKTARIMI ──────────────────────────────────────────────
+function openBetonExport() {
+  const ay = S.betonMonth || (S.beton && S.beton.month) || today().slice(0, 7);
+  const [y, m] = ay.split('-').map(Number);
+  document.getElementById('bxBas').value = `${ay}-01`;
+  document.getElementById('bxBit').value = `${ay}-${String(new Date(y, m, 0).getDate()).padStart(2, '0')}`;
+  openModal('modalBetonExport');
+}
+
+function betonExportHazir(hangi) {
+  const yaz = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  const bugun = new Date();
+  let bas, bit;
+  if (hangi === 'tumu') {
+    bas = '2020-01-01';
+    bit = today();
+  } else {
+    const kaydir = hangi === 'gecenay' ? -1 : 0;
+    bas = yaz(new Date(bugun.getFullYear(), bugun.getMonth() + kaydir, 1));
+    bit = yaz(new Date(bugun.getFullYear(), bugun.getMonth() + kaydir + 1, 0));
+  }
+  document.getElementById('bxBas').value = bas;
+  document.getElementById('bxBit').value = bit;
+}
+
+async function betonExportIndir() {
+  const bas = document.getElementById('bxBas').value;
+  const bit = document.getElementById('bxBit').value;
+  if (!bas || !bit) { toast('Tarih aralığı seçin', 'error'); return; }
+  const btn = document.getElementById('bxIndirBtn');
+  const eski = btn.innerHTML;
+  btn.disabled = true; btn.innerHTML = '<i class="ph ph-spinner"></i> Hazırlanıyor…';
+  try {
+    const r = await fetch(`${API}/api/sites/${S.site.id}/beton/export?from=${bas}&to=${bit}`);
+    if (!r.ok) {
+      let msg = `HTTP ${r.status}`;
+      try { msg = (await r.json()).error || msg; } catch (e) {}
+      toast(msg, 'error');
+      return;
+    }
+    const blob = await r.blob();
+    const ad = (r.headers.get('content-disposition') || '').match(/filename\*?=(?:UTF-8'')?"?([^";]+)/);
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = ad ? decodeURIComponent(ad[1]) : `beton_${bas}_${bit}.xlsx`;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+    closeModal('modalBetonExport');
+    toast('<i class="ph ph-check"></i> Excel indirildi');
+  } catch (e) {
+    toast('İndirilemedi: ' + e.message, 'error');
+  } finally {
+    btn.disabled = false; btn.innerHTML = eski;
+  }
 }
 
 async function refreshBeton() {
