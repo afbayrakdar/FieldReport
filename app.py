@@ -505,7 +505,7 @@ def compact_photos(limit=500):
     return islenen, kazanc
 
 
-AVAILABLE_MODULES = ['puantaj', 'muhasebe', 'beton', 'makine', 'depo', 'tutanak', 'extra_works', 'issues', 'meetings', 'fotograf', 'kolon']
+AVAILABLE_MODULES = ['puantaj', 'muhasebe', 'beton', 'makine', 'depo', 'tutanak', 'extra_works', 'issues', 'meetings', 'fotograf', 'kolon', 'punch']
 REPORT_SUMMARY_OPTIONS = ['tasks', 'shipments', 'finance', 'puantaj', 'muhasebe', 'beton', 'makine', 'depo', 'tutanak', 'extra_works', 'issues', 'meetings', 'fotograf', 'kolon']
 
 REPORT_MODULE_LABELS = {
@@ -1144,6 +1144,58 @@ def migrate_db():
                 FOREIGN KEY (tracker_id) REFERENCES harita_trackerlari(id) ON DELETE CASCADE
             )""")
         conn.execute("CREATE INDEX IF NOT EXISTS ix_harita_kolonlari_tracker ON harita_kolonlari(site_id, tracker_id)")
+    if 'punch_items' not in tables:
+        # FieldPunch: montaj hatası / uygunsuzluk takibi. Konu Takibi'nden
+        # ayrıdır — orası işin akışıyla ilgili konular (termin, sevkiyat
+        # gecikmesi), burası sahada görülen fiziksel hatalar.
+        conn.execute("""
+            CREATE TABLE punch_items (
+                id           INTEGER PRIMARY KEY AUTOINCREMENT,
+                site_id      INTEGER NOT NULL,
+                no           INTEGER NOT NULL DEFAULT 0,
+                blok         TEXT    DEFAULT '',
+                section      TEXT    DEFAULT '',
+                sira         TEXT    DEFAULT '',
+                kolon        TEXT    DEFAULT '',
+                kategori     TEXT    DEFAULT '',
+                aciklama     TEXT    DEFAULT '',
+                durum        TEXT    DEFAULT 'acik',
+                acan         TEXT    DEFAULT '',
+                acilis       TEXT    DEFAULT '',
+                duzelten     TEXT    DEFAULT '',
+                duzeltme     TEXT    DEFAULT '',
+                duzeltme_notu TEXT   DEFAULT '',
+                client_id    TEXT    DEFAULT '',
+                created_at   TEXT    DEFAULT (datetime('now','localtime')),
+                FOREIGN KEY (site_id) REFERENCES sites(id) ON DELETE CASCADE
+            )""")
+        conn.execute('CREATE INDEX IF NOT EXISTS ix_punch_site ON punch_items(site_id, durum)')
+        conn.execute("CREATE UNIQUE INDEX IF NOT EXISTS ix_punch_client ON punch_items(site_id, client_id) "
+                     "WHERE client_id IS NOT NULL AND client_id != ''")
+    if 'punch_photos' not in tables:
+        conn.execute("""
+            CREATE TABLE punch_photos (
+                id         INTEGER PRIMARY KEY AUTOINCREMENT,
+                punch_id   INTEGER NOT NULL,
+                site_id    INTEGER NOT NULL,
+                tur        TEXT    DEFAULT 'hata',
+                photo      BLOB,
+                mime       TEXT    DEFAULT '',
+                created_at TEXT    DEFAULT (datetime('now','localtime')),
+                FOREIGN KEY (site_id)  REFERENCES sites(id)       ON DELETE CASCADE,
+                FOREIGN KEY (punch_id) REFERENCES punch_items(id) ON DELETE CASCADE
+            )""")
+        conn.execute('CREATE INDEX IF NOT EXISTS ix_punch_photo ON punch_photos(punch_id)')
+    if 'punch_kategorileri' not in tables:
+        conn.execute("""
+            CREATE TABLE punch_kategorileri (
+                id      INTEGER PRIMARY KEY AUTOINCREMENT,
+                site_id INTEGER NOT NULL,
+                ad      TEXT    NOT NULL,
+                sira    INTEGER DEFAULT 0,
+                UNIQUE(site_id, ad),
+                FOREIGN KEY (site_id) REFERENCES sites(id) ON DELETE CASCADE
+            )""")
     if 'bom_kategori_sira' not in tables:
         conn.execute("""
             CREATE TABLE bom_kategori_sira (
@@ -3030,7 +3082,7 @@ def health():
 PERMISSION_MODULES = [
     'ozet', 'montaj', 'sevkiyat', 'finans', 'parametreler', 'rapor',
     'puantaj', 'muhasebe', 'beton', 'makine', 'depo',
-    'tutanak', 'extra_works', 'issues', 'meetings', 'fotograf', 'kolon',
+    'tutanak', 'extra_works', 'issues', 'meetings', 'fotograf', 'kolon', 'punch',
 ]
 MODULE_LABELS_TR = {
     'ozet': 'Özet', 'montaj': 'Montaj', 'sevkiyat': 'Sevkiyat', 'finans': 'Finans',
@@ -3038,6 +3090,7 @@ MODULE_LABELS_TR = {
     'muhasebe': 'Muhasebe', 'beton': 'Beton', 'makine': 'Makine', 'depo': 'Depo',
     'tutanak': 'Tutanak', 'extra_works': 'Ekstra İşler', 'issues': 'Konu Takibi',
     'meetings': 'Toplantı Notları', 'fotograf': 'Saha Fotoğrafları', 'kolon': 'Harita',
+    'punch': 'FieldPunch',
 }
 LEVEL_RANK = {'none': 0, 'view': 1, 'edit': 2}
 
@@ -3065,6 +3118,7 @@ SEGMENT_MODULE = {
     'extra-works': 'extra_works', 'tutanak': 'tutanak', 'depo': 'depo',
     'photos': 'fotograf',
     'harita': 'kolon',
+    'punch': 'punch',
     'daily-summary': 'rapor',
 }
 
@@ -5148,6 +5202,253 @@ def delete_finance_payment(sid, pid):
     conn.commit()
     conn.close()
     return jsonify({'ok': True})
+
+# ─── FIELDPUNCH (montaj hataları) ──────────────────────────────────────
+PUNCH_DURUMLAR = ('acik', 'duzeltildi')
+PUNCH_VARSAYILAN_KATEGORI = [
+    'Kaynak hatası', 'Cıvata/tork', 'Kolon eğriliği', 'Kiriş hizası',
+    'Panel hasarı', 'Kablo/klemens', 'Beton kusuru', 'Temizlik', 'Diğer',
+]
+PUNCH_MAX_FOTO = 6
+
+
+def punch_onek(deger, onekler, bicim):
+    """Harita bölge adları zaten 'Block 1' gibi gelebiliyor; öneki iki kez yazma."""
+    d = (deger or '').strip()
+    if not d:
+        return None
+    sade = harita_ad_sade(d)
+    return d if any(sade.startswith(o) for o in onekler) else bicim.format(d)
+
+
+def punch_konum_etiketi(r):
+    """Boş bırakılan seviye 'genel' demektir: Blok 2 · Section 1 · 3. sıra · Kolon K7."""
+    p = [punch_onek(r['blok'], ('blok', 'block'), 'Blok {}'),
+         punch_onek(r['section'], ('section', 'seksiyon'), 'Section {}'),
+         punch_onek(r['sira'], ('sira',), '{}. sıra'),
+         punch_onek(r['kolon'], ('kolon', 'column'), 'Kolon {}')]
+    p = [x for x in p if x]
+    return ' · '.join(p) if p else 'Saha geneli'
+
+
+def punch_kategoriler(conn, sid):
+    satirlar = conn.execute('SELECT ad FROM punch_kategorileri WHERE site_id=? ORDER BY sira, ad',
+                            (sid,)).fetchall()
+    if satirlar:
+        return [r['ad'] for r in satirlar]
+    return list(PUNCH_VARSAYILAN_KATEGORI)
+
+
+def punch_satir(r, foto_sayisi=0):
+    d = dict(r)
+    d.pop('client_id', None)
+    d['konum'] = punch_konum_etiketi(r)
+    d['foto_sayisi'] = foto_sayisi
+    return d
+
+
+@app.route('/api/sites/<int:sid>/punch', methods=['GET'])
+def get_punch(sid):
+    """Uygunsuzluk listesi + filtre seçenekleri."""
+    durum = request.args.get('durum', '')
+    blok = (request.args.get('blok') or '').strip()
+    kosul, param = ['site_id = ?'], [sid]
+    if durum in PUNCH_DURUMLAR:
+        kosul.append('durum = ?')
+        param.append(durum)
+    if blok:
+        kosul.append('blok = ?')
+        param.append(blok)
+    conn = get_db()
+    satirlar = conn.execute(
+        f"SELECT * FROM punch_items WHERE {' AND '.join(kosul)} "
+        f"ORDER BY CASE durum WHEN 'acik' THEN 0 ELSE 1 END, no DESC, id DESC", param).fetchall()
+    fotolar = {}
+    for r in conn.execute('SELECT punch_id, COUNT(*) c FROM punch_photos WHERE site_id=? GROUP BY punch_id',
+                          (sid,)):
+        fotolar[r['punch_id']] = r['c']
+    sayim = {r['durum']: r['c'] for r in conn.execute(
+        'SELECT durum, COUNT(*) c FROM punch_items WHERE site_id=? GROUP BY durum', (sid,))}
+    bloklar = [r['blok'] for r in conn.execute(
+        "SELECT DISTINCT blok FROM punch_items WHERE site_id=? AND COALESCE(blok,'')!='' ORDER BY blok",
+        (sid,))]
+    kats = punch_kategoriler(conn, sid)
+    # Harita varsa seçim listeleri oradan beslenir. Section'lar bloğun
+    # içinde kaldıkları için blok dikdörtgenine göre eşleştirilir: kullanıcı
+    # blok seçince yalnız o bloğun section'ları listelenir.
+    bloklar_h, sectionlar_h, eslesme = [], [], {}
+    try:
+        bolgeler = [dict(r) for r in conn.execute(
+            'SELECT tur, ad, x, y, w, h FROM harita_bolgeleri WHERE site_id=? ORDER BY ad', (sid,))]
+        bl = [b for b in bolgeler if b['tur'] == 'blok']
+        se = [b for b in bolgeler if b['tur'] != 'blok']
+        for b in bl:
+            if b['ad'] not in bloklar_h:
+                bloklar_h.append(b['ad'])
+        for s_ in se:
+            if s_['ad'] not in sectionlar_h:
+                sectionlar_h.append(s_['ad'])
+        for b in bl:
+            icinde = []
+            for s_ in se:
+                mx, my = s_['x'] + s_['w'] / 2.0, s_['y'] + s_['h'] / 2.0
+                if (b['x'] <= mx <= b['x'] + b['w'] and b['y'] <= my <= b['y'] + b['h']
+                        and s_['ad'] not in icinde):
+                    icinde.append(s_['ad'])
+            if icinde:
+                eslesme[b['ad']] = icinde
+    except sqlite3.OperationalError:
+        pass
+    conn.close()
+    return jsonify({
+        'items': [punch_satir(r, fotolar.get(r['id'], 0)) for r in satirlar],
+        'kategoriler': kats,
+        'bloklar': bloklar,
+        'harita': {'bloklar': bloklar_h, 'sectionlar': sectionlar_h, 'eslesme': eslesme},
+        'sayim': {'acik': sayim.get('acik', 0), 'duzeltildi': sayim.get('duzeltildi', 0),
+                  'toplam': sum(sayim.values())},
+    })
+
+
+@app.route('/api/sites/<int:sid>/punch', methods=['POST'])
+def add_punch(sid):
+    """Yeni uygunsuzluk. Fotoğraf aynı istekte (multipart) gelebilir."""
+    form = request.form if request.form else (request.json or {})
+    u = current_user()
+    kategori = metin(form, 'kategori')
+    aciklama = metin(form, 'aciklama')
+    if not kategori and not aciklama:
+        return jsonify({'error': 'Kategori ya da açıklama girmelisiniz'}), 400
+    conn = get_db()
+    cid = _client_id_al(form)
+    if cid:
+        var = conn.execute('SELECT id FROM punch_items WHERE site_id=? AND client_id=?', (sid, cid)).fetchone()
+        if var:
+            conn.close()
+            return jsonify({'ok': True, 'id': var['id'], 'duplicate': True})
+    no = (conn.execute('SELECT COALESCE(MAX(no),0) m FROM punch_items WHERE site_id=?',
+                       (sid,)).fetchone()['m'] or 0) + 1
+    c = conn.cursor()
+    c.execute("""INSERT INTO punch_items
+                 (site_id, no, blok, section, sira, kolon, kategori, aciklama,
+                  durum, acan, acilis, client_id)
+                 VALUES (?,?,?,?,?,?,?,?,'acik',?,?,?)""",
+              (sid, no, metin(form, 'blok'), metin(form, 'section'), metin(form, 'sira'),
+               metin(form, 'kolon'), kategori, aciklama,
+               (u['full_name'] or u['username']) if u else '',
+               metin(form, 'acilis') or datetime.now().strftime('%Y-%m-%d'), cid))
+    pid = c.lastrowid
+    if kategori:
+        conn.execute('INSERT OR IGNORE INTO punch_kategorileri (site_id, ad) VALUES (?,?)', (sid, kategori))
+    eklenen = _punch_foto_kaydet(conn, sid, pid, 'hata')
+    conn.commit()
+    conn.close()
+    return jsonify({'ok': True, 'id': pid, 'no': no, 'foto': eklenen})
+
+
+def _punch_foto_kaydet(conn, sid, pid, tur):
+    """İstekteki fotoğrafları kaydeder; yükleme kademesinde sıkıştırılır."""
+    dosyalar = request.files.getlist('photos') or (
+        [request.files['photo']] if 'photo' in request.files else [])
+    sayi_mevcut = conn.execute('SELECT COUNT(*) c FROM punch_photos WHERE punch_id=? AND tur=?',
+                               (pid, tur)).fetchone()['c']
+    eklenen = 0
+    for f in dosyalar:
+        if sayi_mevcut + eklenen >= PUNCH_MAX_FOTO:
+            break
+        if not f or not f.filename:
+            continue
+        data = f.read()
+        if not data or len(data) > MAX_PHOTO_BYTES:
+            continue
+        mime = f.mimetype or 'image/jpeg'
+        if not mime.startswith('image/'):
+            continue
+        kucuk, yeni_mime = compress_image(data, PHOTO_UPLOAD_MAX_PX, PHOTO_UPLOAD_QUALITY)
+        if kucuk is not None:
+            data, mime = kucuk, yeni_mime
+        conn.execute('INSERT INTO punch_photos (punch_id, site_id, tur, photo, mime) VALUES (?,?,?,?,?)',
+                     (pid, sid, tur, data, mime))
+        eklenen += 1
+    return eklenen
+
+
+# POST de kabul edilir: fotoğraflı güncelleme multipart gönderiliyor ve
+# apiUpload yalnız POST yapıyor.
+@app.route('/api/sites/<int:sid>/punch/<int:pid>', methods=['PUT', 'POST'])
+def update_punch(sid, pid):
+    """Düzenleme ve durum değişikliği (düzeltildi / yeniden aç)."""
+    form = request.form if request.form else (request.json or {})
+    u = current_user()
+    conn = get_db()
+    mevcut = conn.execute('SELECT * FROM punch_items WHERE id=? AND site_id=?', (pid, sid)).fetchone()
+    if not mevcut:
+        conn.close()
+        return jsonify({'error': 'Kayıt bulunamadı'}), 404
+    alanlar, degerler = [], []
+    for ad in ('blok', 'section', 'sira', 'kolon', 'kategori', 'aciklama', 'duzeltme_notu'):
+        if ad in form:
+            alanlar.append(f'{ad}=?')
+            degerler.append(metin(form, ad))
+    durum = (form.get('durum') or '').strip()
+    if durum in PUNCH_DURUMLAR and durum != mevcut['durum']:
+        alanlar.append('durum=?')
+        degerler.append(durum)
+        if durum == 'duzeltildi':
+            alanlar += ['duzelten=?', 'duzeltme=?']
+            degerler += [(u['full_name'] or u['username']) if u else '',
+                         metin(form, 'duzeltme') or datetime.now().strftime('%Y-%m-%d')]
+        else:
+            alanlar += ['duzelten=?', 'duzeltme=?']
+            degerler += ['', '']
+    if alanlar:
+        conn.execute(f"UPDATE punch_items SET {', '.join(alanlar)} WHERE id=? AND site_id=?",
+                     (*degerler, pid, sid))
+    if metin(form, 'kategori'):
+        conn.execute('INSERT OR IGNORE INTO punch_kategorileri (site_id, ad) VALUES (?,?)',
+                     (sid, metin(form, 'kategori')))
+    eklenen = _punch_foto_kaydet(conn, sid, pid, metin(form, 'foto_tur') or 'duzeltme')
+    conn.commit()
+    conn.close()
+    return jsonify({'ok': True, 'foto': eklenen})
+
+
+@app.route('/api/sites/<int:sid>/punch/<int:pid>', methods=['DELETE'])
+def delete_punch(sid, pid):
+    conn = get_db()
+    conn.execute('DELETE FROM punch_items WHERE id=? AND site_id=?', (pid, sid))
+    conn.commit()
+    conn.close()
+    return jsonify({'ok': True})
+
+
+@app.route('/api/sites/<int:sid>/punch/<int:pid>/photos', methods=['GET'])
+def get_punch_photos(sid, pid):
+    conn = get_db()
+    rows = conn.execute('SELECT id, tur, created_at FROM punch_photos WHERE site_id=? AND punch_id=? '
+                        'ORDER BY id', (sid, pid)).fetchall()
+    conn.close()
+    return jsonify([dict(r) for r in rows])
+
+
+@app.route('/api/sites/<int:sid>/punch/photo/<int:fid>', methods=['GET'])
+def get_punch_photo(sid, fid):
+    conn = get_db()
+    r = conn.execute('SELECT photo, mime FROM punch_photos WHERE id=? AND site_id=?', (fid, sid)).fetchone()
+    conn.close()
+    if not r or not r['photo']:
+        return jsonify({'error': 'Fotoğraf yok'}), 404
+    return send_file(io.BytesIO(r['photo']), mimetype=r['mime'] or 'image/jpeg')
+
+
+@app.route('/api/sites/<int:sid>/punch/photo/<int:fid>', methods=['DELETE'])
+def delete_punch_photo(sid, fid):
+    conn = get_db()
+    conn.execute('DELETE FROM punch_photos WHERE id=? AND site_id=?', (fid, sid))
+    conn.commit()
+    conn.close()
+    return jsonify({'ok': True})
+
 
 # ─── MODÜLLER ──────────────────────────────────────────────────────────
 

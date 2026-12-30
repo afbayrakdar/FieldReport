@@ -808,6 +808,38 @@ body.hed-acik{overflow:hidden}
 .divider{height:1px;background:rgba(255,255,255,0.07);margin:16px 0}
 
 /* ── BOM KATEGORILI ── */
+.pnc-filtreler{display:flex;gap:6px;flex-wrap:wrap}
+.pnc-filtre-btn{background:var(--surface2);border:1px solid var(--border);color:var(--text2);
+  padding:6px 13px;border-radius:999px;font-size:0.78rem;font-weight:600;cursor:pointer}
+.pnc-filtre-btn.aktif{background:var(--primary);border-color:var(--primary);color:#fff}
+.pnc-say{opacity:0.75;font-weight:700;margin-left:2px}
+.pnc-blok-sec{width:auto;min-width:130px}
+.pnc-liste{display:flex;flex-direction:column;gap:10px;margin-top:14px}
+.pnc-kart{background:var(--surface);border:1px solid var(--border);border-left:3px solid #f87171;
+  border-radius:var(--radius-sm);padding:11px 13px}
+.pnc-kart.kapali{border-left-color:var(--success);opacity:0.82}
+.pnc-ust{display:flex;align-items:center;gap:9px;flex-wrap:wrap;margin-bottom:5px}
+.pnc-no{font-weight:800;color:var(--muted);font-size:0.76rem}
+.pnc-konum{display:inline-flex;align-items:center;gap:4px;font-weight:700;font-size:0.82rem}
+.pnc-durum{margin-left:auto;display:inline-flex;align-items:center;gap:4px;font-size:0.72rem;
+  font-weight:700;padding:2px 9px;border-radius:999px}
+.pnc-durum.acik{color:#f87171;background:rgba(248,113,113,0.12)}
+.pnc-durum.ok{color:var(--success);background:rgba(16,185,129,0.12)}
+.pnc-kategori{display:inline-block;font-size:0.72rem;font-weight:600;color:var(--primary);
+  background:rgba(59,130,246,0.1);border-radius:6px;padding:2px 8px;margin-bottom:5px}
+.pnc-aciklama{font-size:0.85rem;line-height:1.5;margin-bottom:6px}
+.pnc-fotolar{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px}
+.pnc-foto{display:block;width:72px;height:72px;border-radius:6px;overflow:hidden;
+  border:2px solid var(--border)}
+.pnc-foto.duzeltme{border-color:var(--success)}
+.pnc-foto img{width:100%;height:100%;object-fit:cover;display:block}
+.pnc-alt{display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:0.72rem;color:var(--muted)}
+.pnc-duzelten{color:var(--success)}
+.pnc-islem{margin-left:auto;display:flex;gap:4px}
+.pnc-duzelt{color:var(--success)!important}
+.pnc-onizle-kap{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.pnc-onizle{width:64px;height:64px;border-radius:6px;overflow:hidden;border:1px solid var(--border)}
+.pnc-onizle img{width:100%;height:100%;object-fit:cover;display:block}
 .tt-filtre{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin-bottom:12px}
 .tt-ozet{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px}
 .tt-ozet:empty{display:none}
@@ -2766,6 +2798,74 @@ table.tkv td.tkv-v:hover,table.tkv td.tkv-b:hover{background:rgba(59,130,246,0.1
   </div>
 </div>
 
+<!-- ── MODAL: FIELDPUNCH ── -->
+<div class="modal-overlay" id="modalPunch">
+  <div class="modal" style="max-width:560px">
+    <div class="modal-title">
+      <i class="ph ph-clipboard-text"></i> <span id="pncBaslik">Yeni uygunsuzluk</span>
+      <button class="modal-close" onclick="closeModal('modalPunch')"><i class="ph ph-x"></i></button>
+    </div>
+    <input type="hidden" id="pncId"><input type="hidden" id="pncDuzeltKipi">
+
+    <div id="pncKonumAlan">
+      <div class="hed-not" style="margin-bottom:8px">
+        Konum: boş bıraktığınız seviye "genel" sayılır. Blok seçip sırayı boş bırakırsanız
+        kayıt blok geneline yazılır.
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label>Blok</label>
+          <select id="pncBlok" onchange="punchBlokDegisti()"></select>
+        </div>
+        <div class="form-group">
+          <label>Section</label>
+          <select id="pncSection"></select>
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label>Sıra</label>
+          <input type="text" id="pncSira" placeholder="Sıra geneli" inputmode="numeric">
+        </div>
+        <div class="form-group">
+          <label>Kolon</label>
+          <input type="text" id="pncKolon" placeholder="Kolon geneli">
+        </div>
+      </div>
+    </div>
+
+    <div id="pncDetayAlan">
+      <div class="form-group">
+        <label>Kategori</label>
+        <select id="pncKategori" onchange="punchKategoriDegisti(this)"></select>
+        <input type="text" id="pncYeniKat" placeholder="Yeni kategori adı" hidden style="margin-top:6px">
+      </div>
+      <div class="form-group">
+        <label>Açıklama</label>
+        <textarea id="pncAciklama" rows="3" placeholder="Ne görüldü?"></textarea>
+      </div>
+    </div>
+
+    <div id="pncDuzeltmeAlan" hidden>
+      <div class="form-group">
+        <label>Düzeltme notu (isteğe bağlı)</label>
+        <textarea id="pncDuzeltmeNotu" rows="2" placeholder="Nasıl düzeltildi?"></textarea>
+      </div>
+    </div>
+
+    <div class="form-group">
+      <label id="pncFotoEtiket">Fotoğraf</label>
+      <input type="file" id="pncDosya" accept="image/*" multiple onchange="punchDosyaSecildi(this)">
+      <div id="pncFotoOnizle" class="pnc-onizle-kap"></div>
+    </div>
+
+    <div class="modal-footer">
+      <button class="btn-ghost" onclick="closeModal('modalPunch')">İptal</button>
+      <button class="btn-primary" onclick="punchKaydet()"><i class="ph ph-check"></i> Kaydet</button>
+    </div>
+  </div>
+</div>
+
 <!-- ── MODAL: TÜM SAHALAR — TRANSFERLER ── -->
 <div class="modal-overlay" id="modalTumTransfer">
   <div class="modal" style="max-width:900px">
@@ -3265,6 +3365,16 @@ table.tkv td.tkv-v:hover,table.tkv td.tkv-b:hover{background:rgba(59,130,246,0.1
       </div>
       <label class="tog-wrap" style="margin-left:20px">
         <input type="checkbox" id="modKolonToggle" onchange="toggleModule('kolon')">
+        <span class="tog-slider"></span>
+      </label>
+    </div>
+    <div class="module-row">
+      <div class="module-row-info">
+        <div class="module-row-label">FieldPunch <span style="font-size:0.68rem;font-weight:700;color:var(--warning,#f59e0b);background:rgba(245,158,11,0.13);border-radius:999px;padding:1px 7px;margin-left:5px">deneme</span></div>
+        <div class="module-row-desc">Montaj hatası / uygunsuzluk takibi — blok, section, sıra ve kolon seçerek fotoğraflı kayıt; düzeltildi bildirimi. Konu Takibi'nden ayrıdır: orası işin akışı, burası sahadaki fiziksel hatalar.</div>
+      </div>
+      <label class="tog-wrap" style="margin-left:20px">
+        <input type="checkbox" id="modPunchToggle" onchange="toggleModule('punch')">
         <span class="tog-slider"></span>
       </label>
     </div>
@@ -4910,6 +5020,7 @@ function renderTabs() {
   if (S.modules?.meetings)     OPTIONAL_TABS.push({ id: 'meetings',     label: 'Toplantı Notları' });
   if (S.modules?.fotograf)     OPTIONAL_TABS.push({ id: 'fotograf',     label: 'Saha Fotoğrafları' });
   if (S.modules?.kolon)        OPTIONAL_TABS.push({ id: 'kolon',        label: 'Harita' });
+  if (S.modules?.punch)        OPTIONAL_TABS.push({ id: 'punch',        label: 'FieldPunch' });
   const END_TABS = [{ id: 'reports', label: 'Rapor' }];
   let allTabs = [...BASE_TABS, ...OPTIONAL_TABS, ...END_TABS];
   // Kullanıcı yetkisine göre sekmeleri filtrele
@@ -4929,7 +5040,7 @@ const TAB_PERM = {
   finans: 'finans', reports: 'rapor', puantaj: 'puantaj', muhasebe: 'muhasebe',
   beton: 'beton', makine: 'makine', depo: 'depo', tutanak: 'tutanak',
   extra_works: 'extra_works', issues: 'issues', meetings: 'meetings', fotograf: 'fotograf',
-  kolon: 'kolon',
+  kolon: 'kolon', punch: 'punch',
 };
 
 async function loadTabData(tab) {
@@ -4955,6 +5066,9 @@ async function loadTabData(tab) {
       api('GET', `/api/sites/${sid}/production/monthly?month=${date.slice(0,7)}`),
     ]);
     renderTasksTab();
+  } else if (tab === 'punch') {
+    S.punch = await api('GET', `/api/sites/${sid}/punch`);
+    renderPunchTab();
   } else if (tab === 'bom') {
     if (S.shipments.length) renderBomTab();        // anında cache'den göster
     api('GET', `/api/sites/${sid}/bom/order`).then(r => {
@@ -7338,6 +7452,7 @@ function openModulesModal() {
   document.getElementById('modMeetingsToggle').checked    = !!S.modules?.meetings;
   document.getElementById('modFotografToggle').checked    = !!S.modules?.fotograf;
   document.getElementById('modKolonToggle').checked       = !!S.modules?.kolon;
+  document.getElementById('modPunchToggle').checked       = !!S.modules?.punch;
   openModal('modalModules');
 }
 
@@ -11619,6 +11734,237 @@ const BOM_CAT_ICONS = {
   'Supplemental Rails': '<i class="ph ph-rows"></i>',
   'Tracker Parts': '<i class="ph ph-arrows-clockwise"></i>',
 };
+
+// ── FIELDPUNCH: montaj hataları / uygunsuzluk takibi ─────────────────
+// Konu Takibi'nden ayrıdır: orası işin akışıyla ilgili konular (termin,
+// sevkiyat gecikmesi), burası sahada görülen fiziksel montaj hataları.
+let punchFiltre = 'acik';     // 'acik' | 'duzeltildi' | ''
+let punchBlok = '';
+let punchFotolar = [];        // formdaki seçili dosyalar
+
+function renderPunchTab() {
+  if (cevrimdisiVeriYok(S.punch)) {
+    document.getElementById('tabContent').innerHTML = offlineBosEkran('FieldPunch');
+    return;
+  }
+  const P = S.punch || {};
+  const items = P.items || [];
+  const say = P.sayim || {};
+  const duzenle = userCan('punch', 'edit');
+  const btn = (deger, etiket, sayi) =>
+    `<button class="pnc-filtre-btn${punchFiltre === deger ? ' aktif' : ''}"
+             onclick="punchFiltreSec('${deger}')">${etiket}${sayi !== undefined
+      ? ` <span class="pnc-say">${sayiTR(sayi)}</span>` : ''}</button>`;
+
+  document.getElementById('tabContent').innerHTML = `
+    <div class="puan-header">
+      <div class="pnc-filtreler">
+        ${btn('acik', 'Açık', say.acik || 0)}
+        ${btn('duzeltildi', 'Düzeltildi', say.duzeltildi || 0)}
+        ${btn('', 'Hepsi', say.toplam || 0)}
+      </div>
+      ${(P.bloklar || []).length ? `
+        <select class="pnc-blok-sec" onchange="punchBlokSec(this.value)">
+          <option value="">Tüm bloklar</option>
+          ${(P.bloklar || []).map(b => `<option value="${escHtml(b)}" ${punchBlok === b ? 'selected' : ''}>Blok ${escHtml(b)}</option>`).join('')}
+        </select>` : ''}
+      ${duzenle ? `<button class="btn-primary btn-sm" style="margin-left:auto" onclick="openPunch()">
+        <i class="ph ph-plus"></i> Uygunsuzluk Ekle</button>` : ''}
+    </div>
+
+    ${!items.length ? `
+      <div class="empty-state" style="padding:40px 20px">
+        <div class="empty-icon"><i class="ph ph-clipboard-text"></i></div>
+        <div class="empty-text">${punchFiltre === 'acik' ? 'Açık uygunsuzluk yok.' : 'Kayıt yok.'}<br>
+          Sahada gördüğünüz montaj hatasını fotoğrafıyla buraya ekleyin.</div>
+      </div>` : `
+      <div class="pnc-liste">
+        ${items.map(it => punchKart(it, duzenle)).join('')}
+      </div>`}`;
+}
+
+function punchKart(it, duzenle) {
+  const kapali = it.durum === 'duzeltildi';
+  return `
+    <div class="pnc-kart${kapali ? ' kapali' : ''}">
+      <div class="pnc-ust">
+        <span class="pnc-no">#${sayiTR(it.no)}</span>
+        <span class="pnc-konum"><i class="ph ph-map-pin"></i> ${escHtml(it.konum)}</span>
+        <span class="pnc-durum ${kapali ? 'ok' : 'acik'}">
+          <i class="ph ${kapali ? 'ph-check-circle' : 'ph-warning-circle'}"></i>
+          ${kapali ? 'Düzeltildi' : 'Açık'}</span>
+      </div>
+      ${it.kategori ? `<div class="pnc-kategori">${escHtml(it.kategori)}</div>` : ''}
+      ${it.aciklama ? `<div class="pnc-aciklama">${escHtml(it.aciklama)}</div>` : ''}
+      ${it.foto_sayisi ? `<div class="pnc-fotolar" id="pncFoto_${it.id}" data-yuklendi="0">
+          <button class="btn-ghost btn-xs" onclick="punchFotoGoster(${it.id})">
+            <i class="ph ph-image"></i> ${sayiTR(it.foto_sayisi)} fotoğraf</button>
+        </div>` : ''}
+      <div class="pnc-alt">
+        <span>${escHtml(it.acan || '—')} · ${fmtDate(it.acilis)}</span>
+        ${kapali ? `<span class="pnc-duzelten">${escHtml(it.duzelten || '')} · ${fmtDate(it.duzeltme)}</span>` : ''}
+        ${duzenle ? `<span class="pnc-islem">
+          ${kapali
+            ? `<button class="btn-ghost btn-xs" onclick="punchDurum(${it.id}, 'acik')" title="Yeniden aç"><i class="ph ph-arrow-counter-clockwise"></i></button>`
+            : `<button class="btn-ghost btn-xs pnc-duzelt" onclick="openPunch(${it.id}, true)"><i class="ph ph-check"></i> Düzeltildi</button>`}
+          <button class="btn-ghost btn-xs" onclick="openPunch(${it.id})" title="Düzenle"><i class="ph ph-pencil"></i></button>
+          <button class="btn-ghost btn-xs" onclick="punchSil(${it.id})" title="Sil"><i class="ph ph-trash"></i></button>
+        </span>` : ''}
+      </div>
+    </div>`;
+}
+
+function punchFiltreSec(v) { punchFiltre = v; punchTazele(); }
+function punchBlokSec(v)   { punchBlok = v;   punchTazele(); }
+
+async function punchTazele() {
+  const q = new URLSearchParams();
+  if (punchFiltre) q.set('durum', punchFiltre);
+  if (punchBlok) q.set('blok', punchBlok);
+  S.punch = await api('GET', `/api/sites/${S.site.id}/punch?${q}`);
+  renderPunchTab();
+}
+
+async function punchFotoGoster(pid) {
+  const kap = document.getElementById('pncFoto_' + pid);
+  if (!kap || kap.dataset.yuklendi === '1') return;
+  kap.dataset.yuklendi = '1';
+  const liste = await api('GET', `/api/sites/${S.site.id}/punch/${pid}/photos`);
+  if (!liste || liste.error) { kap.dataset.yuklendi = '0'; return; }
+  kap.innerHTML = liste.map(f => `
+    <a href="${API}/api/sites/${S.site.id}/punch/photo/${f.id}" target="_blank" rel="noopener"
+       class="pnc-foto ${f.tur === 'duzeltme' ? 'duzeltme' : ''}" title="${f.tur === 'duzeltme' ? 'Düzeltme fotoğrafı' : 'Hata fotoğrafı'}">
+      <img src="${API}/api/sites/${S.site.id}/punch/photo/${f.id}" loading="lazy" alt="">
+    </a>`).join('');
+}
+
+// ── Ekleme / düzenleme ──────────────────────────────────────────────
+function openPunch(pid, duzeltmeKipi) {
+  const P = S.punch || {};
+  const it = pid ? (P.items || []).find(x => x.id === pid) : null;
+  punchFotolar = [];
+  document.getElementById('pncId').value = pid || '';
+  document.getElementById('pncDuzeltKipi').value = duzeltmeKipi ? '1' : '';
+  document.getElementById('pncBaslik').textContent = duzeltmeKipi
+    ? `#${it ? it.no : ''} düzeltildi olarak işaretle`
+    : (pid ? `#${it ? it.no : ''} uygunsuzluk` : 'Yeni uygunsuzluk');
+
+  const harita = P.harita || {};
+  const doldur = (id, liste, deger, etiket) => {
+    const sel = document.getElementById(id);
+    const ekstra = (deger && !liste.includes(deger)) ? [deger] : [];
+    sel.innerHTML = `<option value="">${etiket}</option>`
+      + [...liste, ...ekstra].map(x => `<option value="${escHtml(x)}">${escHtml(x)}</option>`).join('');
+    sel.value = deger || '';
+  };
+  doldur('pncBlok', harita.bloklar || [], it?.blok || '', 'Blok geneli');
+  punchSectionDoldur(it?.section || '');
+  document.getElementById('pncSira').value  = it?.sira  || '';
+  document.getElementById('pncKolon').value = it?.kolon || '';
+
+  const kats = P.kategoriler || [];
+  const katSel = document.getElementById('pncKategori');
+  katSel.innerHTML = '<option value="">Kategori seçin…</option>'
+    + kats.map(x => `<option value="${escHtml(x)}">${escHtml(x)}</option>`).join('')
+    + '<option value="__yeni">+ Yeni kategori…</option>';
+  katSel.value = it?.kategori && kats.includes(it.kategori) ? it.kategori : '';
+  document.getElementById('pncYeniKat').value = (it?.kategori && !kats.includes(it.kategori)) ? it.kategori : '';
+  document.getElementById('pncYeniKat').hidden = !document.getElementById('pncYeniKat').value;
+
+  document.getElementById('pncAciklama').value = it?.aciklama || '';
+  document.getElementById('pncDuzeltmeNotu').value = it?.duzeltme_notu || '';
+  document.getElementById('pncDuzeltmeAlan').hidden = !duzeltmeKipi;
+  document.getElementById('pncKonumAlan').hidden = !!duzeltmeKipi;
+  document.getElementById('pncDetayAlan').hidden = !!duzeltmeKipi;
+  document.getElementById('pncFotoEtiket').textContent = duzeltmeKipi
+    ? 'Düzeltme fotoğrafı' : 'Fotoğraf';
+  document.getElementById('pncFotoOnizle').innerHTML = '';
+  document.getElementById('pncDosya').value = '';
+  openModal('modalPunch');
+}
+
+// Blok seçilince yalnız o bloğun section'ları listelenir (harita verisinden).
+function punchSectionDoldur(secili) {
+  const harita = (S.punch || {}).harita || {};
+  const blok = document.getElementById('pncBlok').value;
+  const liste = (blok && (harita.eslesme || {})[blok]) || harita.sectionlar || [];
+  const sel = document.getElementById('pncSection');
+  const ekstra = (secili && !liste.includes(secili)) ? [secili] : [];
+  sel.innerHTML = '<option value="">Section geneli</option>'
+    + [...liste, ...ekstra].map(x => `<option value="${escHtml(x)}">${escHtml(x)}</option>`).join('');
+  sel.value = secili || '';
+}
+
+function punchBlokDegisti() {
+  const eski = document.getElementById('pncSection').value;
+  punchSectionDoldur('');
+  const sel = document.getElementById('pncSection');
+  if (eski && [...sel.options].some(o => o.value === eski)) sel.value = eski;
+}
+
+function punchKategoriDegisti(sel) {
+  const yeni = document.getElementById('pncYeniKat');
+  yeni.hidden = sel.value !== '__yeni';
+  if (sel.value === '__yeni') { yeni.value = ''; yeni.focus(); }
+}
+
+function punchDosyaSecildi(inp) {
+  punchFotolar = [...inp.files].slice(0, 6);
+  const kap = document.getElementById('pncFotoOnizle');
+  kap.innerHTML = punchFotolar.map(f =>
+    `<div class="pnc-onizle"><img src="${URL.createObjectURL(f)}" alt=""></div>`).join('');
+}
+
+async function punchKaydet() {
+  const pid = document.getElementById('pncId').value;
+  const duzeltmeKipi = document.getElementById('pncDuzeltKipi').value === '1';
+  const katSel = document.getElementById('pncKategori');
+  const kategori = katSel.value === '__yeni'
+    ? document.getElementById('pncYeniKat').value.trim()
+    : (katSel.value || document.getElementById('pncYeniKat').value.trim());
+  const aciklama = document.getElementById('pncAciklama').value.trim();
+  if (!pid && !kategori && !aciklama) { toast('Kategori ya da açıklama girin', 'error'); return; }
+
+  const fd = new FormData();
+  if (!duzeltmeKipi) {
+    fd.append('blok',     document.getElementById('pncBlok').value);
+    fd.append('section',  document.getElementById('pncSection').value);
+    fd.append('sira',     document.getElementById('pncSira').value.trim());
+    fd.append('kolon',    document.getElementById('pncKolon').value.trim());
+    fd.append('kategori', kategori);
+    fd.append('aciklama', aciklama);
+    fd.append('foto_tur', 'hata');
+  } else {
+    fd.append('durum', 'duzeltildi');
+    fd.append('duzeltme_notu', document.getElementById('pncDuzeltmeNotu').value.trim());
+    fd.append('foto_tur', 'duzeltme');
+  }
+  punchFotolar.forEach(f => fd.append('photos', f));
+
+  const sid = S.site.id;
+  // apiUpload yalnız POST yapar; güncelleme ucu POST'u da kabul ediyor
+  const res = await apiUpload(`/api/sites/${sid}/punch${pid ? '/' + pid : ''}`, fd);
+  if (!res || res.error) { toast((res && res.error) || 'Kaydedilemedi', 'error'); return; }
+  closeModal('modalPunch');
+  punchFotolar = [];
+  await punchTazele();
+  toast(`<i class="ph ph-check"></i> ${duzeltmeKipi ? 'Düzeltildi olarak işaretlendi' : (pid ? 'Güncellendi' : 'Uygunsuzluk eklendi')}`);
+}
+
+async function punchDurum(pid, durum) {
+  const res = await api('PUT', `/api/sites/${S.site.id}/punch/${pid}`, { durum });
+  if (!res || res.error) return;
+  await punchTazele();
+  toast(durum === 'acik' ? 'Yeniden açıldı' : 'Düzeltildi');
+}
+
+async function punchSil(pid) {
+  if (!confirm('Bu uygunsuzluk kaydı fotoğraflarıyla birlikte silinsin mi?')) return;
+  const res = await api('DELETE', `/api/sites/${S.site.id}/punch/${pid}`);
+  if (!res || res.error) return;
+  await punchTazele();
+  toast('Kayıt silindi');
+}
 
 // ── TÜM SAHALAR: TRANSFERLER VE FABRİKA İADELERİ ─────────────────────
 // Depo'daki "Transferler" tek sahayı gösteriyor; bu ekran hepsini birleştirir.
