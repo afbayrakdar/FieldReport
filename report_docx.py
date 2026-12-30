@@ -744,15 +744,35 @@ def _render_shipments(doc, conn, sid, date):
 def _render_shipments_cumulative(doc, conn, sid, date):
     """O güne kadar sahaya gelen tüm malzemeler — kategori kategori.
     O gün sevkiyat olmasa bile rapora girer."""
-    rows = conn.execute(
-        '''SELECT b.category, b.part_code, b.material_name, b.unit, b.planned_qty,
-                  COALESCE((SELECT SUM(s.quantity) FROM shipments s
-                            WHERE s.bom_item_id = b.id AND s.date < ?), 0) AS onceki,
-                  COALESCE((SELECT SUM(s.quantity) FROM shipments s
-                            WHERE s.bom_item_id = b.id AND s.date = ?), 0) AS bugun
-           FROM bom_items b WHERE b.site_id=?
-           ORDER BY b.category, b.id''', (date, date, sid)
-    ).fetchall()
+    # Sıra kullanıcıdan: önce kategori sırası, sonra kategori içi kalem sırası.
+    # (Sevkiyat ekranındaki "Sırala" ile aynı veriyi kullanır.)
+    try:
+        kat_sira = {r[0]: r[1] for r in conn.execute(
+            'SELECT category, sira FROM bom_kategori_sira WHERE site_id=?', (sid,))}
+    except Exception:
+        kat_sira = {}
+    try:
+        rows = conn.execute(
+            '''SELECT b.id, b.category, b.part_code, b.material_name, b.unit, b.planned_qty,
+                      COALESCE(b.sort_order, 0) AS sort_order,
+                      COALESCE((SELECT SUM(s.quantity) FROM shipments s
+                                WHERE s.bom_item_id = b.id AND s.date < ?), 0) AS onceki,
+                      COALESCE((SELECT SUM(s.quantity) FROM shipments s
+                                WHERE s.bom_item_id = b.id AND s.date = ?), 0) AS bugun
+               FROM bom_items b WHERE b.site_id=?''', (date, date, sid)
+        ).fetchall()
+    except Exception:          # sort_order sütunu yoksa (eski veritabanı)
+        rows = conn.execute(
+            '''SELECT b.id, b.category, b.part_code, b.material_name, b.unit, b.planned_qty, 0 AS sort_order,
+                      COALESCE((SELECT SUM(s.quantity) FROM shipments s
+                                WHERE s.bom_item_id = b.id AND s.date < ?), 0) AS onceki,
+                      COALESCE((SELECT SUM(s.quantity) FROM shipments s
+                                WHERE s.bom_item_id = b.id AND s.date = ?), 0) AS bugun
+               FROM bom_items b WHERE b.site_id=?''', (date, date, sid)
+        ).fetchall()
+    rows = sorted(rows, key=lambda r: (kat_sira.get(r['category'] or 'Diğer', 10_000),
+                                       r['category'] or 'Diğer',
+                                       r['sort_order'] or 0, r['id']))
     rows = [r for r in rows
             if (r['planned_qty'] or 0) > 0 or (r['onceki'] or 0) > 0 or (r['bugun'] or 0) > 0]
     if not rows:

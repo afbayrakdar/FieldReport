@@ -91,7 +91,9 @@ BACKUP_PREFIX = 'fieldreport-'
 # Yedekler için ayrılan azami yer. Railway'in varsayılan disk birimi 500 MB;
 # "son 30 kopya" politikası veritabanı büyüdükçe diski doldurup TÜM YAZMA
 # İŞLEMLERİNİ durdurmuştu (9 Eyl 2026). Artık adet değil, boyut sınırlıyor.
-BACKUP_BUDGET_BYTES = int(os.environ.get('BACKUP_BUDGET_MB', '200')) * 1024 * 1024
+# 30 Ara 2026: birim 5 GB'a çıkarıldı, veritabanı ~165 MB. 200 MB bütçe
+# pratikte tek yedek demekti; 1 GB ile birkaç günlük geçmiş birikiyor.
+BACKUP_BUDGET_BYTES = int(os.environ.get('BACKUP_BUDGET_MB', '1024')) * 1024 * 1024
 # Kademeli saklama: son N gün her gün, öncesinde haftada bir örnek.
 BACKUP_DAILY_DAYS = 7
 BACKUP_WEEKLY_KEEP = 4
@@ -1142,6 +1144,15 @@ def migrate_db():
                 FOREIGN KEY (tracker_id) REFERENCES harita_trackerlari(id) ON DELETE CASCADE
             )""")
         conn.execute("CREATE INDEX IF NOT EXISTS ix_harita_kolonlari_tracker ON harita_kolonlari(site_id, tracker_id)")
+    if 'bom_kategori_sira' not in tables:
+        conn.execute("""
+            CREATE TABLE bom_kategori_sira (
+                site_id  INTEGER NOT NULL,
+                category TEXT    NOT NULL,
+                sira     INTEGER NOT NULL DEFAULT 0,
+                PRIMARY KEY (site_id, category),
+                FOREIGN KEY (site_id) REFERENCES sites(id) ON DELETE CASCADE
+            )""")
     if 'harita_montaj_bagi' not in tables:
         conn.execute("""
             CREATE TABLE harita_montaj_bagi (
@@ -1414,6 +1425,11 @@ def migrate_db():
 
     # Makine asset & day yeni alanları
     mak_a_cols = [r[1] for r in conn.execute("PRAGMA table_info(makine_assets)").fetchall()]
+    bom_cols = [r[1] for r in conn.execute('PRAGMA table_info(bom_items)').fetchall()]
+    if 'sort_order' not in bom_cols:
+        # Rapordaki ve sevkiyat ekranındaki kalem sırası kullanıcı tarafından
+        # belirlenebilsin (kategori içi sıra).
+        conn.execute('ALTER TABLE bom_items ADD COLUMN sort_order INTEGER DEFAULT 0')
     if 'arrival_date' not in mak_a_cols:
         conn.execute("ALTER TABLE makine_assets ADD COLUMN arrival_date TEXT DEFAULT ''")
     if 'departure_date' not in mak_a_cols:
@@ -3772,7 +3788,8 @@ def upload_work_items(sid):
 @app.route('/api/sites/<int:sid>/bom', methods=['GET'])
 def get_bom(sid):
     conn = get_db()
-    items = conn.execute('SELECT * FROM bom_items WHERE site_id=? ORDER BY id', (sid,)).fetchall()
+    items = bom_sirali(conn.execute('SELECT * FROM bom_items WHERE site_id=?', (sid,)).fetchall(),
+                       bom_kategori_sirasi(conn, sid))
     result = []
     for item in items:
         row = conn.execute(
@@ -3793,6 +3810,25 @@ def get_bom(sid):
         result.append(i)
     conn.close()
     return jsonify(result)
+
+def bom_kategori_sirasi(conn, sid):
+    """Sahanın kategori sırası: {kategori: sıra}. Kayıt yoksa boş döner."""
+    try:
+        return {r['category']: r['sira'] for r in conn.execute(
+            'SELECT category, sira FROM bom_kategori_sira WHERE site_id=?', (sid,))}
+    except sqlite3.OperationalError:
+        return {}
+
+
+def bom_sirali(satirlar, kategori_sira):
+    """BOM satırlarını kategori sırası → kalem sırası → id ile dizer."""
+    def anahtar(r):
+        kat = (r['category'] if not isinstance(r, dict) else r.get('category')) or 'Diğer'
+        sira = (r['sort_order'] if not isinstance(r, dict) else r.get('sort_order')) or 0
+        rid = r['id'] if not isinstance(r, dict) else r.get('id')
+        return (kategori_sira.get(kat, 10_000), kat, sira, rid)
+    return sorted(satirlar, key=anahtar)
+
 
 def bom_sade(deger):
     return re.sub(r'\s+', ' ', str(deger or '')).strip().lower()
@@ -3849,6 +3885,37 @@ def bom_bagli_satirlar(conn, sid):
     except sqlite3.OperationalError:
         pass
     return bagli
+
+
+@app.route('/api/sites/<int:sid>/bom/order', methods=['GET', 'PUT'])
+def set_bom_order(sid):
+    """Sevkiyat listesinin sırası: kategoriler ve kategori içi kalemler.
+
+    Rapor ve ekran aynı sırayı kullanır. Yalnız gönderilen kısım güncellenir;
+    kategori listesi gönderilmezse kategori sırası korunur.
+    """
+    conn = get_db()
+    if request.method == 'GET':
+        sira = bom_kategori_sirasi(conn, sid)
+        conn.close()
+        return jsonify({'kategoriler': [k for k, _ in sorted(sira.items(), key=lambda x: x[1])]})
+    d = request.json or {}
+    kategoriler = d.get('kategoriler')
+    if isinstance(kategoriler, list) and kategoriler:
+        conn.execute('DELETE FROM bom_kategori_sira WHERE site_id=?', (sid,))
+        for i, kat in enumerate(kategoriler):
+            ad = metin({'k': kat}, 'k')
+            if ad:
+                conn.execute('INSERT OR REPLACE INTO bom_kategori_sira (site_id, category, sira) '
+                             'VALUES (?,?,?)', (sid, ad, i))
+    ids = d.get('ids')
+    if isinstance(ids, list) and ids:
+        for i, bid in enumerate(ids):
+            conn.execute('UPDATE bom_items SET sort_order=? WHERE id=? AND site_id=?',
+                         (i, sayi(bid), sid))
+    conn.commit()
+    conn.close()
+    return jsonify({'ok': True})
 
 
 @app.route('/api/sites/<int:sid>/bom/upload', methods=['POST'])

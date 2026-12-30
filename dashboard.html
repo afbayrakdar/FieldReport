@@ -808,6 +808,18 @@ body.hed-acik{overflow:hidden}
 .divider{height:1px;background:rgba(255,255,255,0.07);margin:16px 0}
 
 /* ── BOM KATEGORILI ── */
+.bom-sira-liste{display:flex;flex-direction:column;gap:3px;padding:6px 10px 10px}
+.bom-sira-kalem{display:flex;align-items:center;gap:9px;padding:6px 9px;border-radius:var(--radius-sm);
+  background:var(--surface2);border:1px solid var(--border);font-size:0.8rem;will-change:transform}
+.bom-sira-kalem.suruk{opacity:0.92;box-shadow:0 8px 20px rgba(0,0,0,0.35);z-index:3;position:relative}
+.bom-sira-ad{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
+.bom-sira-kod{color:var(--muted);font-family:monospace;font-size:0.72rem}
+.bom-sira-no,.bom-kalem-no{font-variant-numeric:tabular-nums;font-weight:700;color:var(--muted);
+  font-size:0.72rem;min-width:14px;text-align:right}
+.bom-sira-no-kap{margin-right:4px}
+.bom-category.bom-sira-satir{will-change:transform}
+.bom-category.bom-sira-satir.suruk{opacity:0.95;box-shadow:0 10px 26px rgba(0,0,0,0.4);z-index:3;position:relative}
+.bom-sira-kaplayici.suruk-aktif,.bom-sira-liste.suruk-aktif{cursor:grabbing;user-select:none}
 .bom-category{margin-bottom:16px}
 .bom-cat-header{display:flex;align-items:center;gap:12px;padding:10px 18px;background:var(--surface2);border:1px solid var(--border);border-radius:var(--radius) var(--radius) 0 0;cursor:pointer;user-select:none}
 .bom-cat-icon{font-size:0.85rem}
@@ -4777,6 +4789,7 @@ async function loadDetail(siteId) {
   haritaTuvaliKapat();
   document.getElementById('tabContent').innerHTML = '<div class="loader">Yükleniyor…</div>';
   S.workItems = null; S.bom = []; S.shipments = []; S.reports = []; S.reportModuleOptions = []; S.puantaj = null;
+  S.bomSira = null; S.bomKatSira = null; S.bomSirala = false;   // sevkiyat sıralaması sahaya özel
   S.summaryNoteDate = null;   // başka sahaya geçince özet yine bugüne yazılsın
   [S.site, S.bom, S.workItems, S.modules] = await Promise.all([
     api('GET', `/api/sites/${siteId}`),
@@ -4894,6 +4907,9 @@ async function loadTabData(tab) {
     renderTasksTab();
   } else if (tab === 'bom') {
     if (S.shipments.length) renderBomTab();        // anında cache'den göster
+    api('GET', `/api/sites/${sid}/bom/order`).then(r => {
+      if (r && !r.error) S.bomKatSira = r.kategoriler || [];
+    });
     [S.bom, S.shipments] = await Promise.all([
       api('GET', `/api/sites/${sid}/bom`),
       api('GET', `/api/sites/${sid}/shipments`)
@@ -5294,15 +5310,32 @@ function tasksSiralaAcKapa() {
 let _suruk = null;
 
 function wiSiraTutBas(e, secId) {
-  if (e.button !== undefined && e.button > 0) return;
   if (!userCan('montaj', 'edit')) return;
-  const satir = e.currentTarget.closest('.wi-sira-satir');
-  const kap = satir && satir.closest('.wi-sira-liste');
+  siraTutBas(e, {
+    satirSinif: 'wi-sira-satir', listeSinif: 'wi-sira-liste', noSinif: 'wi-sira-no',
+    bitti: (bas, hed) => {
+      const liste = (S.workItems?.sections?.[secId]?.items) || [];
+      const [tasinan] = liste.splice(bas, 1);
+      liste.splice(hed, 0, tasinan);
+      renderTasksTab();
+      wiSiraKaydet(secId);
+    },
+    iptal: () => renderTasksTab(),
+  });
+}
+
+// Tutamaktan sürükleyerek sıralama — montaj, sevkiyat kategorileri ve
+// sevkiyat kalemleri aynı motoru kullanır. Satırlar DOM'da taşınmaz,
+// yalnız kaydırılır; bırakılınca 'bitti' geri çağrısı yeni sırayı uygular.
+function siraTutBas(e, ayar) {
+  if (e.button !== undefined && e.button > 0) return;
+  const satir = e.currentTarget.closest('.' + ayar.satirSinif);
+  const kap = satir && satir.closest('.' + ayar.listeSinif);
   if (!kap) return;
   e.preventDefault();
-  const satirlar = [...kap.querySelectorAll('.wi-sira-satir')];
+  const satirlar = [...kap.querySelectorAll('.' + ayar.satirSinif)];
   _suruk = {
-    secId, kap, satirlar,
+    ayar, kap, satirlar,
     yerler: satirlar.map(x => {
       const r = x.getBoundingClientRect();
       return { orta: r.top + r.height / 2, yukseklik: r.height };
@@ -5315,6 +5348,7 @@ function wiSiraTutBas(e, secId) {
   kap.classList.add('suruk-aktif');
   // Olaylar pencereye bağlanıyor ve satırlar DOM'da taşınmıyor: düğüm yerinde
   // kaldığı için işaretçi yakalaması kopmuyor, imleç satırdan çıksa da sürer.
+  // (ortak motor)
   window.addEventListener('pointermove', wiSirakHareket, true);
   window.addEventListener('pointerup', wiSiraBirak, true);
   window.addEventListener('pointercancel', wiSiraBirak, true);
@@ -5354,7 +5388,7 @@ function wiSirakHareket(e) {
                : (i > d.baslangic && i <= hedef) ? i - 1
                : (i < d.baslangic && i >= hedef) ? i + 1
                : i;
-    const n = x.querySelector('.wi-sira-no');
+    const n = x.querySelector('.' + d.ayar.noSinif);
     if (n) n.textContent = yeni + 1;
   });
 }
@@ -5369,12 +5403,8 @@ function wiSiraBirak() {
   d.kap.classList.remove('suruk-aktif');
   d.satirlar.forEach(x => { x.style.transform = ''; x.classList.remove('suruk'); });
   if (!d.tasindi) return;
-  if (d.hedef === d.baslangic) { renderTasksTab(); return; }   // yer değişmedi
-  const liste = (S.workItems?.sections?.[d.secId]?.items) || [];
-  const [tasinan] = liste.splice(d.baslangic, 1);
-  liste.splice(d.hedef, 0, tasinan);
-  renderTasksTab();
-  wiSiraKaydet(d.secId);
+  if (d.hedef === d.baslangic) { d.ayar.iptal && d.ayar.iptal(); return; }   // yer değişmedi
+  d.ayar.bitti(d.baslangic, d.hedef);
 }
 
 const _siraZamanlayici = {};
@@ -11539,6 +11569,61 @@ const BOM_CAT_ICONS = {
   'Tracker Parts': '<i class="ph ph-arrows-clockwise"></i>',
 };
 
+// ── SEVKİYAT SIRALAMASI (rapor ve ekran aynı sırayı kullanır) ────────
+function bomSiralaAcKapa() {
+  if (!userCan('sevkiyat', 'edit')) { toast('Sıralamayı değiştirme yetkiniz yok', 'error'); return; }
+  S.bomSirala = !S.bomSirala;
+  renderBomTab();
+  if (S.bomSirala) toast('Tutamaklardan sürükleyerek sırayı değiştirin');
+}
+
+function bomKatTutBas(e) {
+  siraTutBas(e, {
+    satirSinif: 'bom-sira-satir', listeSinif: 'bom-sira-kaplayici', noSinif: 'bom-sira-no',
+    bitti: (bas, hed) => {
+      const s = S.bomSira || [];
+      const [tasinan] = s.splice(bas, 1);
+      s.splice(hed, 0, tasinan);
+      S.bomSira = s;
+      renderBomTab();
+      bomSiraKaydet({ kategoriler: s });
+    },
+    iptal: () => renderBomTab(),
+  });
+}
+
+function bomKalemTutBas(e) {
+  const liste = e.currentTarget.closest('.bom-sira-liste');
+  if (!liste) return;
+  siraTutBas(e, {
+    satirSinif: 'bom-sira-kalem', listeSinif: 'bom-sira-liste', noSinif: 'bom-kalem-no',
+    bitti: (bas, hed) => {
+      const kat = liste.dataset.kat;
+      const kalemler = (S.bom || []).filter(x => (x.category || 'Diğer') === kat);
+      const [tasinan] = kalemler.splice(bas, 1);
+      kalemler.splice(hed, 0, tasinan);
+      // Ana listede de aynı sıraya getir
+      const digerleri = (S.bom || []).filter(x => (x.category || 'Diğer') !== kat);
+      S.bom = [...digerleri, ...kalemler].sort((a, b) => {
+        const ka = (S.bomSira || []).indexOf(a.category || 'Diğer');
+        const kb = (S.bomSira || []).indexOf(b.category || 'Diğer');
+        return ka - kb;
+      });
+      renderBomTab();
+      bomSiraKaydet({ ids: kalemler.map(x => x.id) });
+    },
+    iptal: () => renderBomTab(),
+  });
+}
+
+async function bomSiraKaydet(govde) {
+  const sid = S.site.id;
+  const r = await api('PUT', `/api/sites/${sid}/bom/order`, govde);
+  if (r && r.ok) { toast('<i class="ph ph-check"></i> Sıralama kaydedildi'); return; }
+  const taze = await api('GET', `/api/sites/${sid}/bom`);
+  if (taze && !taze.error && S.site?.id === sid) { S.bom = taze; renderBomTab(); }
+}
+
 // ── TAB: BOM & SEVKİYAT ───────────────────────────────────────────────
 function renderBomTab() {
   const bom   = S.bom;
@@ -11552,10 +11637,13 @@ function renderBomTab() {
     if (!catMap[cat]) catMap[cat] = [];
     catMap[cat].push(item);
   });
-  const orderedCats = [
-    ...CAT_ORDER.filter(c => catMap[c]),
-    ...Object.keys(catMap).filter(c => !CAT_ORDER.includes(c))
-  ];
+  // Kullanıcı sırası varsa o geçerli; yoksa saha tipine göre varsayılan sıra.
+  // (Sunucu zaten sıralı gönderiyor; buradaki düzen ekran içi gruplama için.)
+  const kullanici = (S.bomSira && S.bomSira.length) ? S.bomSira : (S.bomKatSira || []);
+  const orderedCats = kullanici.length
+    ? [...kullanici.filter(c => catMap[c]), ...Object.keys(catMap).filter(c => !kullanici.includes(c))]
+    : [...CAT_ORDER.filter(c => catMap[c]), ...Object.keys(catMap).filter(c => !CAT_ORDER.includes(c))];
+  S.bomSira = orderedCats;
 
   const CAT_ICONS = BOM_CAT_ICONS;
 
@@ -11578,6 +11666,33 @@ function renderBomTab() {
         // Her kategoride part_code var mı?
         const hasCode = items.some(i => i.part_code && i.part_code !== '—');
 
+        if (S.bomSirala) {
+          return `
+          <div class="bom-category bom-sira-satir" data-kat="${escHtml(catName)}">
+            <div class="bom-cat-header">
+              <span class="wi-sira-tut bom-sira-no-kap" title="Sürükleyerek taşı"
+                    onpointerdown="bomKatTutBas(event)">
+                <i class="ph ph-dots-six-vertical"></i>
+                <span class="bom-sira-no">${orderedCats.indexOf(catName) + 1}</span>
+              </span>
+              <span class="bom-cat-icon">${icon}</span>
+              <span class="bom-cat-title">${catName}</span>
+              <span class="bom-cat-meta">${items.length} kalem</span>
+            </div>
+            <div class="bom-sira-liste" data-kat="${escHtml(catName)}">
+              ${items.map((it, i) => `
+                <div class="bom-sira-kalem" data-bid="${it.id}">
+                  <span class="wi-sira-tut" title="Sürükleyerek taşı"
+                        onpointerdown="bomKalemTutBas(event)">
+                    <i class="ph ph-dots-six-vertical"></i>
+                    <span class="bom-kalem-no">${i + 1}</span>
+                  </span>
+                  <span class="bom-sira-ad">${escHtml(it.material_name || '—')}</span>
+                  <span class="bom-sira-kod">${escHtml(it.part_code || '')}</span>
+                </div>`).join('')}
+            </div>
+          </div>`;
+        }
         return `
           <div class="bom-category">
             <div class="bom-cat-header">
@@ -11644,6 +11759,10 @@ function renderBomTab() {
   document.getElementById('tabContent').innerHTML = `
     <div class="bom-actions">
       <button class="btn-primary btn-sm" onclick="openIrsaliyeModal()"><i class="ph ph-truck"></i> İrsaliye Gir</button>
+      <button class="btn-ghost btn-sm${S.bomSirala ? ' aktif-sira' : ''}" onclick="bomSiralaAcKapa()"
+              title="Kategori ve kalem sırası — rapor da bu sırayı kullanır">
+        <i class="ph ph-list-numbers"></i> ${S.bomSirala ? 'Sıralamayı bitir' : 'Sırala'}
+      </button>
       <button class="btn-ghost btn-sm" onclick="openBomItem()"><i class="ph ph-plus"></i> Ürün Ekle</button>
       <button class="btn-ghost btn-sm" onclick="navigate('admin')"><i class="ph ph-file-arrow-up"></i> BOM Excel Yükle</button>
       <a class="btn-ghost btn-sm" href="/api/sites/${S.site.id}/bom/template" download><i class="ph ph-file-arrow-down"></i> Şablon İndir</a>
@@ -11656,7 +11775,7 @@ function renderBomTab() {
       <span><i class="ph ph-info"></i> Planlanan değerler değişti.</span>
       <button class="btn-primary btn-sm" onclick="saveBomPlan()"><i class="ph ph-check"></i> Planı Kaydet</button>
     </div>` : ''}
-    ${bomHTML}
+    <div class="bom-sira-kaplayici">${bomHTML}</div>
     <div class="sub-section-title" style="margin-top:${bom.length?'20px':'0'}">
       İrsaliye Geçmişi
       <span style="color:var(--muted);font-weight:400;font-size:0.72rem">(${ships.length} kalem, ${groupShipments(ships).length} irsaliye)</span>
