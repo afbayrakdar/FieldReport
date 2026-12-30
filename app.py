@@ -8429,6 +8429,25 @@ HARITA_BETON_TAMAM = ('betonlandi', 'tork_tup', 'panel')
 HARITA_MONTAJ_NOT = 'Haritadan otomatik'
 
 
+# Haritanın beslediği kalem her sahada aynı: tam sehpanın kolon montajı.
+# Tracker sahalarda adı "Tam Sehpa Kolon Montajı", sabit sistemde "Tam Sehpa
+# Kolon" olarak geçiyor; ikisi de kabul edilir.
+HARITA_MONTAJ_KALEM = 'Tam Sehpa Kolon Montajı'
+
+
+def harita_montaj_hedef(conn, sid):
+    """Haritanın besleyeceği montaj kalemi (yoksa None)."""
+    adaylar = []
+    for r in conn.execute("SELECT id, item_name FROM work_items "
+                          "WHERE site_id=? AND section_id='insaat' ORDER BY sort_order, id", (sid,)):
+        ad = bom_sade(r['item_name'])
+        if ad.startswith('tam sehpa kolon'):
+            # "… Montajı" olan öncelikli; yoksa sade "Tam Sehpa Kolon"
+            adaylar.append((0 if 'montaj' in ad else 1, r['id'], r['item_name']))
+    adaylar.sort()
+    return (adaylar[0][1], adaylar[0][2]) if adaylar else (None, None)
+
+
 def harita_montaj_item(conn, sid):
     """Sahanın haritaya bağlanmış montaj kalemi (yoksa None)."""
     try:
@@ -8491,27 +8510,27 @@ def harita_montaj_bagi_ucu(sid):
     if not u or not u['is_admin']:
         return jsonify({'error': 'Bu işlem için yetkiniz yok'}), 403
     conn = get_db()
+    hedef_id, hedef_ad = harita_montaj_hedef(conn, sid)
     if request.method == 'GET':
         wid = harita_montaj_item(conn, sid)
-        kalemler = [dict(r) for r in conn.execute(
-            "SELECT id, item_name, section_id, item_type FROM work_items "
-            "WHERE site_id=? AND item_type != 'checkbox' ORDER BY section_id, sort_order, id", (sid,))]
         ozet = harita_tamam_gunleri(conn, sid)
         conn.close()
-        return jsonify({'work_item_id': wid, 'kalemler': kalemler,
+        return jsonify({'acik': bool(wid), 'work_item_id': wid,
+                        'kalem_adi': hedef_ad or HARITA_MONTAJ_KALEM,
+                        'kalem_var': bool(hedef_id),
                         'tamam_sehpa': sum(ozet.values()), 'gun_sayisi': len(ozet)})
 
     d = request.json or {}
-    wid = sayi(d.get('work_item_id'))
-    if not wid:                                  # bağı kaldır
+    if not d.get('acik'):                        # bağı kaldır
         conn.execute('DELETE FROM harita_montaj_bagi WHERE site_id=?', (sid,))
         conn.commit()
         conn.close()
-        return jsonify({'ok': True, 'work_item_id': None})
-    kalem = conn.execute('SELECT id, item_name FROM work_items WHERE id=? AND site_id=?', (wid, sid)).fetchone()
-    if not kalem:
+        return jsonify({'ok': True, 'acik': False, 'work_item_id': None})
+    if not hedef_id:
         conn.close()
-        return jsonify({'error': 'Kalem bulunamadı'}), 404
+        return jsonify({'error': f'Bu sahada "{HARITA_MONTAJ_KALEM}" kalemi yok. '
+                                 'Önce montaj listesine ekleyin.'}), 404
+    wid = hedef_id
     # Elle girilmiş günlük kayıtlar varsa önce uyar: bağ kurulunca haritadan
     # hesaplanan değerlerle değiştirilecekler.
     elle = conn.execute(
@@ -8529,7 +8548,8 @@ def harita_montaj_bagi_ucu(sid):
     sonuc = harita_montaj_esitle(conn, sid)
     conn.commit()
     conn.close()
-    return jsonify({'ok': True, 'work_item_id': wid, **(sonuc or {})})
+    return jsonify({'ok': True, 'acik': True, 'work_item_id': wid,
+                    'kalem_adi': hedef_ad, **(sonuc or {})})
 
 
 @app.route('/api/sites/<int:sid>/harita/durum', methods=['POST'])

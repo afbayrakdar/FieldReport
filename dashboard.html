@@ -610,6 +610,9 @@ input:-webkit-autofill,input:-webkit-autofill:hover,input:-webkit-autofill:focus
 .bk-row .bk-size{margin-left:auto;color:var(--text2);font-variant-numeric:tabular-nums}
 .bk-latest{color:var(--success);font-weight:700}
 /* Disk doluluk göstergesi — dolduğunda yazma tamamen durur */
+.harita-bag-rozet{display:inline-flex;align-items:center;gap:4px;font-size:0.72rem;font-weight:700;
+  color:var(--muted)}
+.harita-bag-rozet.acik{color:var(--success)}
 .wi-harita-rozet{display:inline-flex;align-items:center;gap:3px;margin-left:5px;padding:1px 7px;
   border-radius:999px;background:rgba(59,130,246,0.14);border:1px solid rgba(59,130,246,0.3);
   color:var(--primary);font-size:0.62rem;font-weight:700;vertical-align:middle}
@@ -1884,10 +1887,10 @@ table.tkv td.tkv-v:hover,table.tkv td.tkv-b:hover{background:rgba(59,130,246,0.1
           Bağlı kalem artık elle girilemez.
         </div>
         <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
-          <select id="haritaMontajSec" style="width:auto;min-width:220px;max-width:100%"></select>
-          <button class="btn-primary btn-sm" onclick="haritaMontajKaydet()">
-            <i class="ph ph-check"></i> Kaydet
+          <button class="btn-primary btn-sm" id="haritaMontajBtn" onclick="haritaMontajDegistir()">
+            <i class="ph ph-link"></i> Bağlantıyı kur
           </button>
+          <span id="haritaMontajRozet"></span>
         </div>
         <div id="haritaMontajDurum" style="font-size:0.76rem;color:var(--text2);margin-top:8px"></div>
       </div>
@@ -13467,38 +13470,54 @@ async function haritaAdminOzet() {
 
 // ── HARİTA → MONTAJ BAĞI ─────────────────────────────────────────────
 async function haritaMontajDoldur() {
-  const sel = document.getElementById('haritaMontajSec');
   const sahaSel = document.getElementById('haritaSahaSec');
+  const btn = document.getElementById('haritaMontajBtn');
+  const rozet = document.getElementById('haritaMontajRozet');
   const el = document.getElementById('haritaMontajDurum');
-  if (!sel || !sahaSel || !sahaSel.value) return;
+  if (!btn || !sahaSel || !sahaSel.value) return;
   const sid = sahaSel.value;
-  sel.innerHTML = '<option value="">Yükleniyor…</option>';
+  btn.disabled = true;
   const r = await api('GET', `/api/sites/${sid}/harita/montaj-bagi`);
   if (sahaSel.value !== sid) return;
-  if (!r || r.error) { sel.innerHTML = '<option value="">—</option>'; el.textContent = ''; return; }
-  const bolumAdi = { insaat: 'İnşaat', elektrik: 'Elektrik', mekanik: 'Mekanik' };
-  sel.innerHTML = '<option value="">Bağlı değil</option>' + (r.kalemler || []).map(k =>
-    `<option value="${k.id}">${escHtml(k.item_name)}${bolumAdi[k.section_id]
-      ? ' · ' + bolumAdi[k.section_id] : ''}</option>`).join('');
-  sel.value = r.work_item_id ? String(r.work_item_id) : '';
-  el.innerHTML = `Haritada şu an <b>${sayiTR(r.tamam_sehpa || 0)}</b> sehpanın bütün kolonları betonlanmış`
-    + (r.gun_sayisi ? ` (${r.gun_sayisi} güne yayılı).` : '.')
-    + (r.work_item_id ? '' : ' Kalem seçerseniz bu sayı montaja işlenir.');
+  if (!r || r.error) { btn.disabled = true; rozet.textContent = ''; el.textContent = ''; return; }
+  S._haritaMontaj = r;
+  const kalem = escHtml(r.kalem_adi || 'Tam Sehpa Kolon Montajı');
+  btn.disabled = !r.kalem_var;
+  btn.className = r.acik ? 'btn-ghost btn-sm' : 'btn-primary btn-sm';
+  btn.innerHTML = r.acik ? '<i class="ph ph-link-break"></i> Bağlantıyı kaldır'
+                         : '<i class="ph ph-link"></i> Bağlantıyı kur';
+  rozet.innerHTML = r.acik
+    ? '<span class="harita-bag-rozet acik"><i class="ph ph-check-circle"></i> Bağlı</span>'
+    : '<span class="harita-bag-rozet">bağlı değil</span>';
+  el.innerHTML = r.kalem_var
+    ? `Beslenen kalem: <b>${kalem}</b>.<br>Haritada şu an <b>${sayiTR(r.tamam_sehpa || 0)}</b> `
+      + `sehpanın bütün kolonları betonlanmış`
+      + (r.gun_sayisi ? ` (${r.gun_sayisi} güne yayılı).` : '.')
+      + (r.acik ? '' : ' Bağlantıyı kurarsanız bu sayı montaja işlenir.')
+    : `<span style="color:var(--warning,#f59e0b)">Bu sahada "${kalem}" kalemi yok; `
+      + 'önce montaj listesine ekleyin.</span>';
 }
 
-async function haritaMontajKaydet() {
+async function haritaMontajDegistir() {
   const sid = document.getElementById('haritaSahaSec')?.value;
-  const wid = document.getElementById('haritaMontajSec')?.value || '';
   if (!sid) return;
-  let r = await api('POST', `/api/sites/${sid}/harita/montaj-bagi`, { work_item_id: wid ? Number(wid) : 0 });
+  const acik = !!(S._haritaMontaj || {}).acik;
+  if (acik && !confirm('Harita bağlantısı kaldırılsın mı?\n\nKalem yeniden elle girilebilir hâle gelir; '
+                       + 'haritadan hesaplanmış günlük kayıtlar olduğu gibi kalır.')) return;
+  const btn = document.getElementById('haritaMontajBtn');
+  const eski = btn.innerHTML;
+  btn.disabled = true; btn.innerHTML = '<i class="ph ph-spinner"></i> Uygulanıyor…';
+  let r = await api('POST', `/api/sites/${sid}/harita/montaj-bagi`, { acik: !acik });
   if (r && r.onay_gerekli) {
+    btn.disabled = false; btn.innerHTML = eski;
     if (!confirm(`${r.error}\n\nDevam edilsin mi?`)) return;
-    r = await api('POST', `/api/sites/${sid}/harita/montaj-bagi`,
-                  { work_item_id: Number(wid), onayli: true });
+    btn.disabled = true; btn.innerHTML = '<i class="ph ph-spinner"></i> Uygulanıyor…';
+    r = await api('POST', `/api/sites/${sid}/harita/montaj-bagi`, { acik: true, onayli: true });
   }
+  btn.disabled = false; btn.innerHTML = eski;
   if (!r || r.error) { toast((r && r.error) || 'Kaydedilemedi', 'error'); return; }
-  toast(wid ? `<i class="ph ph-check"></i> Bağlandı · ${sayiTR(r.toplam || 0)} tam sehpa işlendi`
-            : '<i class="ph ph-check"></i> Bağ kaldırıldı');
+  toast(r.acik ? `<i class="ph ph-check"></i> Bağlandı · ${sayiTR(r.toplam || 0)} tam sehpa işlendi`
+               : '<i class="ph ph-check"></i> Bağlantı kaldırıldı');
   haritaMontajDoldur();
 }
 
