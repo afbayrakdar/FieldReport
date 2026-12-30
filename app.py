@@ -3489,7 +3489,8 @@ def get_work_items(sid):
     ).fetchall()
     srow = conn.execute('SELECT system_type FROM sites WHERE id=?', (sid,)).fetchone()
     stype = ((srow['system_type'] if srow else '') or 'fixed').lower()
-    harita_wid = harita_montaj_item(conn, sid)
+    harita_bagli_ids = (set(harita_montaj_kalemleri(conn, sid))
+                        if harita_montaj_bagli_mi(conn, sid) else set())
     panel_total = None
     if stype == 'tracker':
         prow = conn.execute('SELECT total_panel_count FROM site_parameters WHERE site_id=?', (sid,)).fetchone()
@@ -3513,8 +3514,8 @@ def get_work_items(sid):
                     it['shipped'] = montaj_shipped(conn2, sid, it['item_name'], bom_cache)
             else:
                 it['shipped'] = None
-            # Haritaya bağlı kalem elle girilmez; arayüz bunu kilitler
-            it['harita_bagli'] = 1 if (harita_wid and it['id'] == harita_wid) else 0
+            # Haritaya bağlı kalemler elle girilmez; arayüz bunları kilitler
+            it['harita_bagli'] = 1 if it['id'] in harita_bagli_ids else 0
         result[sec['id']] = {**sec, 'items': items, 'progress': 0.0,
                              'weight_total': round(sum(i.get('weight') or 0 for i in items), 2)}
     yuzde, overall = montaj_ilerleme(sid, conn)
@@ -3524,7 +3525,7 @@ def get_work_items(sid):
         veri['weight'] = bolum_w.get(sec_id)
     conn.close()
     return jsonify({'sections': result, 'overall': overall,
-                    'harita_work_item_id': harita_wid,
+                    'harita_work_item_ids': sorted(harita_bagli_ids),
                     'section_order': [s['id'] for s in WORK_SECTIONS]})
 
 @app.route('/api/sites/<int:sid>/work-items', methods=['POST'])
@@ -8173,6 +8174,9 @@ HARITA_MONTAJ_KALEMLERI = {'rokdelgisi': 'rokdelgisi', 'rockdelgisi': 'rokdelgis
                            'kolonmontaji': 'kolonmontaji', 'torktupmontaji': 'torktupmontaji',
                            'panelmontaji': 'panelmontaji', 'modulmontaji': 'panelmontaji'}
 HARITA_MAX_AYAK = 60
+HARITA_DURUM_ADI = {'bekliyor': 'Bekliyor', 'isaretlendi': 'İşaretlendi', 'delindi': 'Delindi',
+                    'hazir': 'Hazır', 'betonlandi': 'Betonlandı', 'tork_tup': 'Tork tüp',
+                    'panel': 'Panel', 'revize': 'Revize'}
 HARITA_MAX_PANEL = 2000
 HARITA_MAX_KOORD = 2000
 HARITA_MAX_TRACKER = 8000
@@ -8423,133 +8427,239 @@ def save_harita(sid):
     return jsonify({'ok': True, 'eklenen': eklenen, 'guncellenen': guncellenen, 'silinen': len(silinecek)})
 
 
-# Kolonun "betonlandı" sayıldığı durumlar. Sonraki aşamalar (tork/tüp,
-# panel) da betonu geçmiş demektir; 'revize' ise tamamlanmış sayılmaz.
-HARITA_BETON_TAMAM = ('betonlandi', 'tork_tup', 'panel')
+# ─── HARİTA → MONTAJ ───────────────────────────────────────────────────
+# Harita, montaj kalemlerinin bir kısmını zaten içeriyor: kolonların hangi
+# aşamada olduğu, masa başına panel sayısı. Aşamalar ilerleyicidir — paneli
+# atılmış bir masada işaretleme, delgi, kolon ve tork tüp de yapılmış
+# demektir. Bu yüzden her kalem "şu aşamaya ULAŞMIŞ" kolon/masa sayısıdır.
+HARITA_ASAMA_SIRA = {'bekliyor': 0, 'isaretlendi': 1, 'delindi': 2, 'revize': 2,
+                     'hazir': 3, 'betonlandi': 4, 'tork_tup': 5, 'panel': 6}
 HARITA_MONTAJ_NOT = 'Haritadan otomatik'
 
+# (kalem adları, ölçü, aranan aşama). Ölçü:
+#   kolon → o aşamaya ulaşmış kolon sayısı
+#   masa  → bütün kolonları o aşamaya ulaşmış masa (sehpa) sayısı
+#   panel → bütün kolonları panel aşamasına gelmiş masaların panel adedi
+HARITA_MONTAJ_ESLESME = (
+    (('tam sehpa kolon montaji', 'tam sehpa kolon'),        'masa',  'betonlandi'),
+    (('tam sehpa tork tup montaji', 'tam sehpa tork tup'),  'masa',  'tork_tup'),
+    (('harita aplikasyonu', 'harita aplikasyon'),           'kolon', 'isaretlendi'),
+    (('rok delgisi', 'rok delgi'),                          'kolon', 'delindi'),
+    (('kolon montaji',),                                    'kolon', 'betonlandi'),
+    (('panel montaji',),                                    'panel', 'panel'),
+)
+HARITA_OLCU_ACIKLAMA = {
+    'kolon': 'o aşamaya gelmiş kolon sayısı',
+    'masa':  'bütün kolonları o aşamaya gelmiş masa sayısı',
+    'panel': 'paneli atılmış masaların panel adedi',
+}
+_TR_SADE = str.maketrans('ıİşŞğĞüÜöÖçÇâÂîÎûÛ', 'iissgguuooccaaiiuu')
 
-# Haritanın beslediği kalem her sahada aynı: tam sehpanın kolon montajı.
-# Tracker sahalarda adı "Tam Sehpa Kolon Montajı", sabit sistemde "Tam Sehpa
-# Kolon" olarak geçiyor; ikisi de kabul edilir.
-HARITA_MONTAJ_KALEM = 'Tam Sehpa Kolon Montajı'
+
+def harita_ad_sade(ad):
+    """Kalem adını eşleştirme için sadeleştirir (Türkçe harfler ASCII'ye)."""
+    return re.sub(r'\s+', ' ', str(ad or '').translate(_TR_SADE)).strip().lower()
 
 
-def harita_montaj_hedef(conn, sid):
-    """Haritanın besleyeceği montaj kalemi (yoksa None)."""
-    adaylar = []
-    for r in conn.execute("SELECT id, item_name FROM work_items "
-                          "WHERE site_id=? AND section_id='insaat' ORDER BY sort_order, id", (sid,)):
-        ad = bom_sade(r['item_name'])
-        if ad.startswith('tam sehpa kolon'):
-            # "… Montajı" olan öncelikli; yoksa sade "Tam Sehpa Kolon"
-            adaylar.append((0 if 'montaj' in ad else 1, r['id'], r['item_name']))
-    adaylar.sort()
-    return (adaylar[0][1], adaylar[0][2]) if adaylar else (None, None)
+def harita_montaj_kalemleri(conn, sid):
+    """Bu sahada haritadan beslenebilecek kalemler: {work_item_id: (ad, ölçü, aşama)}."""
+    out = {}
+    try:
+        satirlar = conn.execute(
+            'SELECT id, item_name FROM work_items WHERE site_id=? ORDER BY sort_order, id', (sid,)).fetchall()
+    except sqlite3.OperationalError:
+        return out
+    for r in satirlar:
+        ad = harita_ad_sade(r['item_name'])
+        for adlar, olcu, asama in HARITA_MONTAJ_ESLESME:
+            if ad in adlar and r['id'] not in out:
+                out[r['id']] = (r['item_name'], olcu, asama)
+                break
+    return out
 
 
-def harita_montaj_item(conn, sid):
-    """Sahanın haritaya bağlanmış montaj kalemi (yoksa None)."""
+def harita_kolon_gecmisi(conn, sid):
+    """Her kolon için güncel aşama ve her aşamaya İLK ulaştığı gün.
+
+    Kaynak, işlem günlüğü (harita_islemleri): geri alınmamış her işlem bir
+    gruba yeni durum atar. Uygulama sahanın ortasında devreye girdiyse ekip
+    masayı doğrudan 'panel' işaretler; o işlem önceki bütün aşamaları da o
+    güne yazar — gerçekte de o iş yapılmış durumdadır.
+    """
+    kolonlar = {}
+    for k in conn.execute('SELECT id, tracker_id, durum, updated_at FROM harita_kolonlari WHERE site_id=?',
+                          (sid,)):
+        kolonlar[k['id']] = {'tracker': k['tracker_id'],
+                             'asama': HARITA_ASAMA_SIRA.get(k['durum'], 0),
+                             'gun': (k['updated_at'] or '')[:10],
+                             'izler': []}
+    for op in conn.execute('SELECT durum, kolon_ids, zaman, created_at FROM harita_islemleri '
+                           'WHERE site_id=? AND COALESCE(geri_alindi,0)=0 ORDER BY id', (sid,)):
+        rank = HARITA_ASAMA_SIRA.get(op['durum'], 0)
+        if not rank:
+            continue
+        gun = (op['zaman'] or '')[:10]
+        if not re.fullmatch(r'\d{4}-\d{2}-\d{2}', gun):
+            gun = (op['created_at'] or '')[:10]
+        if not re.fullmatch(r'\d{4}-\d{2}-\d{2}', gun or ''):
+            continue
+        try:
+            ids = json.loads(op['kolon_ids'] or '[]')
+        except ValueError:
+            continue
+        for kid in ids:
+            k = kolonlar.get(kid)
+            if k is not None:
+                k['izler'].append((gun, rank))
+    for k in kolonlar.values():
+        k['izler'].sort()
+    return kolonlar
+
+
+def harita_kolon_gunu(kolon, hedef):
+    """Kolonun hedef aşamaya ulaştığı gün (bilinmiyorsa son güncelleme günü)."""
+    for gun, rank in kolon['izler']:
+        if rank >= hedef:
+            return gun
+    return kolon['gun']
+
+
+def harita_montaj_gunluk(conn, sid):
+    """Haritadan türeyen günlük üretim: {work_item_id: {gün: miktar}} + toplamlar."""
+    kalemler = harita_montaj_kalemleri(conn, sid)
+    if not kalemler:
+        return {}, {}, {}
+    kolonlar = harita_kolon_gecmisi(conn, sid)
+    masalar = {}
+    for kid, k in kolonlar.items():
+        masalar.setdefault(k['tracker'], []).append(k)
+    panel_adet = {}
+    for t in conn.execute(
+            'SELECT t.id, COALESCE(p.panel_sayisi,0) panel FROM harita_trackerlari t '
+            'LEFT JOIN harita_tipleri p ON p.id = t.tip_id WHERE t.site_id=?', (sid,)):
+        panel_adet[t['id']] = t['panel'] or 0
+    panel_tanimli = any(panel_adet.values())
+
+    gunluk, toplam, atlanan = {}, {}, {}
+    for wid, (ad, olcu, asama) in kalemler.items():
+        hedef = HARITA_ASAMA_SIRA[asama]
+        if olcu == 'panel' and not panel_tanimli:
+            # Masa tiplerine panel sayısı girilmemiş: harita bu kalemi
+            # bilemez, elle girilen veriye DOKUNULMAZ.
+            atlanan[wid] = (ad, 'Masa tiplerinde panel sayısı tanımlı değil')
+            continue
+        g = {}
+        if olcu == 'kolon':
+            for k in kolonlar.values():
+                if k['asama'] >= hedef:
+                    gun = harita_kolon_gunu(k, hedef)
+                    if gun:
+                        g[gun] = g.get(gun, 0) + 1
+        else:
+            for tid, ks in masalar.items():
+                if not ks or any(k['asama'] < hedef for k in ks):
+                    continue
+                gun = max(harita_kolon_gunu(k, hedef) for k in ks)
+                if not gun:
+                    continue
+                g[gun] = g.get(gun, 0) + (panel_adet.get(tid, 0) if olcu == 'panel' else 1)
+        gunluk[wid] = g
+        toplam[wid] = sum(g.values())
+    return gunluk, toplam, atlanan
+
+
+def harita_montaj_bagli_mi(conn, sid):
     try:
         r = conn.execute('SELECT work_item_id FROM harita_montaj_bagi WHERE site_id=?', (sid,)).fetchone()
     except sqlite3.OperationalError:
-        return None
-    if not r:
-        return None
-    v = conn.execute('SELECT id FROM work_items WHERE id=? AND site_id=?', (r['work_item_id'], sid)).fetchone()
-    return v['id'] if v else None
-
-
-def harita_tamam_gunleri(conn, sid):
-    """Bütün kolonları betonlanmış sehpalar — tamamlandıkları güne göre sayım."""
-    satirlar = conn.execute(
-        f"""SELECT t.id AS tid, COUNT(k.id) AS toplam,
-                   SUM(CASE WHEN k.durum IN ({','.join('?' * len(HARITA_BETON_TAMAM))})
-                            THEN 1 ELSE 0 END) AS tamam,
-                   MAX(k.updated_at) AS son
-            FROM harita_trackerlari t
-            JOIN harita_kolonlari k ON k.tracker_id = t.id AND k.site_id = t.site_id
-            WHERE t.site_id = ?
-            GROUP BY t.id""", (*HARITA_BETON_TAMAM, sid)).fetchall()
-    gunluk = {}
-    for r in satirlar:
-        if not r['toplam'] or r['tamam'] != r['toplam']:
-            continue
-        # Sehpanın tamamlandığı gün = kolonlarının son güncellendiği gün
-        gun = (r['son'] or '')[:10] or datetime.now().strftime('%Y-%m-%d')
-        gunluk[gun] = gunluk.get(gun, 0) + 1
-    return gunluk
+        return False
+    return bool(r)
 
 
 def harita_montaj_esitle(conn, sid, commit=False):
-    """Bağlı montaj kalemini haritadaki duruma göre yeniden yazar.
+    """Bağlı kalemleri haritadaki duruma göre yeniden yazar.
 
-    Hesap her seferinde haritadan türetilir; böylece geri alma ve revize
-    işlemleri de kendiliğinden yansır. Yalnızca bağlı kalemin satırlarına
-    dokunulur, diğer kalemler ve diğer sahalar etkilenmez.
+    Hesap her seferinde haritadan türetilir; geri alma ve revize de yansır.
+    Yalnızca eşleşen kalemlerin satırlarına dokunulur.
     """
-    wid = harita_montaj_item(conn, sid)
-    if not wid:
+    if not harita_montaj_bagli_mi(conn, sid):
         return None
-    gunluk = harita_tamam_gunleri(conn, sid)
-    conn.execute('DELETE FROM production_log WHERE site_id=? AND work_item_id=?', (sid, wid))
-    for gun, adet in sorted(gunluk.items()):
-        conn.execute('INSERT INTO production_log (site_id, work_item_id, date, quantity, notes) '
-                     'VALUES (?,?,?,?,?)', (sid, wid, gun, adet, HARITA_MONTAJ_NOT))
-    toplam = sum(gunluk.values())
-    conn.execute('UPDATE work_items SET actual_qty=? WHERE id=? AND site_id=?', (toplam, wid, sid))
+    gunluk, toplam, _ = harita_montaj_gunluk(conn, sid)
+    for wid, g in gunluk.items():
+        conn.execute('DELETE FROM production_log WHERE site_id=? AND work_item_id=?', (sid, wid))
+        for gun, adet in sorted(g.items()):
+            conn.execute('INSERT INTO production_log (site_id, work_item_id, date, quantity, notes) '
+                         'VALUES (?,?,?,?,?)', (sid, wid, gun, adet, HARITA_MONTAJ_NOT))
+        conn.execute('UPDATE work_items SET actual_qty=? WHERE id=? AND site_id=?',
+                     (sum(g.values()), wid, sid))
     if commit:
         conn.commit()
-    return {'work_item_id': wid, 'toplam': toplam, 'gun_sayisi': len(gunluk)}
+    return {'kalem_sayisi': len(gunluk), 'toplam': toplam}
 
 
 @app.route('/api/sites/<int:sid>/harita/montaj-bagi', methods=['GET', 'POST'])
 def harita_montaj_bagi_ucu(sid):
-    """Haritayı bir montaj kalemine bağlar / bağı kaldırır (yalnız admin)."""
+    """Haritayı montaj kalemlerine bağlar / bağı kaldırır (yalnız admin)."""
     u = current_user()
     if not u or not u['is_admin']:
         return jsonify({'error': 'Bu işlem için yetkiniz yok'}), 403
     conn = get_db()
-    hedef_id, hedef_ad = harita_montaj_hedef(conn, sid)
+    kalemler = harita_montaj_kalemleri(conn, sid)
+    gunluk, toplam, atlanan = harita_montaj_gunluk(conn, sid)
+    acik = harita_montaj_bagli_mi(conn, sid)
+    liste = [{'id': wid, 'ad': ad, 'olcu': olcu, 'asama': asama,
+              'asama_adi': HARITA_DURUM_ADI.get(asama, asama),
+              'olcu_aciklama': HARITA_OLCU_ACIKLAMA.get(olcu, ''),
+              'toplam': toplam.get(wid, 0), 'gun_sayisi': len(gunluk.get(wid, {})),
+              'atlandi': atlanan.get(wid, (None, ''))[1] if wid in atlanan else ''}
+             for wid, (ad, olcu, asama) in kalemler.items()]
+
     if request.method == 'GET':
-        wid = harita_montaj_item(conn, sid)
-        ozet = harita_tamam_gunleri(conn, sid)
+        elle = {}
+        if kalemler:
+            q = ','.join('?' * len(kalemler))
+            for r in conn.execute(
+                    f'SELECT work_item_id w, COUNT(*) c FROM production_log '
+                    f"WHERE site_id=? AND work_item_id IN ({q}) AND COALESCE(notes,'') != ? "
+                    f'GROUP BY w', (sid, *kalemler.keys(), HARITA_MONTAJ_NOT)):
+                elle[r['w']] = r['c']
         conn.close()
-        return jsonify({'acik': bool(wid), 'work_item_id': wid,
-                        'kalem_adi': hedef_ad or HARITA_MONTAJ_KALEM,
-                        'kalem_var': bool(hedef_id),
-                        'tamam_sehpa': sum(ozet.values()), 'gun_sayisi': len(ozet)})
+        for k in liste:
+            k['elle_kayit'] = elle.get(k['id'], 0)
+        return jsonify({'acik': acik, 'kalemler': liste,
+                        'elle_kayit': sum(elle.values())})
 
     d = request.json or {}
-    if not d.get('acik'):                        # bağı kaldır
+    if not d.get('acik'):
         conn.execute('DELETE FROM harita_montaj_bagi WHERE site_id=?', (sid,))
         conn.commit()
         conn.close()
-        return jsonify({'ok': True, 'acik': False, 'work_item_id': None})
-    if not hedef_id:
+        return jsonify({'ok': True, 'acik': False})
+    islenecek = [k for k in liste if not k['atlandi']]
+    if not islenecek:
         conn.close()
-        return jsonify({'error': f'Bu sahada "{HARITA_MONTAJ_KALEM}" kalemi yok. '
-                                 'Önce montaj listesine ekleyin.'}), 404
-    wid = hedef_id
-    # Elle girilmiş günlük kayıtlar varsa önce uyar: bağ kurulunca haritadan
-    # hesaplanan değerlerle değiştirilecekler.
+        return jsonify({'error': 'Bu sahada haritadan beslenebilecek montaj kalemi yok '
+                                 '(Harita Aplikasyonu, Rok Delgisi, Kolon Montajı, '
+                                 'Tam Sehpa Kolon/Tork Tüp Montajı, Panel Montajı).'}), 404
+
     elle = conn.execute(
-        'SELECT COUNT(*) c, COALESCE(SUM(quantity),0) m FROM production_log '
-        'WHERE site_id=? AND work_item_id=? AND COALESCE(notes,"") != ?',
-        (sid, wid, HARITA_MONTAJ_NOT)).fetchone()
+        'SELECT COUNT(*) c, COALESCE(SUM(quantity),0) m FROM production_log WHERE site_id=? '
+        'AND work_item_id IN ({}) AND COALESCE(notes,\'\') != ?'.format(','.join('?' * len(islenecek))),
+        (sid, *[k['id'] for k in islenecek], HARITA_MONTAJ_NOT)).fetchone()
     if elle['c'] and not d.get('onayli'):
         conn.close()
-        return jsonify({'error': f"Bu kalemde elle girilmiş {elle['c']} günlük kayıt var "
-                                 f"(toplam {elle['m']:g}). Bağ kurulursa bunların yerine "
+        return jsonify({'error': f"Bu kalemlerde elle girilmiş {elle['c']} günlük kayıt var "
+                                 f"(toplam {elle['m']:g}). Bağlantı kurulursa bunların yerine "
                                  f"haritadan hesaplanan değerler yazılacak.",
                         'onay_gerekli': True, 'elle_kayit': elle['c'], 'elle_toplam': elle['m']}), 409
+
     conn.execute('INSERT INTO harita_montaj_bagi (site_id, work_item_id) VALUES (?,?) '
-                 'ON CONFLICT(site_id) DO UPDATE SET work_item_id=excluded.work_item_id', (sid, wid))
+                 'ON CONFLICT(site_id) DO UPDATE SET work_item_id=excluded.work_item_id',
+                 (sid, islenecek[0]['id']))
     sonuc = harita_montaj_esitle(conn, sid)
     conn.commit()
     conn.close()
-    return jsonify({'ok': True, 'acik': True, 'work_item_id': wid,
-                    'kalem_adi': hedef_ad, **(sonuc or {})})
+    return jsonify({'ok': True, 'acik': True, 'kalemler': islenecek, **(sonuc or {})})
 
 
 @app.route('/api/sites/<int:sid>/harita/durum', methods=['POST'])

@@ -610,6 +610,16 @@ input:-webkit-autofill,input:-webkit-autofill:hover,input:-webkit-autofill:focus
 .bk-row .bk-size{margin-left:auto;color:var(--text2);font-variant-numeric:tabular-nums}
 .bk-latest{color:var(--success);font-weight:700}
 /* Disk doluluk göstergesi — dolduğunda yazma tamamen durur */
+.hmk-liste{margin:0 0 12px;display:flex;flex-direction:column;gap:3px}
+.hmk-liste:empty{display:none}
+.hmk-satir{display:flex;align-items:center;gap:10px;padding:6px 10px;border-radius:var(--radius-sm);
+  background:var(--surface2);border:1px solid var(--border);font-size:0.76rem}
+.hmk-satir.pasif{opacity:0.6}
+.hmk-ad{font-weight:600;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hmk-asama{color:var(--muted);font-size:0.7rem;white-space:nowrap}
+.hmk-deger{font-weight:700;color:var(--primary);font-variant-numeric:tabular-nums;min-width:62px;
+  text-align:right}
+.hmk-uyari{color:var(--warning,#f59e0b);font-size:0.7rem;font-weight:600;white-space:nowrap}
 .harita-bag-rozet{display:inline-flex;align-items:center;gap:4px;font-size:0.72rem;font-weight:700;
   color:var(--muted)}
 .harita-bag-rozet.acik{color:var(--success)}
@@ -1882,10 +1892,12 @@ table.tkv td.tkv-v:hover,table.tkv td.tkv-b:hover{background:rgba(59,130,246,0.1
           <i class="ph ph-link"></i> Montaj bağlantısı
         </div>
         <div style="font-size:0.75rem;color:var(--muted);margin-bottom:10px;line-height:1.55">
-          Bir sehpanın <b>bütün kolonları betonlandığında</b> seçilen montaj kalemi kendiliğinden 1 artar.
-          Sayım her seferinde haritadan hesaplanır; geri alınan işaretlemeler de otomatik düşer.
-          Bağlı kalem artık elle girilemez.
+          Haritadaki kolon aşamaları montaj kalemlerine işlenir. Aşamalar ilerleyicidir:
+          paneli atılmış bir masada işaretleme, delgi, kolon ve tork tüp de yapılmış sayılır.
+          Sayım her seferinde haritadan hesaplanır, geri alınan işaretlemeler otomatik düşer.
+          Bağlanan kalemler elle girilemez.
         </div>
+        <div id="haritaMontajKalemler" class="hmk-liste"></div>
         <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
           <button class="btn-primary btn-sm" id="haritaMontajBtn" onclick="haritaMontajDegistir()">
             <i class="ph ph-link"></i> Bağlantıyı kur
@@ -13481,28 +13493,42 @@ async function haritaMontajDoldur() {
   if (sahaSel.value !== sid) return;
   if (!r || r.error) { btn.disabled = true; rozet.textContent = ''; el.textContent = ''; return; }
   S._haritaMontaj = r;
-  const kalem = escHtml(r.kalem_adi || 'Tam Sehpa Kolon Montajı');
-  btn.disabled = !r.kalem_var;
+  const kalemler = r.kalemler || [];
+  const islenecek = kalemler.filter(k => !k.atlandi);
+  btn.disabled = !islenecek.length;
   btn.className = r.acik ? 'btn-ghost btn-sm' : 'btn-primary btn-sm';
   btn.innerHTML = r.acik ? '<i class="ph ph-link-break"></i> Bağlantıyı kaldır'
                          : '<i class="ph ph-link"></i> Bağlantıyı kur';
   rozet.innerHTML = r.acik
     ? '<span class="harita-bag-rozet acik"><i class="ph ph-check-circle"></i> Bağlı</span>'
     : '<span class="harita-bag-rozet">bağlı değil</span>';
-  el.innerHTML = r.kalem_var
-    ? `Beslenen kalem: <b>${kalem}</b>.<br>Haritada şu an <b>${sayiTR(r.tamam_sehpa || 0)}</b> `
-      + `sehpanın bütün kolonları betonlanmış`
-      + (r.gun_sayisi ? ` (${r.gun_sayisi} güne yayılı).` : '.')
-      + (r.acik ? '' : ' Bağlantıyı kurarsanız bu sayı montaja işlenir.')
-    : `<span style="color:var(--warning,#f59e0b)">Bu sahada "${kalem}" kalemi yok; `
-      + 'önce montaj listesine ekleyin.</span>';
+
+  const liste = document.getElementById('haritaMontajKalemler');
+  if (liste) {
+    liste.innerHTML = kalemler.length ? kalemler.map(k => `
+      <div class="hmk-satir${k.atlandi ? ' pasif' : ''}">
+        <span class="hmk-ad">${escHtml(k.ad)}</span>
+        <span class="hmk-asama">${escHtml(k.asama_adi)}${k.olcu === 'masa' ? ' · tam masa'
+          : (k.olcu === 'panel' ? ' · panel adedi' : ' · kolon')}</span>
+        ${k.atlandi
+          ? `<span class="hmk-uyari" title="${escHtml(k.atlandi)}"><i class="ph ph-warning"></i> atlanıyor</span>`
+          : `<span class="hmk-deger">${sayiTR(k.toplam || 0)}</span>`}
+      </div>`).join('') : '';
+  }
+
+  el.innerHTML = islenecek.length
+    ? `Haritadan <b>${islenecek.length}</b> kalem besleniyor.`
+      + (r.acik ? '' : ' Bağlantıyı kurarsanız yukarıdaki sayılar montaja işlenir.')
+      + (r.elle_kayit ? ` <span style="color:var(--warning,#f59e0b)">Bu kalemlerde elle girilmiş `
+        + `${sayiTR(r.elle_kayit)} günlük kayıt var.</span>` : '')
+    : '<span style="color:var(--warning,#f59e0b)">Bu sahada haritadan beslenebilecek montaj kalemi yok.</span>';
 }
 
 async function haritaMontajDegistir() {
   const sid = document.getElementById('haritaSahaSec')?.value;
   if (!sid) return;
   const acik = !!(S._haritaMontaj || {}).acik;
-  if (acik && !confirm('Harita bağlantısı kaldırılsın mı?\n\nKalem yeniden elle girilebilir hâle gelir; '
+  if (acik && !confirm('Harita bağlantısı kaldırılsın mı?\n\nKalemler yeniden elle girilebilir hâle gelir; '
                        + 'haritadan hesaplanmış günlük kayıtlar olduğu gibi kalır.')) return;
   const btn = document.getElementById('haritaMontajBtn');
   const eski = btn.innerHTML;
@@ -13516,7 +13542,7 @@ async function haritaMontajDegistir() {
   }
   btn.disabled = false; btn.innerHTML = eski;
   if (!r || r.error) { toast((r && r.error) || 'Kaydedilemedi', 'error'); return; }
-  toast(r.acik ? `<i class="ph ph-check"></i> Bağlandı · ${sayiTR(r.toplam || 0)} tam sehpa işlendi`
+  toast(r.acik ? `<i class="ph ph-check"></i> Bağlandı · ${sayiTR(r.kalem_sayisi || 0)} kalem haritadan işlendi`
                : '<i class="ph ph-check"></i> Bağlantı kaldırıldı');
   haritaMontajDoldur();
 }
