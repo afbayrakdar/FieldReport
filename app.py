@@ -75,6 +75,87 @@ BACKUP_WEEKLY_KEEP = 4
 BACKUP_MIN_FREE_BYTES = 80 * 1024 * 1024
 
 
+# ─── BAKIM MODU ────────────────────────────────────────────────────────
+# Güncelleme yaparken sahanın veri girmesini durdurur. Durum volume'deki
+# küçük bir dosyada tutulur: hem yeniden başlatmaya dayanır hem de bütün
+# gunicorn worker'ları aynı dosyayı görür (ortak bellek yok).
+BAKIM_DOSYA  = os.path.join(_db_dir or '.', 'bakim.json')
+# Bakım öncesi güvenlik kopyaları. BACKUP_DIR'den AYRI bir dizin: oradaki
+# temizlik (prune_backups) 'fieldreport-*.db' kalıbına uymayan dosyaları
+# siliyor, bu kopyaların ise kimse tarafından silinmemesi gerekiyor.
+KORUMALI_DIR = os.path.join(_db_dir or '.', 'korumali')
+_bakim_onbellek = {'mtime': None, 'veri': None}
+
+
+def bakim_oku():
+    """Bakım açıksa durum sözlüğünü, değilse None döner (dosya mtime'ı ile önbellekli)."""
+    try:
+        st = os.stat(BAKIM_DOSYA)
+    except OSError:
+        _bakim_onbellek['mtime'] = _bakim_onbellek['veri'] = None
+        return None
+    if _bakim_onbellek['mtime'] != st.st_mtime:
+        try:
+            with io.open(BAKIM_DOSYA, encoding='utf-8') as f:
+                d = json.load(f)
+        except (OSError, ValueError):
+            d = None
+        _bakim_onbellek['mtime'] = st.st_mtime
+        _bakim_onbellek['veri'] = d if isinstance(d, dict) else None
+    d = _bakim_onbellek['veri']
+    return d if d and d.get('acik') else None
+
+
+def bakim_yaz(d):
+    """Bakım durumunu diske yazar; d None ise bakımı kapatır."""
+    try:
+        if d is None:
+            if os.path.exists(BAKIM_DOSYA):
+                os.remove(BAKIM_DOSYA)
+        else:
+            tmp = f'{BAKIM_DOSYA}.part'
+            with io.open(tmp, 'w', encoding='utf-8') as f:
+                json.dump(d, f, ensure_ascii=False)
+            os.replace(tmp, BAKIM_DOSYA)
+    finally:
+        _bakim_onbellek['mtime'] = _bakim_onbellek['veri'] = None
+    return d
+
+
+def korumali_yedekler():
+    """Bakım öncesi alınmış, otomatik temizliğe takılmayan kopyalar."""
+    if not os.path.isdir(KORUMALI_DIR):
+        return []
+    out = []
+    for f in glob.glob(os.path.join(KORUMALI_DIR, 'bakim-*.db')):
+        try:
+            st = os.stat(f)
+        except OSError:
+            continue
+        out.append({'name': os.path.basename(f), 'size': st.st_size,
+                    'mtime': datetime.fromtimestamp(st.st_mtime).strftime('%Y-%m-%d %H:%M')})
+    out.sort(key=lambda x: x['name'], reverse=True)
+    return out
+
+
+def bakim_yedegi_al():
+    """Bakım öncesi güvenlik kopyası alır. (yol, hata) döner."""
+    try:
+        os.makedirs(KORUMALI_DIR, exist_ok=True)
+        boyut = os.path.getsize(DB_PATH) if os.path.exists(DB_PATH) else 0
+        d = disk_durumu()
+        if d and d['free'] < boyut * 1.05 + BACKUP_MIN_FREE_BYTES:
+            return None, ('Diskte güvenlik kopyası için yer yok '
+                          f"(boş: {d['free'] // (1024 * 1024)} MB, gereken: "
+                          f"{int(boyut * 1.05 + BACKUP_MIN_FREE_BYTES) // (1024 * 1024)} MB)")
+        hedef = os.path.join(KORUMALI_DIR,
+                             f"bakim-{datetime.now().strftime('%Y-%m-%d_%H%M')}.db")
+        backup_db(hedef)
+        return hedef, None
+    except Exception as e:
+        return None, str(e)
+
+
 def backup_db(dest_path=None):
     """Veritabanının tutarlı bir kopyasını alır ve dosya yolunu döner.
 
@@ -2861,6 +2942,28 @@ def index():
     with open('dashboard.html', 'r', encoding='utf-8') as f:
         return f.read()
 
+def bakim_sayfasi():
+    with open('bakim.html', 'r', encoding='utf-8') as f:
+        return f.read()
+
+
+@app.route('/bakim')
+def bakim_sayfa_rotasi():
+    """Bakım ekranı. Bakım kapalıysa uygulamaya geri gönderir."""
+    if not bakim_oku():
+        return '<meta http-equiv="refresh" content="0;url=/">', 200
+    return bakim_sayfasi(), 503
+
+
+@app.route('/api/bakim-durumu')
+def get_bakim_durumu():
+    """Bakım açık mı — giriş gerektirmez, bakım sayfası bununla kendini tazeler."""
+    b = bakim_oku()
+    return jsonify({'acik': bool(b),
+                    'mesaj': (b or {}).get('mesaj', ''),
+                    'baslangic': (b or {}).get('baslangic', '')})
+
+
 @app.route('/health')
 def health():
     try:
@@ -2971,7 +3074,34 @@ def user_site_allowed(row, sid):
 # Giriş yapılmadan da erişilebilir yollar. sw.js ve manifest burada olmalı:
 # service worker giriş ekranındayken de kaydolur, uygulamanın çevrimdışı
 # açılabilmesi buna bağlı.
-PUBLIC_PATHS = {'/', '/health', '/api/auth/login', '/sw.js', '/manifest.webmanifest'}
+PUBLIC_PATHS = {'/', '/health', '/api/auth/login', '/sw.js', '/manifest.webmanifest',
+                '/bakim', '/api/bakim-durumu'}
+
+
+# Bakım sırasında da açık kalan yollar: sağlık kontrolü, bakım sayfasının
+# kendisi ve giriş uçları (yönetici bakım sırasında girip işini yapabilmeli).
+BAKIM_SERBEST = {'/health', '/bakim', '/sw.js', '/manifest.webmanifest',
+                 '/api/bakim-durumu', '/api/auth/login', '/api/auth/logout', '/api/auth/me'}
+
+
+@app.before_request
+def _bakim_bariyeri():
+    """Bakım açıkken yönetici dışındaki herkes için uygulamayı kapatır."""
+    if request.method == 'OPTIONS':
+        return
+    bakim = bakim_oku()
+    if not bakim:
+        return
+    p = request.path
+    if p in BAKIM_SERBEST or p.startswith('/static') or p.startswith('/favicon'):
+        return
+    u = current_user()
+    if u and u['is_active'] and u['is_admin']:
+        return                      # bakımı yapan yönetici çalışmaya devam eder
+    if p.startswith('/api/'):
+        return jsonify({'error': bakim.get('mesaj') or 'Bakım çalışması sürüyor',
+                        'bakim': True}), 503
+    return bakim_sayfasi(), 503
 
 
 @app.before_request
@@ -8111,10 +8241,16 @@ def download_backup():
 def _yedek_yolu(ad):
     """Yedek dizini içindeki güvenli dosya yolu. Dizin dışına çıkılamaz."""
     ad = os.path.basename(ad or '')
-    if not ad.startswith(BACKUP_PREFIX) or not ad.endswith('.db'):
+    if not ad.endswith('.db'):
         return None
-    yol = os.path.join(BACKUP_DIR, ad)
-    if os.path.dirname(os.path.abspath(yol)) != os.path.abspath(BACKUP_DIR):
+    if ad.startswith(BACKUP_PREFIX):
+        kok = BACKUP_DIR
+    elif ad.startswith('bakim-'):          # bakım öncesi korumalı kopyalar
+        kok = KORUMALI_DIR
+    else:
+        return None
+    yol = os.path.join(kok, ad)
+    if os.path.dirname(os.path.abspath(yol)) != os.path.abspath(kok):
         return None
     return yol if os.path.exists(yol) else None
 
@@ -8246,6 +8382,36 @@ def compact_db():
         return jsonify({'error': str(e)}), 500
 
 
+@app.route('/api/admin/bakim', methods=['GET', 'POST'])
+def admin_bakim():
+    """Bakım modunu açar/kapatır. Açarken önce güvenlik kopyası alınır."""
+    if request.method == 'GET':
+        b = bakim_oku()
+        return jsonify({'acik': bool(b), **(b or {}), 'korumali': korumali_yedekler()})
+
+    d = request.json or {}
+    if not d.get('acik'):
+        bakim_yaz(None)
+        return jsonify({'ok': True, 'acik': False, 'korumali': korumali_yedekler()})
+
+    yedek, hata = (None, None)
+    if d.get('yedek', True):
+        yedek, hata = bakim_yedegi_al()
+        if hata and not d.get('yedeksiz_devam'):
+            return jsonify({'error': f'Güvenlik kopyası alınamadı: {hata}',
+                            'yedek_hatasi': True}), 507
+    durum = {
+        'acik': True,
+        'mesaj': (d.get('mesaj') or '').strip(),
+        'baslangic': datetime.now().strftime('%d.%m.%Y %H:%M'),
+        'yedek': os.path.basename(yedek) if yedek else '',
+        'yedek_hatasi': hata or '',
+        'kullanici': (current_user() or {})['username'] if current_user() else '',
+    }
+    bakim_yaz(durum)
+    return jsonify({'ok': True, **durum, 'korumali': korumali_yedekler()})
+
+
 @app.route('/api/admin/backups', methods=['GET'])
 def get_backups():
     """Sunucuda duran günlük yedeklerin listesi."""
@@ -8254,6 +8420,7 @@ def get_backups():
         db_size = os.path.getsize(DB_PATH) if os.path.exists(DB_PATH) else 0
         return jsonify({'backups': items, 'db_size': db_size, 'dir': BACKUP_DIR,
                         'budget': BACKUP_BUDGET_BYTES, 'daily_days': BACKUP_DAILY_DAYS,
+                        'korumali': korumali_yedekler(), 'bakim': bool(bakim_oku()),
                         'disk': disk_durumu()})
     except Exception as e:
         return jsonify({'error': str(e)}), 500

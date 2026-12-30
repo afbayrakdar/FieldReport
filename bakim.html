@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b1220">
+<title>Bakım çalışması · FieldReport</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body {
+    margin: 0; min-height: 100dvh; display: flex; align-items: center; justify-content: center;
+    padding: 24px 18px calc(24px + env(safe-area-inset-bottom));
+    background: radial-gradient(1200px 700px at 50% -10%, #16233c 0%, #0b1220 60%, #080e19 100%);
+    color: #e8eefc;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  .kart {
+    width: 100%; max-width: 560px; text-align: center;
+    background: rgba(17, 28, 46, .72);
+    border: 1px solid rgba(120, 160, 230, .18);
+    border-radius: 20px; padding: 30px 26px 26px;
+    box-shadow: 0 24px 60px rgba(0, 0, 0, .45);
+  }
+  .rozet {
+    display: inline-flex; align-items: center; gap: 7px;
+    font-size: .74rem; letter-spacing: .09em; text-transform: uppercase; font-weight: 700;
+    color: #fbbf24; background: rgba(251, 191, 36, .12);
+    border: 1px solid rgba(251, 191, 36, .3);
+    padding: 5px 12px; border-radius: 999px; margin-bottom: 18px;
+  }
+  .nokta { width: 7px; height: 7px; border-radius: 50%; background: #fbbf24; animation: nabiz 1.4s ease-in-out infinite; }
+  @keyframes nabiz { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: .35; transform: scale(.7); } }
+  h1 { margin: 0 0 10px; font-size: 1.5rem; line-height: 1.25; font-weight: 700; }
+  p { margin: 0 0 8px; color: #9fb2d4; font-size: .95rem; line-height: 1.6; }
+  .mesaj { color: #cbd9f3; background: rgba(59, 130, 246, .1); border: 1px solid rgba(59, 130, 246, .22);
+           border-radius: 12px; padding: 11px 14px; margin: 16px 0 4px; font-size: .9rem; }
+  .guvence { margin-top: 20px; display: flex; align-items: center; justify-content: center; gap: 8px;
+             font-size: .85rem; color: #6ee7b7; }
+  .alt { margin-top: 22px; padding-top: 16px; border-top: 1px solid rgba(120, 160, 230, .14);
+         font-size: .78rem; color: #64769a; }
+  .sayac { color: #9fb2d4; font-variant-numeric: tabular-nums; }
+  svg.sahne { width: 100%; max-width: 360px; height: auto; margin: 6px auto 10px; display: block; }
+  @media (prefers-reduced-motion: reduce) {
+    .nokta { animation: none; }
+    svg.sahne animateTransform, svg.sahne animate { display: none; }
+  }
+</style>
+</head>
+<body>
+  <div class="kart">
+    <div class="rozet"><span class="nokta"></span> Bakım çalışması</div>
+
+    <!-- Beko loader -->
+    <svg class="sahne" viewBox="0 0 340 200" role="img" aria-label="Çalışan bir beko loader">
+      <defs>
+        <linearGradient id="sari" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#fcd34d"/><stop offset="100%" stop-color="#f59e0b"/>
+        </linearGradient>
+        <linearGradient id="cam" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stop-color="#9ec7ff"/><stop offset="100%" stop-color="#4b7bc4"/>
+        </linearGradient>
+      </defs>
+
+      <!-- zemin -->
+      <rect x="0" y="162" width="340" height="3" rx="1.5" fill="#1e2c48"/>
+      <path d="M228 162 q18 -20 36 0 z" fill="#22314f"/>
+      <path d="M248 162 q12 -13 24 0 z" fill="#2b3c5e"/>
+
+      <!-- toz bulutlari -->
+      <g fill="#2b3c5e" opacity="0">
+        <circle cx="252" cy="152" r="7">
+          <animate attributeName="opacity" values="0;.85;0" dur="2.6s" begin="1.1s" repeatCount="indefinite"/>
+          <animate attributeName="cy" values="155;138" dur="2.6s" begin="1.1s" repeatCount="indefinite"/>
+          <animate attributeName="r" values="4;11" dur="2.6s" begin="1.1s" repeatCount="indefinite"/>
+        </circle>
+        <circle cx="268" cy="155" r="5">
+          <animate attributeName="opacity" values="0;.7;0" dur="2.6s" begin="1.35s" repeatCount="indefinite"/>
+          <animate attributeName="cy" values="157;143" dur="2.6s" begin="1.35s" repeatCount="indefinite"/>
+          <animate attributeName="r" values="3;8" dur="2.6s" begin="1.35s" repeatCount="indefinite"/>
+        </circle>
+      </g>
+
+      <!-- govde: hafif sarsinti -->
+      <g>
+        <animateTransform attributeName="transform" type="translate"
+                          values="0 0; 0 -1.4; 0 0; 0 -.8; 0 0" dur="2.6s" repeatCount="indefinite"/>
+
+        <!-- arka kepce (yukleyici kolu) -->
+        <g transform="translate(96 128)">
+          <animateTransform attributeName="transform" type="rotate"
+                            values="0 0 0; -9 0 0; 0 0 0" dur="2.6s" repeatCount="indefinite" additive="sum"/>
+          <rect x="-54" y="-7" width="58" height="11" rx="5" fill="#cbd5e1"/>
+          <path d="M-58 -12 h-16 a4 4 0 0 0 -4 4 v16 a4 4 0 0 0 4 4 h16 z" fill="url(#sari)"/>
+        </g>
+
+        <!-- sasi -->
+        <rect x="78" y="120" width="112" height="26" rx="7" fill="url(#sari)"/>
+        <rect x="78" y="138" width="112" height="9" rx="4" fill="#b45309" opacity=".55"/>
+
+        <!-- kabin -->
+        <path d="M104 120 v-34 a7 7 0 0 1 7 -7 h38 a7 7 0 0 1 7 7 v34 z" fill="url(#sari)"/>
+        <path d="M112 116 v-26 a3 3 0 0 1 3 -3 h30 a3 3 0 0 1 3 3 v26 z" fill="url(#cam)" opacity=".92"/>
+        <rect x="100" y="76" width="62" height="6" rx="3" fill="#f59e0b"/>
+        <!-- tepe lambasi -->
+        <circle cx="131" cy="71" r="4" fill="#fb923c">
+          <animate attributeName="opacity" values="1;.25;1" dur="1.1s" repeatCount="indefinite"/>
+        </circle>
+
+        <!-- bom: kazma hareketi -->
+        <g transform="translate(176 118)">
+          <animateTransform attributeName="transform" type="rotate"
+                            values="-6 0 0; 16 0 0; 16 0 0; -6 0 0; -6 0 0"
+                            keyTimes="0;.28;.42;.72;1" dur="2.6s" repeatCount="indefinite" additive="sum"/>
+          <rect x="-6" y="-10" width="76" height="15" rx="7" fill="#e2e8f0"/>
+          <circle cx="0" cy="-2" r="8" fill="#94a3b8"/>
+
+          <!-- arm + kepce -->
+          <g transform="translate(66 -4)">
+            <animateTransform attributeName="transform" type="rotate"
+                              values="18 0 0; 54 0 0; 20 0 0; 18 0 0"
+                              keyTimes="0;.3;.62;1" dur="2.6s" repeatCount="indefinite" additive="sum"/>
+            <rect x="-5" y="-6" width="48" height="12" rx="6" fill="#cbd5e1"/>
+            <circle cx="0" cy="0" r="6" fill="#94a3b8"/>
+            <g transform="translate(42 2)">
+              <animateTransform attributeName="transform" type="rotate"
+                                values="-24 0 0; 26 0 0; -36 0 0; -24 0 0"
+                                keyTimes="0;.32;.66;1" dur="2.6s" repeatCount="indefinite" additive="sum"/>
+              <path d="M0 -9 h20 a4 4 0 0 1 4 4 v12 a10 10 0 0 1 -10 10 h-14 a4 4 0 0 1 -4 -4 z" fill="url(#sari)"/>
+              <path d="M-4 15 h18" stroke="#b45309" stroke-width="3" stroke-linecap="round"/>
+            </g>
+          </g>
+        </g>
+
+        <!-- tekerlekler -->
+        <g fill="#1f2937" stroke="#475569" stroke-width="3">
+          <circle cx="104" cy="150" r="15"/>
+          <circle cx="170" cy="152" r="19"/>
+        </g>
+        <g fill="#64748b">
+          <circle cx="104" cy="150" r="5"/>
+          <circle cx="170" cy="152" r="7"/>
+        </g>
+      </g>
+    </svg>
+
+    <h1>Sistemde kısa bir bakım yapıyoruz</h1>
+    <p>Bu sırada veri girişi kapalı. Çalışma bitince sayfa kendiliğinden açılacak.</p>
+    <div class="mesaj" id="mesaj" hidden></div>
+    <div class="guvence">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"
+           stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M20 6 9 17l-5-5"/>
+      </svg>
+      Girdiğiniz bütün veriler yedeklendi, hiçbir kayıp yok.
+    </div>
+    <div class="alt">
+      <span class="sayac" id="sayac">30</span> saniye sonra yeniden denenecek ·
+      <a href="#" id="simdi" style="color:#7aa5ee;text-decoration:none">şimdi dene</a>
+      <div style="margin-top:8px" id="baslangic"></div>
+    </div>
+  </div>
+
+<script>
+(function () {
+  var kalan = 30;
+  var sayacEl = document.getElementById('sayac');
+  function tik() {
+    kalan -= 1;
+    if (kalan <= 0) { location.reload(); return; }
+    sayacEl.textContent = kalan;
+  }
+  setInterval(tik, 1000);
+  document.getElementById('simdi').addEventListener('click', function (e) {
+    e.preventDefault(); location.reload();
+  });
+
+  // Bakım bilgisi (mesaj / başlangıç saati) sunucudan
+  fetch('/api/bakim-durumu', { cache: 'no-store' })
+    .then(function (r) { return r.ok ? r.json() : null; })
+    .then(function (d) {
+      if (!d) return;
+      if (!d.acik) { location.reload(); return; }
+      if (d.mesaj) {
+        var m = document.getElementById('mesaj');
+        m.textContent = d.mesaj;
+        m.hidden = false;
+      }
+      if (d.baslangic) {
+        document.getElementById('baslangic').textContent = 'Başlangıç: ' + d.baslangic;
+      }
+    })
+    .catch(function () {});
+})();
+</script>
+</body>
+</html>

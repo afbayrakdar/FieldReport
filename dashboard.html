@@ -610,6 +610,14 @@ input:-webkit-autofill,input:-webkit-autofill:hover,input:-webkit-autofill:focus
 .bk-row .bk-size{margin-left:auto;color:var(--text2);font-variant-numeric:tabular-nums}
 .bk-latest{color:var(--success);font-weight:700}
 /* Disk doluluk göstergesi — dolduğunda yazma tamamen durur */
+.bakim-rozet{display:inline-flex;align-items:center;gap:5px;font-size:0.7rem;font-weight:700;
+  letter-spacing:0.06em;color:#f59e0b;background:rgba(245,158,11,0.13);border:1px solid rgba(245,158,11,0.32);
+  padding:3px 9px;border-radius:999px}
+#bakimKart.bakim-aktif{border-color:rgba(245,158,11,0.45);box-shadow:0 0 0 1px rgba(245,158,11,0.18)}
+.bakim-serit{position:sticky;top:0;z-index:900;display:flex;align-items:center;gap:8px;flex-wrap:wrap;
+  background:#f59e0b;color:#1f1300;font-size:0.78rem;font-weight:600;padding:7px 14px}
+.bakim-serit button{background:rgba(0,0,0,0.18);color:inherit;border:0;border-radius:6px;
+  padding:3px 10px;font-size:0.74rem;font-weight:700;cursor:pointer;margin-left:auto}
 .disk-durum{margin-bottom:10px}
 .disk-durum:empty{display:none}
 .disk-satir{display:flex;align-items:center;gap:8px;font-size:0.76rem;color:var(--text2);margin-bottom:5px}
@@ -1864,6 +1872,35 @@ table.tkv td.tkv-v:hover,table.tkv td.tkv-b:hover{background:rgba(59,130,246,0.1
       <div class="admin-site-list" id="adminUserList">
         <div class="loader">Yükleniyor…</div>
       </div>
+    </div>
+
+    <div class="form-card" style="margin-top:18px" id="bakimKart">
+      <div class="form-title" style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px">
+        <span><i class="ph ph-wrench"></i> Bakım Modu</span>
+        <span id="bakimRozet"></span>
+      </div>
+      <div style="font-size:0.75rem;color:var(--muted);margin-bottom:10px">
+        Açıldığında saha ekibi uygulamayı değil bakım sayfasını görür ve hiçbir veri girişi yapılamaz.
+        Yöneticiler çalışmaya devam edebilir. Açarken veritabanının korumalı bir kopyası alınır —
+        bu kopya otomatik temizliğe takılmaz.
+      </div>
+      <div class="form-group" style="margin-bottom:10px">
+        <label>Sahaya gösterilecek not (isteğe bağlı)</label>
+        <input type="text" id="bakimMesaj" maxlength="160"
+               placeholder="Örn: Güncelleme yapıyoruz, 1 saat içinde açılacak">
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button class="btn-primary btn-sm" id="bakimAcBtn" onclick="bakimAc()">
+          <i class="ph ph-wrench"></i> Bakım modunu aç
+        </button>
+        <button class="btn-ghost btn-sm" id="bakimKapatBtn" onclick="bakimKapat()" hidden>
+          <i class="ph ph-play"></i> Bakımı bitir, uygulamayı aç
+        </button>
+        <a class="btn-ghost btn-sm" href="/bakim" target="_blank" rel="noopener">
+          <i class="ph ph-eye"></i> Bakım sayfasını gör
+        </a>
+      </div>
+      <div id="bakimDurum" style="font-size:0.76rem;color:var(--text2);margin-top:10px"></div>
     </div>
 
     <div class="form-card" style="margin-top:18px">
@@ -4300,6 +4337,12 @@ async function api(method, path, body) {
     const r = await fetchSureli(API + path, opts,
       method === 'GET' ? ZAMAN_ASIMI_MS.get : ZAMAN_ASIMI_MS.yazma);
     if (r.status === 401) { showLogin(); return { error: 'auth_required', status: 401 }; }
+    if (r.status === 503) {
+      // Bakım modu: kuyruğa ALINMAZ (çevrimdışı değiliz), kullanıcı bakım sayfasına gider.
+      let bk = null;
+      try { bk = await r.clone().json(); } catch (e) {}
+      if (bk && bk.bakim) { location.href = '/bakim'; return { error: bk.error, status: 503, bakim: true }; }
+    }
     if (!r.ok) {
       const txt = await r.text();
       console.error(`API ${method} ${path} → HTTP ${r.status}`, txt.slice(0, 300));
@@ -4357,6 +4400,12 @@ async function apiUpload(path, formData) {
     const r = await fetchSureli(API + path, { method: 'POST', body: formData },
                                 ZAMAN_ASIMI_MS.yukleme);
     if (r.status === 401) { showLogin(); return { error: 'auth_required', status: 401 }; }
+    if (r.status === 503) {
+      // Bakım modu: kuyruğa ALINMAZ (çevrimdışı değiliz), kullanıcı bakım sayfasına gider.
+      let bk = null;
+      try { bk = await r.clone().json(); } catch (e) {}
+      if (bk && bk.bakim) { location.href = '/bakim'; return { error: bk.error, status: 503, bakim: true }; }
+    }
     return await r.json();
   } catch (e) {
     if (!agHatasiMi(e)) return { error: e.message };
@@ -4498,6 +4547,13 @@ async function initApp() {
   applyUserToUI();
   bekleyenSayisiniTazele();
   loadDashboard();
+  // Bakım açık unutulmasın: yönetici uygulamayı açtığında üstte şerit çıkar
+  if (isAdmin()) {
+    try {
+      const b = await (await fetch(API + '/api/bakim-durumu', { cache: 'no-store' })).json();
+      if (b && b.acik) bakimSerit(true, b.baslangic || '');
+    } catch (e) {}
+  }
 }
 
 // ══ OTOMATİK SENKRON ══════════════════════════════════════════════════
@@ -14472,6 +14528,7 @@ async function loadAdmin() {
     if (!S.roleDefs) S.roleDefs = await api('GET', '/api/roles');
     S.allUsers = await api('GET', '/api/users');
     renderUsersList();
+    bakimTazele();
     renderBackupList();
     renderPhotoStats();
     haritaAdminDoldur();
@@ -14665,7 +14722,96 @@ async function renderBackupList() {
       <a class="bk-indir" href="${API}/api/admin/backup-file?name=${encodeURIComponent(b.name)}"
          download title="Sunucudaki bu dosyayı indir (yeni kopya oluşturmaz)"><i class="ph ph-download-simple"></i></a>
     </div>`).join('');
+  const kor = res.korumali || [];
+  if (kor.length) {
+    el.innerHTML += `
+      <div style="font-size:0.72rem;color:var(--muted);margin:12px 0 6px">
+        <i class="ph ph-shield-check"></i> Bakım öncesi korumalı kopyalar (otomatik silinmez)
+      </div>` + kor.map(b => `
+      <div class="bk-row">
+        <i class="ph ph-shield-check" style="color:var(--success)"></i>
+        <span class="bk-name">${escHtml(b.name)}</span>
+        <span class="bk-when">${escHtml(b.mtime)}</span>
+        <span class="bk-size">${fmtBytes(b.size)}</span>
+        <a class="bk-indir" href="${API}/api/admin/backup-file?name=${encodeURIComponent(b.name)}"
+           download title="Bu korumalı kopyayı indir"><i class="ph ph-download-simple"></i></a>
+      </div>`).join('');
+  }
   renderDbStats();
+}
+
+// ── BAKIM MODU ────────────────────────────────────────────────────────
+async function bakimTazele() {
+  if (!isAdmin()) return;
+  const r = await api('GET', '/api/admin/bakim');
+  if (!r || r.error) return;
+  const rozet  = document.getElementById('bakimRozet');
+  const durum  = document.getElementById('bakimDurum');
+  const acBtn  = document.getElementById('bakimAcBtn');
+  const kapBtn = document.getElementById('bakimKapatBtn');
+  if (!rozet) return;
+  if (r.acik) {
+    rozet.innerHTML = '<span class="bakim-rozet"><i class="ph ph-warning"></i> AÇIK</span>';
+    acBtn.hidden = true; kapBtn.hidden = false;
+    durum.innerHTML = `Bakım ${escHtml(r.baslangic || '')} itibarıyla açık.`
+      + (r.yedek ? `<br>Korumalı kopya: <b>${escHtml(r.yedek)}</b>` : '')
+      + (r.yedek_hatasi ? `<br><span style="color:var(--danger,#ef4444)">Kopya alınamadı: ${escHtml(r.yedek_hatasi)}</span>` : '')
+      + (r.mesaj ? `<br>Sahaya gösterilen not: “${escHtml(r.mesaj)}”` : '');
+    document.getElementById('bakimKart').classList.add('bakim-aktif');
+    bakimSerit(true, r.baslangic || '');
+  } else {
+    rozet.innerHTML = '<span style="font-size:0.72rem;color:var(--muted)">kapalı</span>';
+    acBtn.hidden = false; kapBtn.hidden = true;
+    durum.textContent = 'Uygulama normal çalışıyor.';
+    document.getElementById('bakimKart').classList.remove('bakim-aktif');
+    bakimSerit(false);
+  }
+}
+
+// Bakım açıkken yöneticinin unutmaması için üst şerit
+function bakimSerit(goster, baslangic) {
+  let el = document.getElementById('bakimSerit');
+  if (!goster) { if (el) el.remove(); return; }
+  if (!el) {
+    el = document.createElement('div');
+    el.id = 'bakimSerit';
+    el.className = 'bakim-serit';
+    document.body.insertBefore(el, document.body.firstChild);
+  }
+  el.innerHTML = `<i class="ph ph-wrench"></i> Bakım modu AÇIK — saha ekibi veri girişi yapamıyor`
+    + (baslangic ? ` <span style="font-weight:500">(${escHtml(baslangic)})</span>` : '')
+    + ` <button onclick="bakimKapat()">Bakımı bitir</button>`;
+}
+
+async function bakimAc() {
+  if (!confirm('Bakım modu açılacak.\n\n· Saha ekibi bakım sayfasını görecek, veri girişi yapamayacak\n· Önce veritabanının korumalı bir kopyası alınacak (bir dakika sürebilir)\n\nDevam edilsin mi?')) return;
+  const btn = document.getElementById('bakimAcBtn');
+  const eski = btn.innerHTML;
+  btn.disabled = true; btn.innerHTML = '<i class="ph ph-spinner"></i> Kopya alınıyor…';
+  const mesaj = (document.getElementById('bakimMesaj').value || '').trim();
+  const r = await api('POST', '/api/admin/bakim', { acik: true, mesaj });
+  btn.disabled = false; btn.innerHTML = eski;
+  if (!r || r.error) {
+    if (r && r.yedek_hatasi) {
+      if (confirm(`${r.error}\n\nYine de bakım modunu YEDEKSİZ açmak istiyor musunuz?`)) {
+        const r2 = await api('POST', '/api/admin/bakim', { acik: true, mesaj, yedeksiz_devam: true });
+        if (r2 && !r2.error) { toast('<i class="ph ph-wrench"></i> Bakım modu açıldı (yedeksiz)'); bakimTazele(); renderBackupList(); }
+      }
+      return;
+    }
+    toast((r && r.error) || 'Bakım modu açılamadı', 'error');
+    return;
+  }
+  toast(`<i class="ph ph-wrench"></i> Bakım modu açıldı${r.yedek ? ' · kopya: ' + r.yedek : ''}`);
+  bakimTazele(); renderBackupList();
+}
+
+async function bakimKapat() {
+  if (!confirm('Bakım bitirilsin mi? Saha ekibi uygulamayı yeniden kullanmaya başlayacak.')) return;
+  const r = await api('POST', '/api/admin/bakim', { acik: false });
+  if (!r || r.error) { toast((r && r.error) || 'Kapatılamadı', 'error'); return; }
+  toast('<i class="ph ph-check"></i> Bakım bitti, uygulama açık');
+  bakimTazele();
 }
 
 // Dosya içindeki boş alan — VACUUM ile geri alınabilecek kısım
