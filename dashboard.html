@@ -610,6 +610,10 @@ input:-webkit-autofill,input:-webkit-autofill:hover,input:-webkit-autofill:focus
 .bk-row .bk-size{margin-left:auto;color:var(--text2);font-variant-numeric:tabular-nums}
 .bk-latest{color:var(--success);font-weight:700}
 /* Disk doluluk göstergesi — dolduğunda yazma tamamen durur */
+.kln-revize-grup{display:flex;align-items:center;gap:7px;flex-wrap:wrap;padding:7px 10px;margin:4px 0;
+  border-radius:var(--radius-sm);background:rgba(239,68,68,0.08);border:1px solid rgba(239,68,68,0.28)}
+.kln-revize-bas{font-size:0.74rem;font-weight:600;color:#f87171;display:flex;align-items:center;gap:5px}
+.kln-btn-revize-sil{border-color:#64748b!important;background:rgba(100,116,139,0.18)!important}
 .hmk-liste{margin:0 0 12px;display:flex;flex-direction:column;gap:3px}
 .hmk-liste:empty{display:none}
 .hmk-satir{display:flex;align-items:center;gap:10px;padding:6px 10px;border-radius:var(--radius-sm);
@@ -12374,11 +12378,14 @@ const KOLON_DURUM = {
   bekliyor:    { etiket: 'Bekliyor',    renk: '#475569' },
   isaretlendi: { etiket: 'İşaretlendi', renk: '#a855f7' },
   delindi:     { etiket: 'Delindi',     renk: '#f59e0b' },
-  hazir:       { etiket: 'Hazır',       renk: '#3b82f6' },
-  betonlandi:  { etiket: 'Betonlandı',  renk: '#10b981' },
+  hazir:       { etiket: 'Hazır',       renk: '#3b82f6',
+                 uzun: 'Kolon montajı · betona hazır' },
+  betonlandi:  { etiket: 'Betonlandı',  renk: '#10b981',
+                 uzun: 'Kolon montajı · betonlandı' },
   tork_tup:    { etiket: 'Tork tüp',    renk: '#22d3ee' },
   panel:       { etiket: 'Panel',       renk: '#84cc16' },
   revize:      { etiket: 'Revize',      renk: '#ef4444' },
+  revize_temizle: { etiket: 'Revize kaydı silindi', renk: '#64748b' },
 };
 const KOLON_SIRA = ['bekliyor', 'isaretlendi', 'delindi', 'hazir', 'betonlandi', 'tork_tup', 'panel', 'revize'];
 
@@ -12880,6 +12887,12 @@ function haritaVeriyeIsle(veri, ids, degisim, gonderilmedi) {
   const set = new Set(ids);
   (veri?.trackerlar || []).forEach(t => (t.kolonlar || []).forEach(k => {
     if (!set.has(k[0])) return;
+    if (degisim.durum === 'revize_temizle') {
+      // Aşama korunur; açık revizedeki kolona sunucu da dokunmuyor
+      if (k[2] !== 'revize') { k[3] = 0; k[4] = ''; }
+      if (gonderilmedi) k[5] = 1;
+      return;
+    }
     if (degisim.durum === 'revize') {
       if (k[2] !== 'revize') k[3] = (k[3] || 0) + 1;
       if (degisim.revize_notu) k[4] = degisim.revize_notu;
@@ -13295,7 +13308,9 @@ function kolonSayilariGuncelle() {
         ${m.kolonmontaji ? `<div class="kln-kar-satir">Kolon Montajı: <b>${sayiTR(m.kolonmontaji.yapilan)}</b> ↔ haritada hazır ve betonlanmış: <b>${sayiTR(T.hazir + betonlanmis)}</b></div>` : ''}
         ${m.torktupmontaji ? `<div class="kln-kar-satir">Tork Tüp Montajı: <b>${sayiTR(m.torktupmontaji.yapilan)}</b> ↔ haritada tork tüp takılmış kolon: <b>${sayiTR(torkTuplu)}</b></div>` : ''}
         ${panelKars ? `<div class="kln-kar-satir">Panel Montajı: <b>${sayiTR(m.panelmontaji.yapilan)}</b> ↔ haritada atılmış panel: <b>${sayiTR(T.panelAdet)}</b></div>` : ''}
-        <div class="kln-kar-not">Şimdilik iki modül bağımsız — buradaki işaretlemeler Montaj sayılarını değiştirmez.</div>
+        <div class="kln-kar-not">${V.montaj_bagli
+          ? '<i class="ph ph-link"></i> Montaj bağlantısı açık — buradaki işaretlemeler Montaj sayılarına işleniyor.'
+          : 'İki modül şu an bağımsız — buradaki işaretlemeler Montaj sayılarını değiştirmez. Yönetim → Saha Haritası\'ndan bağlayabilirsiniz.'}</div>
       </div>
     </div>` : '';
 
@@ -13387,20 +13402,68 @@ function kolonCubukCiz() {
   const n = S.hSec ? S.hSec.size : 0;
   if (!n || !userCan('kolon', 'edit')) { bar.hidden = true; bar.innerHTML = ''; return; }
   bar.hidden = false;
-  const btn = d => `<button class="kln-btn" style="border-color:${KOLON_DURUM[d].renk};background:${KOLON_DURUM[d].renk}2e" onclick="${d === 'revize' ? 'kolonRevize()' : `kolonDurumAta('${d}')`}">${d === 'bekliyor' ? "Bekliyor'a al" : KOLON_DURUM[d].etiket}</button>`;
+  const btn = d => `<button class="kln-btn" style="border-color:${KOLON_DURUM[d].renk};background:${KOLON_DURUM[d].renk}2e" onclick="${d === 'revize' ? 'kolonRevize()' : `kolonDurumAta('${d}')`}" title="${KOLON_DURUM[d].uzun || ''}">${d === 'bekliyor' ? "Bekliyor'a al" : KOLON_DURUM[d].etiket}</button>`;
+
+  // Seçimin revize durumu: açık revizede olanlar ve geçmişte revize görmüş
+  // olanlar farklı işlem ister.
+  const sec = kolonSecimDurumu();
+  const revizeGrup = sec.acikRevize ? `
+      <div class="kln-revize-grup">
+        <span class="kln-revize-bas"><i class="ph ph-arrow-counter-clockwise"></i>
+          ${sayiTR(sec.acikRevize)} kolon revizede · düzeltildiğinde:</span>
+        <button class="kln-btn" style="border-color:${KOLON_DURUM.hazir.renk};background:${KOLON_DURUM.hazir.renk}2e"
+                onclick="kolonDurumAta('hazir')">Kolon montajı · betona hazır</button>
+        <button class="kln-btn" style="border-color:${KOLON_DURUM.betonlandi.renk};background:${KOLON_DURUM.betonlandi.renk}2e"
+                onclick="kolonDurumAta('betonlandi')">Kolon montajı · betonlandı</button>
+      </div>` : '';
+  const temizleBtn = sec.gecmisRevize ? `
+      <button class="kln-btn kln-btn-revize-sil" onclick="kolonRevizeTemizle()"
+              title="Bu kolonların revize geçmişini siler; aşamaları değişmez">
+        <i class="ph ph-eraser"></i> Revize kaydını sil (${sayiTR(sec.gecmisRevize)})</button>` : '';
+
   bar.innerHTML = `
     <span class="kln-bar-n"><b>${sayiTR(n)}</b> kolon seçili</span>
+    ${revizeGrup}
     <div class="kln-bar-btns">
       ${['isaretlendi', 'delindi', 'hazir', 'betonlandi', 'tork_tup', 'panel', 'revize', 'bekliyor'].map(btn).join('')}
+      ${temizleBtn}
       <button class="kln-btn-temiz" onclick="kolonSecimTemizle()" title="Seçimi temizle"><i class="ph ph-x"></i></button>
     </div>`;
+}
+
+// Seçimdeki kolonların revize durumu: kaçı açık revizede, kaçının geçmişinde
+// revize var (ve artık revizede değil — onların kaydı silinebilir).
+function kolonSecimDurumu() {
+  let acikRevize = 0, gecmisRevize = 0;
+  const kmap = S.harita?._ix?.kolonById;
+  (S.hSec || new Set()).forEach(id => {
+    const r = kmap?.get(id);
+    const k = r && r[1];
+    if (!k) return;
+    if (k[2] === 'revize') acikRevize++;
+    else if (k[3]) gecmisRevize++;
+  });
+  return { acikRevize, gecmisRevize };
+}
+
+async function kolonRevizeTemizle() {
+  const sec = kolonSecimDurumu();
+  if (!sec.gecmisRevize) return;
+  if (!confirm(`${sayiTR(sec.gecmisRevize)} kolonun revize kaydı silinecek.\n\n`
+             + 'Kolonların aşaması (betonlandı, panel…) değişmez; yalnızca haritadaki '
+             + 'kırmızı revize işareti ve revize notu kalkar.'
+             + (sec.acikRevize ? `\n\nHâlâ revizede olan ${sayiTR(sec.acikRevize)} kolona dokunulmaz.` : '')
+             + '\n\nDevam edilsin mi?')) return;
+  await kolonDurumAta('revize_temizle');
 }
 
 async function kolonDurumAta(durum, notu) {
   const ids = [...S.hSec];
   if (!ids.length) return;
   const et = KOLON_DURUM[durum].etiket;
-  if (ids.length >= 150 && !confirm(`${sayiTR(ids.length)} kolon "${et}" olarak işaretlenecek. Emin misiniz?`)) return;
+  const temizlik = durum === 'revize_temizle';
+  if (!temizlik && ids.length >= 150
+      && !confirm(`${sayiTR(ids.length)} kolon "${et}" olarak işaretlenecek. Emin misiniz?`)) return;
   const sid = S.site.id;
   const govde = { kolon_ids: ids, durum, zaman: simdiDamgasi() };
   if (durum === 'revize') govde.revize_notu = notu || '';
@@ -13415,7 +13478,14 @@ async function kolonDurumAta(durum, notu) {
   if (S.tab !== 'kolon') return;
   kolonSayilariGuncelle();
   kolonSecimGuncelle();
-  toast(`<i class="ph ph-check"></i> ${sayiTR(ids.length)} kolon → ${et}${res._queued ? ' (cihazda, bağlantı gelince gönderilecek)' : ''}`);
+  const kuyruk = res._queued ? ' (cihazda, bağlantı gelince gönderilecek)' : '';
+  if (temizlik) {
+    const n = res._queued ? ids.length : (res.guncellenen || 0);
+    const atlanan = res.atlanan ? ` · ${sayiTR(res.atlanan)} kolon hâlâ revizede, dokunulmadı` : '';
+    toast(`<i class="ph ph-check"></i> ${sayiTR(n)} kolonun revize kaydı silindi${atlanan}${kuyruk}`);
+    return;
+  }
+  toast(`<i class="ph ph-check"></i> ${sayiTR(ids.length)} kolon → ${et}${kuyruk}`);
 }
 
 function kolonRevize() {

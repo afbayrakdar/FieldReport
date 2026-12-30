@@ -8174,7 +8174,11 @@ HARITA_MONTAJ_KALEMLERI = {'rokdelgisi': 'rokdelgisi', 'rockdelgisi': 'rokdelgis
                            'kolonmontaji': 'kolonmontaji', 'torktupmontaji': 'torktupmontaji',
                            'panelmontaji': 'panelmontaji', 'modulmontaji': 'panelmontaji'}
 HARITA_MAX_AYAK = 60
-HARITA_DURUM_ADI = {'bekliyor': 'Bekliyor', 'isaretlendi': 'İşaretlendi', 'delindi': 'Delindi',
+# Kolon durumu DEĞİL, bir işlem: seçili kolonların revize geçmişini siler.
+# Beton döküldükten sonra "bu kolon bir kere revize görmüştü" kaydının
+# haritada kırmızı nokta olarak durması istenmiyor.
+HARITA_REVIZE_TEMIZLE = 'revize_temizle'
+HARITA_DURUM_ADI = {'revize_temizle': 'Revize kaydı silindi','bekliyor': 'Bekliyor', 'isaretlendi': 'İşaretlendi', 'delindi': 'Delindi',
                     'hazir': 'Hazır', 'betonlandi': 'Betonlandı', 'tork_tup': 'Tork tüp',
                     'panel': 'Panel', 'revize': 'Revize'}
 HARITA_MAX_PANEL = 2000
@@ -8236,6 +8240,7 @@ def get_harita(sid):
     son = conn.execute(
         'SELECT id, durum, kolon_ids, zaman, created_at FROM harita_islemleri '
         'WHERE site_id=? AND geri_alindi=0 ORDER BY id DESC LIMIT 1', (sid,)).fetchone()
+    montaj_bagli = harita_montaj_bagli_mi(conn, sid)
     conn.close()
     son_islem = None
     if son:
@@ -8246,7 +8251,8 @@ def get_harita(sid):
         son_islem = {'id': son['id'], 'durum': son['durum'], 'adet': adet,
                      'zaman': son['zaman'] or son['created_at']}
     return jsonify({'tipler': tipler, 'bolgeler': bolgeler, 'trackerlar': trackerlar,
-                    'bom_kolon': int(bom or 0), 'montaj': montaj, 'son_islem': son_islem})
+                    'bom_kolon': int(bom or 0), 'montaj': montaj, 'son_islem': son_islem,
+                    'montaj_bagli': montaj_bagli})
 
 
 @app.route('/api/sites/<int:sid>/harita', methods=['PUT'])
@@ -8680,7 +8686,7 @@ def set_harita_durum(sid):
     if len(ids) > 10000:
         return jsonify({'error': 'Tek seferde en fazla 10.000 kolon işaretlenebilir'}), 400
     durum = d.get('durum')
-    if durum not in HARITA_DURUMLAR:
+    if durum not in HARITA_DURUMLAR and durum != HARITA_REVIZE_TEMIZLE:
         return jsonify({'error': 'Geçersiz durum'}), 400
     notu = (d.get('revize_notu') or '').strip()[:300]
     zaman = str(d.get('zaman') or '').strip()[:32] or datetime.now().strftime('%Y-%m-%d %H:%M:%S')
@@ -8713,7 +8719,16 @@ def set_harita_durum(sid):
         for i in range(0, len(gecerli), 500):
             parca = gecerli[i:i + 500]
             q = ','.join('?' * len(parca))
-            if durum == 'revize':
+            if durum == HARITA_REVIZE_TEMIZLE:
+                # Aşama korunur; yalnız revize sayacı ve notu sıfırlanır.
+                # Hâlâ AÇIK revizede olan kolona dokunulmaz — oradaki kayıt
+                # yapılacak işi gösteriyor, geçmiş değil.
+                conn.execute(
+                    f"UPDATE harita_kolonlari SET revize_sayisi=0, revize_notu='', "
+                    f"updated_at=?, updated_by=? "
+                    f"WHERE site_id=? AND durum<>'revize' AND id IN ({q})",
+                    (simdi, uid, sid, *parca))
+            elif durum == 'revize':
                 # SET ifadeleri eski satır değerleriyle hesaplanır
                 conn.execute(
                     f"UPDATE harita_kolonlari SET "
@@ -8736,6 +8751,11 @@ def set_harita_durum(sid):
         conn.close()
         return jsonify({'ok': True, 'duplicate': True, 'log_id': var['id'] if var else None})
     conn.close()
+    if durum == HARITA_REVIZE_TEMIZLE:
+        temizlenen = sum(1 for k in mevcut if k['durum'] != 'revize' and (k['revize_sayisi'] or 0))
+        atlanan = sum(1 for k in mevcut if k['durum'] == 'revize')
+        return jsonify({'ok': True, 'guncellenen': temizlenen, 'atlanan': atlanan,
+                        'log_id': log_id})
     return jsonify({'ok': True, 'guncellenen': len(gecerli), 'log_id': log_id})
 
 
