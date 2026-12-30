@@ -610,6 +610,16 @@ input:-webkit-autofill,input:-webkit-autofill:hover,input:-webkit-autofill:focus
 .bk-row .bk-size{margin-left:auto;color:var(--text2);font-variant-numeric:tabular-nums}
 .bk-latest{color:var(--success);font-weight:700}
 /* Disk doluluk göstergesi — dolduğunda yazma tamamen durur */
+.wi-harita-rozet{display:inline-flex;align-items:center;gap:3px;margin-left:5px;padding:1px 7px;
+  border-radius:999px;background:rgba(59,130,246,0.14);border:1px solid rgba(59,130,246,0.3);
+  color:var(--primary);font-size:0.62rem;font-weight:700;vertical-align:middle}
+.task-day-kilit{display:flex;align-items:center;justify-content:center;gap:4px;height:34px;
+  border:1px dashed var(--border);border-radius:var(--radius-sm);color:var(--muted);
+  font-size:0.8rem;font-weight:600;background:var(--surface2)}
+.puan-ayirt{display:inline-block;margin-left:4px;padding:1px 6px;border-radius:999px;
+  background:var(--surface2);border:1px solid var(--border);color:var(--text2);
+  font-size:0.64rem;font-weight:700;letter-spacing:0.02em;vertical-align:middle;
+  font-variant-numeric:tabular-nums}
 .bakim-rozet{display:inline-flex;align-items:center;gap:5px;font-size:0.7rem;font-weight:700;
   letter-spacing:0.06em;color:#f59e0b;background:rgba(245,158,11,0.13);border:1px solid rgba(245,158,11,0.32);
   padding:3px 9px;border-radius:999px}
@@ -1858,10 +1868,29 @@ table.tkv td.tkv-v:hover,table.tkv td.tkv-b:hover{background:rgba(59,130,246,0.1
         yerleştirin, blok ve section dikdörtgenlerini çizin. Saha ekibi kolon durumlarını bu harita üzerinde işaretler.
       </div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
-        <select id="haritaSahaSec" style="width:auto;min-width:180px;max-width:100%" onchange="haritaAdminOzet()"></select>
+        <select id="haritaSahaSec" style="width:auto;min-width:180px;max-width:100%"
+                onchange="haritaAdminOzet();haritaMontajDoldur()"></select>
         <button class="btn-primary btn-sm" onclick="haritaEditorAc()"><i class="ph ph-pencil-simple"></i> Haritayı düzenle</button>
       </div>
       <div id="haritaSahaOzet" style="font-size:0.76rem;color:var(--text2);margin-top:10px"></div>
+
+      <div style="margin-top:16px;padding-top:14px;border-top:1px solid var(--border)">
+        <div style="font-size:0.8rem;font-weight:600;margin-bottom:6px">
+          <i class="ph ph-link"></i> Montaj bağlantısı
+        </div>
+        <div style="font-size:0.75rem;color:var(--muted);margin-bottom:10px;line-height:1.55">
+          Bir sehpanın <b>bütün kolonları betonlandığında</b> seçilen montaj kalemi kendiliğinden 1 artar.
+          Sayım her seferinde haritadan hesaplanır; geri alınan işaretlemeler de otomatik düşer.
+          Bağlı kalem artık elle girilemez.
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+          <select id="haritaMontajSec" style="width:auto;min-width:220px;max-width:100%"></select>
+          <button class="btn-primary btn-sm" onclick="haritaMontajKaydet()">
+            <i class="ph ph-check"></i> Kaydet
+          </button>
+        </div>
+        <div id="haritaMontajDurum" style="font-size:0.76rem;color:var(--text2);margin-top:8px"></div>
+      </div>
     </div>
 
     <div class="form-card" style="margin-top:18px">
@@ -5477,14 +5506,19 @@ function renderTasksTab() {
                   return `
                   <div class="task-item" id="wi_${it.id}" style="display:grid;grid-template-columns:${ROW_GRID};gap:8px;align-items:center">
                     <div class="task-item-name">${it.item_name}
+                      ${it.harita_bagli ? `<span class="wi-harita-rozet" title="Bu kalem haritadan hesaplanıyor: bir sehpanın bütün kolonları betonlanınca 1 artar"><i class="ph ph-map-trifold"></i> harita</span>` : ''}
                       ${(sd.weight_total > 0) ? `<span class="wi-pur-rozet" title="Pursantaj: bu kalemin bölüm ilerlemesine etkisi">%${fmt(it.weight || 0, (it.weight % 1 ? 1 : 0))}</span>` : ''}
                       ${!isMobile ? `<span style="font-size:0.62rem;color:var(--muted);margin-left:3px">[${unit}]</span>` : ''}
                     </div>
+                    ${it.harita_bagli ? `
+                    <div class="task-day-kilit" title="Haritadan hesaplanıyor — elle giriş yapılmaz">
+                      <i class="ph ph-lock-simple"></i>${dayQty ? ' ' + fmt(dayQty, 0) : ''}
+                    </div>` : `
                     <input class="task-day-input ${bekleyenMap[it.id] ? 'bekliyor' : ''}"
                            type="number" min="0" step="0.5" placeholder="0"
                            data-wid="${it.id}" value="${dayQty}" data-loaded="${dayQty}"
                            style="width:100%;text-align:center"
-                           title="${bekleyenMap[it.id] ? 'Gönderilmeyi bekliyor' : dayColLabel + ' yapılan'}">
+                           title="${bekleyenMap[it.id] ? 'Gönderilmeyi bekliyor' : dayColLabel + ' yapılan'}">`}
                     <div style="text-align:center;font-weight:700;color:var(--primary);font-size:0.9rem;padding:5px 0">${fmt(actual,0)}</div>
                     ${!isMobile ? `
                       <input class="task-pct-input" style="width:100%;text-align:center" type="number"
@@ -5725,7 +5759,10 @@ function tkvCiz() {
   araclar += `<label class="tkv-sec"><input type="checkbox" ${t.bosGizle ? 'checked' : ''}
       onchange="tkvSecenek('bosGizle', this.checked)"> Boş günleri gizle</label>
     <label class="tkv-sec"><input type="checkbox" ${t.tumKalem ? 'checked' : ''}
-      onchange="tkvSecenek('tumKalem', this.checked)"> Girişi olmayan kalemler</label>`;
+      onchange="tkvSecenek('tumKalem', this.checked)"> Girişi olmayan kalemler</label>
+    <button class="btn-ghost btn-sm" onclick="tkvExcel(this)"
+            title="Ekrandaki aralığı ve seçenekleri Excel'e aktarır">
+      <i class="ph ph-microsoft-excel-logo"></i> Excel'e aktar</button>`;
   const ac = document.getElementById('tkvAraclar');
   if (ac) ac.innerHTML = araclar;
 
@@ -5786,6 +5823,41 @@ function tkvCiz() {
     </div>
     <div class="tkv-ipucu">${fmtDate(veri.from)} – ${fmtDate(veri.to)} · ${sayiTR(gunler.length)} gün · ${kalemler.length} kalem ·
       bir hücreye dokunarak o günün giriş ekranına gidebilirsiniz. Kalemlerin birimleri farklı olduğu için gün toplamı gösterilmez.</div>`;
+}
+
+// Takvimi Excel'e aktar — ekranda ne görünüyorsa o aralık ve seçeneklerle
+async function tkvExcel(btn) {
+  const veri = S._tkvVeri;
+  if (!veri || !veri.from) { toast('Önce takvimi görüntüleyin', 'error'); return; }
+  const t = tkvDurum();
+  const eski = btn.innerHTML;
+  btn.disabled = true; btn.innerHTML = '<i class="ph ph-spinner"></i> Hazırlanıyor…';
+  try {
+    const q = new URLSearchParams({
+      from: veri.from, to: veri.to,
+      bos_gizle: t.bosGizle ? '1' : '0',
+      tum_kalem: t.tumKalem ? '1' : '0',
+    });
+    const r = await fetch(`${API}/api/sites/${S.site.id}/production/calendar/export?${q}`);
+    if (!r.ok) {
+      let msg = `HTTP ${r.status}`;
+      try { msg = (await r.json()).error || msg; } catch (e) {}
+      toast(msg, 'error');
+      return;
+    }
+    const blob = await r.blob();
+    const ad = (r.headers.get('content-disposition') || '').match(/filename\*?=(?:UTF-8'')?"?([^";]+)/);
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = ad ? decodeURIComponent(ad[1]) : `montaj_takvim_${veri.from}_${veri.to}.xlsx`;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+    toast('<i class="ph ph-check"></i> Excel indirildi');
+  } catch (e) {
+    toast('İndirilemedi: ' + e.message, 'error');
+  } finally {
+    btn.disabled = false; btn.innerHTML = eski;
+  }
 }
 
 async function tkvGune(tarih) {
@@ -6418,6 +6490,20 @@ function puanGun(n) {
 function puanStatusLabel(v) {
   return (PUAN_STATUS_OPTS.find(o => o.val === v) || PUAN_STATUS_OPTS[0]).label;
 }
+// Aynı isimli iki personel ekranda ayırt edilemiyordu (Excel'de TC vardı).
+// Ad yalnızca listede TEKRAR EDİYORSA yanına TC'nin son 4 hanesi yazılır;
+// tek kişiyse görünüm değişmez. TC girilmemişse kayıt numarası kullanılır.
+function puanAdHtml(p, liste) {
+  const ad = (p.full_name || '').trim();
+  const anahtar = ad.toLocaleLowerCase('tr');
+  const ayni = (liste || []).filter(x => (x.full_name || '').trim().toLocaleLowerCase('tr') === anahtar);
+  if (!ad || ayni.length < 2) return escHtml(ad);
+  const tc = String(p.tc_no || '').replace(/\D/g, '');
+  const ek = tc.length >= 4 ? '…' + tc.slice(-4) : '#' + p.id;
+  return `${escHtml(ad)} <span class="puan-ayirt" title="${tc.length >= 4
+    ? 'Aynı isimli başka personel var — TC son 4 hane' : 'Aynı isimli başka personel var — kayıt no'}">${escHtml(ek)}</span>`;
+}
+
 function puanStatusColor(v) {
   return (PUAN_STATUS_OPTS.find(o => o.val === v) || PUAN_STATUS_OPTS[0]).color;
 }
@@ -6455,7 +6541,7 @@ async function renderPuanDetailTable() {
         <tbody>
           ${persons.map(p => p.exited ? `
             <tr class="puan-row-exited">
-              <td style="font-weight:600">${p.full_name}</td>
+              <td style="font-weight:600">${puanAdHtml(p, persons)}</td>
               <td style="color:var(--text2)">${p.entity_type === 'sub' ? subName(p.entity_id) : 'Kendi Bünyemiz'}</td>
               <td style="color:var(--text2)">${p.category_name || p.role || '—'}</td>
               <td class="puan-exit-cell">
@@ -6471,7 +6557,7 @@ async function renderPuanDetailTable() {
             </tr>
           ` : `
             <tr>
-              <td style="font-weight:600">${p.full_name}</td>
+              <td style="font-weight:600">${puanAdHtml(p, persons)}</td>
               <td style="color:var(--text2)">${p.entity_type === 'sub' ? subName(p.entity_id) : 'Kendi Bünyemiz'}</td>
               <td style="color:var(--text2)">${p.category_name || p.role || '—'}</td>
               <td>
@@ -6855,7 +6941,7 @@ async function loadAndRenderPuanMonthly() {
             <tr>
               <td class="puan-mn-name" style="font-weight:600">
                 <a href="javascript:void(0)" onclick="showPuanPersonCard(${p.id})"
-                   style="color:var(--primary);text-decoration:none;cursor:pointer">${p.full_name}</a>
+                   style="color:var(--primary);text-decoration:none;cursor:pointer">${puanAdHtml(p, persons)}</a>
                 ${lv ? `<div style="font-size:0.62rem;color:#f87171;font-weight:600">Çıkış: ${fmtDate(lv)}</div>` : ''}
               </td>
               <td class="puan-mn-firm" style="color:var(--text2);font-size:0.75rem">${p.entity_name || '—'}</td>
@@ -13362,6 +13448,7 @@ function haritaAdminDoldur() {
   sel.innerHTML = (S.sites || []).map(x => `<option value="${x.id}">${escHtml(x.name)}</option>`).join('');
   if (once && (S.sites || []).some(x => String(x.id) === once)) sel.value = once;
   haritaAdminOzet();
+  haritaMontajDoldur();
 }
 
 async function haritaAdminOzet() {
@@ -13376,6 +13463,43 @@ async function haritaAdminOzet() {
   el.innerHTML = V.trackerlar.length
     ? `${V.tipler.length} tip · ${sayiTR(V.trackerlar.length)} tracker · <b>${sayiTR(kolon)}</b> kolon · ${V.bolgeler.length} bölge${V.bom_kolon ? ` · BOM ${sayiTR(V.bom_kolon)} kolon` : ''}`
     : `Henüz harita çizilmedi.${V.bom_kolon ? ` BOM'a göre ${sayiTR(V.bom_kolon)} kolon var.` : ''}`;
+}
+
+// ── HARİTA → MONTAJ BAĞI ─────────────────────────────────────────────
+async function haritaMontajDoldur() {
+  const sel = document.getElementById('haritaMontajSec');
+  const sahaSel = document.getElementById('haritaSahaSec');
+  const el = document.getElementById('haritaMontajDurum');
+  if (!sel || !sahaSel || !sahaSel.value) return;
+  const sid = sahaSel.value;
+  sel.innerHTML = '<option value="">Yükleniyor…</option>';
+  const r = await api('GET', `/api/sites/${sid}/harita/montaj-bagi`);
+  if (sahaSel.value !== sid) return;
+  if (!r || r.error) { sel.innerHTML = '<option value="">—</option>'; el.textContent = ''; return; }
+  const bolumAdi = { insaat: 'İnşaat', elektrik: 'Elektrik', mekanik: 'Mekanik' };
+  sel.innerHTML = '<option value="">Bağlı değil</option>' + (r.kalemler || []).map(k =>
+    `<option value="${k.id}">${escHtml(k.item_name)}${bolumAdi[k.section_id]
+      ? ' · ' + bolumAdi[k.section_id] : ''}</option>`).join('');
+  sel.value = r.work_item_id ? String(r.work_item_id) : '';
+  el.innerHTML = `Haritada şu an <b>${sayiTR(r.tamam_sehpa || 0)}</b> sehpanın bütün kolonları betonlanmış`
+    + (r.gun_sayisi ? ` (${r.gun_sayisi} güne yayılı).` : '.')
+    + (r.work_item_id ? '' : ' Kalem seçerseniz bu sayı montaja işlenir.');
+}
+
+async function haritaMontajKaydet() {
+  const sid = document.getElementById('haritaSahaSec')?.value;
+  const wid = document.getElementById('haritaMontajSec')?.value || '';
+  if (!sid) return;
+  let r = await api('POST', `/api/sites/${sid}/harita/montaj-bagi`, { work_item_id: wid ? Number(wid) : 0 });
+  if (r && r.onay_gerekli) {
+    if (!confirm(`${r.error}\n\nDevam edilsin mi?`)) return;
+    r = await api('POST', `/api/sites/${sid}/harita/montaj-bagi`,
+                  { work_item_id: Number(wid), onayli: true });
+  }
+  if (!r || r.error) { toast((r && r.error) || 'Kaydedilemedi', 'error'); return; }
+  toast(wid ? `<i class="ph ph-check"></i> Bağlandı · ${sayiTR(r.toplam || 0)} tam sehpa işlendi`
+            : '<i class="ph ph-check"></i> Bağ kaldırıldı');
+  haritaMontajDoldur();
 }
 
 async function haritaEditorAc(sid) {
@@ -14979,10 +15103,17 @@ async function uploadBOM() {
   if (res.ok) {
     const cats = res.categories || {};
     const catStr = Object.entries(cats).map(([k,v]) => `${k}: ${v}`).join(' · ');
-    el.innerHTML = `<i class="ph ph-check"></i> <strong>${res.count} malzeme</strong> yüklendi<br><span style="font-size:0.72rem;opacity:0.7">${catStr}</span>`;
+    const ayrinti = [];
+    if (res.guncellenen) ayrinti.push(`${res.guncellenen} kalem güncellendi`);
+    if (res.eklenen)     ayrinti.push(`${res.eklenen} yeni kalem`);
+    if (res.silinen)     ayrinti.push(`${res.silinen} kalem silindi`);
+    if (res.korunan)     ayrinti.push(`${res.korunan} kalem korundu (sevkiyatı var)`);
+    el.innerHTML = `<i class="ph ph-check"></i> <strong>${res.count} malzeme</strong> yüklendi`
+      + (ayrinti.length ? `<br><span style="font-size:0.72rem">${ayrinti.join(' · ')}</span>` : '')
+      + `<br><span style="font-size:0.72rem;opacity:0.7">${catStr}</span>`;
     el.style.color = 'var(--success)';
     S.sites = await api('GET', '/api/sites');
-    toast(`BOM yüklendi — ${res.count} kalem`);
+    toast(`BOM yüklendi — ${res.count} kalem` + (res.korunan ? ` · ${res.korunan} kalem sevkiyatı olduğu için korundu` : ''));
   } else {
     el.innerHTML = '<i class="ph ph-x-circle"></i> Hata: ' + res.error;
     el.style.color = 'var(--danger)';

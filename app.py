@@ -2,6 +2,31 @@ from flask import Flask, jsonify, request, send_file, session, g
 from flask_cors import CORS
 import sqlite3, os, io, json, re, secrets, threading, time, glob
 from datetime import datetime, timedelta
+
+# ─── SAAT DİLİMİ ───────────────────────────────────────────────────────
+# Sunucu (Railway konteyneri) UTC çalışıyor. Türkiye saatiyle 00:00–03:00
+# arasında sahadan girilen kayıt "bugün" yerine bir ÖNCEKİ güne yazılıyordu.
+# Hem datetime.now() hem SQLite'ın datetime('now','localtime') ifadesi
+# TZ ortam değişkenini okur; süreç açılırken bir kez ayarlanır.
+#
+# Önce gerçek saat dilimi denenir (zoneinfo dosyaları varsa). Konteynerde
+# /usr/share/zoneinfo bulunmayabiliyor; o zaman sabit UTC+3 devreye girer
+# (Türkiye 2016'dan beri yaz saati uygulamıyor, kalıcı olarak UTC+3).
+def _saat_dilimi_kur():
+    if not hasattr(time, 'tzset'):          # Windows: geliştirme makinesi
+        return os.environ.get('TZ', '')
+    istenen = os.environ.get('TZ') or 'Europe/Istanbul'
+    for aday in (istenen, 'TRT-3'):
+        os.environ['TZ'] = aday
+        time.tzset()
+        # datetime.utcnow() 3.12'den beri önerilmiyor; epoch farkı aynı sonucu verir
+        fark = (datetime.now() - datetime(1970, 1, 1)).total_seconds() - time.time()
+        if abs(fark - 3 * 3600) < 90:       # UTC+3 tutturulduysa tamam
+            return aday
+    return os.environ.get('TZ', '')
+
+
+SAAT_DILIMI = _saat_dilimi_kur()
 from functools import wraps
 from werkzeug.security import generate_password_hash, check_password_hash
 from fpdf import FPDF
@@ -1117,6 +1142,15 @@ def migrate_db():
                 FOREIGN KEY (tracker_id) REFERENCES harita_trackerlari(id) ON DELETE CASCADE
             )""")
         conn.execute("CREATE INDEX IF NOT EXISTS ix_harita_kolonlari_tracker ON harita_kolonlari(site_id, tracker_id)")
+    if 'harita_montaj_bagi' not in tables:
+        conn.execute("""
+            CREATE TABLE harita_montaj_bagi (
+                site_id      INTEGER PRIMARY KEY,
+                work_item_id INTEGER NOT NULL,
+                created_at   TEXT DEFAULT (datetime('now','localtime')),
+                FOREIGN KEY (site_id) REFERENCES sites(id) ON DELETE CASCADE,
+                FOREIGN KEY (work_item_id) REFERENCES work_items(id) ON DELETE CASCADE
+            )""")
     if 'harita_islemleri' not in tables:
         conn.execute("""
             CREATE TABLE harita_islemleri (
@@ -2970,7 +3004,8 @@ def health():
         conn = get_db()
         conn.execute('SELECT 1')
         conn.close()
-        return jsonify({'ok': True, 'db_path': DB_PATH}), 200
+        return jsonify({'ok': True, 'db_path': DB_PATH, 'tz': SAAT_DILIMI,
+                        'saat': datetime.now().strftime('%Y-%m-%d %H:%M')}), 200
     except Exception as e:
         return jsonify({'ok': False, 'error': str(e)}), 500
 
@@ -3069,6 +3104,37 @@ def user_sites(row):
 def user_site_allowed(row, sid):
     s = user_sites(row)
     return s == 'all' or sid in s
+
+
+def sayi(deger, varsayilan=0):
+    """İstek gövdesinden gelen değeri tam sayıya çevirir.
+
+    Arayüz boş bir seçimi `null` olarak gönderiyor; `d.get('x', 0)` bu
+    durumda 0 değil None döndüğü için int(None) patlıyordu (27 Ara 2026,
+    makine kartı güncellemesi 500 veriyordu).
+    """
+    try:
+        if deger is None or deger == '':
+            return varsayilan
+        return int(float(deger))
+    except (TypeError, ValueError):
+        return varsayilan
+
+
+def ondalik(deger, varsayilan=0.0):
+    """Aynısının ondalıklı hâli."""
+    try:
+        if deger is None or deger == '':
+            return varsayilan
+        return float(deger)
+    except (TypeError, ValueError):
+        return varsayilan
+
+
+def metin(d, anahtar, varsayilan=''):
+    """Gövdedeki metin alanı — eksik ya da null olsa da patlamaz."""
+    v = d.get(anahtar, varsayilan)
+    return (v if isinstance(v, str) else ('' if v is None else str(v))).strip()
 
 
 # Giriş yapılmadan da erişilebilir yollar. sw.js ve manifest burada olmalı:
@@ -3423,6 +3489,7 @@ def get_work_items(sid):
     ).fetchall()
     srow = conn.execute('SELECT system_type FROM sites WHERE id=?', (sid,)).fetchone()
     stype = ((srow['system_type'] if srow else '') or 'fixed').lower()
+    harita_wid = harita_montaj_item(conn, sid)
     panel_total = None
     if stype == 'tracker':
         prow = conn.execute('SELECT total_panel_count FROM site_parameters WHERE site_id=?', (sid,)).fetchone()
@@ -3446,6 +3513,8 @@ def get_work_items(sid):
                     it['shipped'] = montaj_shipped(conn2, sid, it['item_name'], bom_cache)
             else:
                 it['shipped'] = None
+            # Haritaya bağlı kalem elle girilmez; arayüz bunu kilitler
+            it['harita_bagli'] = 1 if (harita_wid and it['id'] == harita_wid) else 0
         result[sec['id']] = {**sec, 'items': items, 'progress': 0.0,
                              'weight_total': round(sum(i.get('weight') or 0 for i in items), 2)}
     yuzde, overall = montaj_ilerleme(sid, conn)
@@ -3455,6 +3524,7 @@ def get_work_items(sid):
         veri['weight'] = bolum_w.get(sec_id)
     conn.close()
     return jsonify({'sections': result, 'overall': overall,
+                    'harita_work_item_id': harita_wid,
                     'section_order': [s['id'] for s in WORK_SECTIONS]})
 
 @app.route('/api/sites/<int:sid>/work-items', methods=['POST'])
@@ -3723,6 +3793,63 @@ def get_bom(sid):
     conn.close()
     return jsonify(result)
 
+def bom_sade(deger):
+    return re.sub(r'\s+', ' ', str(deger or '')).strip().lower()
+
+
+class BomEslestirici:
+    """Yeni BOM satırlarını mevcut satırlarla eşler.
+
+    Parça kodu tek başına yetmiyor (aynı sahada 'CIVATA' on kez geçebiliyor),
+    ad da yetmiyor. Üstelik aynı BOM farklı dosya biçimlerinde yüklenince
+    kod kimi zaman hiç gelmiyor. Bu yüzden kademeli bakılır:
+    (1) kod+ad, (2) yalnız ad, (3) yalnız kod. Eşleşen satırın id'si korunur,
+    böylece ona bağlı sevkiyatlar ve depo kayıtları yaşamaya devam eder.
+    """
+
+    def __init__(self, satirlar):
+        self.tam, self.ad, self.kod, self.kullanilan = {}, {}, {}, set()
+        self.hepsi = []
+        for r in satirlar:
+            bid, kod, adi = r['id'], bom_sade(r['part_code']), bom_sade(r['material_name'])
+            self.hepsi.append(bid)
+            self.tam.setdefault((kod, adi), []).append(bid)
+            if adi:
+                self.ad.setdefault(adi, []).append(bid)
+            if kod:
+                self.kod.setdefault(kod, []).append(bid)
+
+    def _ilk_bos(self, dizin, anahtar):
+        for bid in dizin.get(anahtar, ()):
+            if bid not in self.kullanilan:
+                self.kullanilan.add(bid)
+                return bid
+        return None
+
+    def esle(self, part_code, material_name):
+        kod, adi = bom_sade(part_code), bom_sade(material_name)
+        return (self._ilk_bos(self.tam, (kod, adi))
+                or (adi and self._ilk_bos(self.ad, adi))
+                or (kod and self._ilk_bos(self.kod, kod))
+                or None)
+
+    def artanlar(self):
+        return [b for b in self.hepsi if b not in self.kullanilan]
+
+
+def bom_bagli_satirlar(conn, sid):
+    """Silinmesi veri kaybına yol açacak BOM satırları (sevkiyat / depo bağı)."""
+    bagli = {r[0] for r in conn.execute(
+        'SELECT DISTINCT bom_item_id FROM shipments WHERE site_id=?', (sid,)) if r[0]}
+    try:
+        bagli |= {r[0] for r in conn.execute(
+            'SELECT DISTINCT bom_item_id FROM depo_items WHERE site_id=? AND bom_item_id IS NOT NULL',
+            (sid,)) if r[0]}
+    except sqlite3.OperationalError:
+        pass
+    return bagli
+
+
 @app.route('/api/sites/<int:sid>/bom/upload', methods=['POST'])
 def upload_bom(sid):
     if 'file' not in request.files:
@@ -3757,17 +3884,50 @@ def upload_bom(sid):
                         'planned_qty':   float(row[2]) if row[2] else 0
                     })
 
+        if not items:
+            return jsonify({'error': 'Dosyadan hiç kalem okunamadı. Mevcut BOM korundu.'}), 400
+
+        # ── BOM satırları SİLİNİP yeniden yazılmıyor ───────────────────
+        # Eskiden 'DELETE FROM bom_items' yapılıyordu; sevkiyatlar bom_item_id
+        # üzerinden zincirleme siliniyor ve irsaliye geçmişi yok oluyordu.
+        # Artık satırlar parça kodu + ad ile eşleştirilip GÜNCELLENİYOR,
+        # böylece id'ler (dolayısıyla sevkiyat ve depo bağları) korunuyor.
         conn = get_db()
-        conn.execute('DELETE FROM bom_items WHERE site_id=?', (sid,))
+        eslestirici = BomEslestirici(conn.execute(
+            'SELECT id, part_code, material_name FROM bom_items WHERE site_id=? ORDER BY id', (sid,)))
+
+        eklenen = guncellenen = 0
         for item in items:
-            conn.execute(
-                '''INSERT INTO bom_items
-                   (site_id, part_code, category, material_name, unit, planned_qty, planned_ton)
-                   VALUES (?,?,?,?,?,?,?)''',
-                (sid, item.get('part_code', ''), item.get('category', ''),
-                 item['material_name'], item.get('unit', 'adet'),
-                 item.get('planned_qty', 0), item.get('planned_ton', 0) or 0)
-            )
+            bid = eslestirici.esle(item.get('part_code', ''), item['material_name'])
+            if bid:
+                conn.execute(
+                    '''UPDATE bom_items SET part_code=?, category=?, material_name=?,
+                         unit=?, planned_qty=?, planned_ton=? WHERE id=? AND site_id=?''',
+                    (item.get('part_code', ''), item.get('category', ''),
+                     item['material_name'], item.get('unit', 'adet'),
+                     item.get('planned_qty', 0), item.get('planned_ton', 0) or 0, bid, sid))
+                guncellenen += 1
+            else:
+                conn.execute(
+                    '''INSERT INTO bom_items
+                       (site_id, part_code, category, material_name, unit, planned_qty, planned_ton)
+                       VALUES (?,?,?,?,?,?,?)''',
+                    (sid, item.get('part_code', ''), item.get('category', ''),
+                     item['material_name'], item.get('unit', 'adet'),
+                     item.get('planned_qty', 0), item.get('planned_ton', 0) or 0))
+                eklenen += 1
+
+        # Yeni dosyada olmayan satırlar: sevkiyatı/depo bağı olan KALIR,
+        # dokunulmamış olanlar silinir.
+        artan = eslestirici.artanlar()
+        bagli = bom_bagli_satirlar(conn, sid) if artan else set()
+        silinen, korunan = 0, 0
+        for bid in artan:
+            if bid in bagli:
+                korunan += 1
+                continue
+            conn.execute('DELETE FROM bom_items WHERE id=? AND site_id=?', (bid, sid))
+            silinen += 1
         conn.commit()
         conn.close()
 
@@ -3777,7 +3937,9 @@ def upload_bom(sid):
             c = item.get('category') or 'Genel'
             cats[c] = cats.get(c, 0) + 1
 
-        return jsonify({'ok': True, 'count': len(items), 'categories': cats})
+        return jsonify({'ok': True, 'count': len(items), 'categories': cats,
+                        'eklenen': eklenen, 'guncellenen': guncellenen,
+                        'silinen': silinen, 'korunan': korunan})
     except Exception as e:
         import traceback
         return jsonify({'error': str(e), 'detail': traceback.format_exc()}), 500
@@ -5211,8 +5373,9 @@ def get_puantaj_persons(sid):
 @app.route('/api/sites/<int:sid>/puantaj/persons', methods=['POST'])
 def add_puantaj_person(sid):
     d = request.json or {}
-    if not d.get('full_name', '').strip():
-        return jsonify({'error': 'full_name required'}), 400
+    ad = metin(d, 'full_name')
+    if not ad:
+        return jsonify({'error': 'Personelin adı boş olamaz'}), 400
     conn = get_db()
     c = conn.cursor()
     c.execute(
@@ -5222,16 +5385,16 @@ def add_puantaj_person(sid):
            VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)''',
         (sid,
          d.get('entity_type', 'own'),
-         int(d.get('entity_id', 0)),
+         sayi(d.get('entity_id')),
          d.get('category_id') or None,
-         d['full_name'].strip(),
-         d.get('tc_no', '').strip(),
-         d.get('hire_date', ''),
-         d.get('leave_date', ''),
-         d.get('role', '').strip(),
-         d.get('iban', '').strip(),
-         d.get('phone', '').strip(),
-         float(d.get('monthly_salary', 0) or 0),
+         ad,
+         metin(d, 'tc_no'),
+         metin(d, 'hire_date'),
+         metin(d, 'leave_date'),
+         metin(d, 'role'),
+         metin(d, 'iban'),
+         metin(d, 'phone'),
+         ondalik(d.get('monthly_salary')),
          d.get('currency', 'TRY'),
          d.get('salary_type') if d.get('salary_type') in ('aylik', 'haftalik', 'gunluk', 'saatlik') else '')
     )
@@ -5251,16 +5414,16 @@ def update_puantaj_person(sid, pid):
              monthly_salary=?, currency=?, salary_type=?
            WHERE id=? AND site_id=?''',
         (d.get('entity_type', 'own'),
-         int(d.get('entity_id', 0)),
+         sayi(d.get('entity_id')),
          d.get('category_id') or None,
-         d.get('full_name', '').strip(),
-         d.get('tc_no', '').strip(),
-         d.get('hire_date', ''),
-         d.get('leave_date', ''),
-         d.get('role', '').strip(),
-         d.get('iban', '').strip(),
-         d.get('phone', '').strip(),
-         float(d.get('monthly_salary', 0) or 0),
+         metin(d, 'full_name'),
+         metin(d, 'tc_no'),
+         metin(d, 'hire_date'),
+         metin(d, 'leave_date'),
+         metin(d, 'role'),
+         metin(d, 'iban'),
+         metin(d, 'phone'),
+         ondalik(d.get('monthly_salary')),
          d.get('currency', 'TRY'),
          d.get('salary_type') if d.get('salary_type') in ('aylik', 'haftalik', 'gunluk', 'saatlik') else '',
          pid, sid)
@@ -6068,11 +6231,14 @@ def get_muhasebe_monthly(sid):
 
 @app.route('/api/sites/<int:sid>/muhasebe/entries', methods=['POST'])
 def add_muhasebe_entry(sid):
-    d    = request.json or {}
+    d = request.json or {}
+    kategori = sayi(d.get('category_id'))
+    if not kategori:
+        return jsonify({'error': 'Gider kalemi için kategori seçmelisiniz'}), 400
     conn = get_db()
     conn.execute(
         'INSERT INTO muhasebe_entries (site_id, date, category_id, description, amount) VALUES (?,?,?,?,?)',
-        (sid, d.get('date'), int(d['category_id']), d.get('description', ''), float(d.get('amount', 0)))
+        (sid, d.get('date'), kategori, metin(d, 'description'), ondalik(d.get('amount')))
     )
     conn.commit()
     conn.close()
@@ -6099,9 +6265,13 @@ def get_makine_categories(sid):
 def add_makine_category(sid):
     d    = request.json or {}
     conn = get_db()
+    ad = metin(d, 'name')
+    if not ad:
+        conn.close()
+        return jsonify({'error': 'Kategori adı boş olamaz'}), 400
     max_o = conn.execute('SELECT COALESCE(MAX(sort_order),0) FROM makine_categories WHERE site_id=?', (sid,)).fetchone()[0]
     conn.execute('INSERT INTO makine_categories (site_id, name, sort_order) VALUES (?,?,?)',
-                 (sid, d['name'], max_o + 1))
+                 (sid, ad, max_o + 1))
     conn.commit()
     conn.close()
     return jsonify({'ok': True})
@@ -6160,13 +6330,16 @@ def get_makine(sid):
 
 @app.route('/api/sites/<int:sid>/makine/entries', methods=['POST'])
 def add_makine_entry(sid):
-    d    = request.json or {}
-    conn = get_db()
+    d = request.json or {}
+    kategori = sayi(d.get('category_id'))
+    if not kategori:
+        return jsonify({'error': 'Makine kaydı için kategori seçmelisiniz'}), 400
     saat = d.get('saat')
-    saat = float(saat) if saat not in (None, '', 0, '0') else None
+    saat = ondalik(saat) if saat not in (None, '', 0, '0') else None
+    conn = get_db()
     conn.execute(
         'INSERT INTO makine_entries (site_id, date, category_id, adet, saat, notes) VALUES (?,?,?,?,?,?)',
-        (sid, d.get('date'), int(d['category_id']), int(d.get('adet', 1)), saat, d.get('notes', ''))
+        (sid, d.get('date'), kategori, sayi(d.get('adet'), 1), saat, metin(d, 'notes'))
     )
     conn.commit()
     conn.close()
@@ -6217,8 +6390,9 @@ def get_makine_assets(sid):
 @app.route('/api/sites/<int:sid>/makine/assets', methods=['POST'])
 def add_makine_asset(sid):
     d = request.json or {}
-    if not d.get('name', '').strip():
-        return jsonify({'error': 'name required'}), 400
+    makine_adi = metin(d, 'name')
+    if not makine_adi:
+        return jsonify({'error': 'Makinenin adı boş olamaz'}), 400
     conn = get_db()
     c = conn.cursor()
     c.execute(
@@ -6228,12 +6402,12 @@ def add_makine_asset(sid):
            VALUES (?,?,?,?,?,?,?,?,?,?,?)''',
         (sid,
          d.get('entity_type', 'own'),
-         int(d.get('entity_id', 0)),
+         sayi(d.get('entity_id')),
          d.get('category_id') or None,
-         d['name'].strip(),
-         d.get('model', '').strip(),
-         d.get('plate', '').strip().upper(),
-         d.get('operator_name', '').strip(),
+         makine_adi,
+         metin(d, 'model'),
+         metin(d, 'plate').upper(),
+         metin(d, 'operator_name'),
          d.get('fuel_unit', 'L'),
          d.get('arrival_date', ''),
          d.get('departure_date', ''))
@@ -6253,12 +6427,12 @@ def update_makine_asset(sid, aid):
              plate=?, operator_name=?, fuel_unit=?, arrival_date=?, departure_date=?
            WHERE id=? AND site_id=?''',
         (d.get('entity_type', 'own'),
-         int(d.get('entity_id', 0)),
+         sayi(d.get('entity_id')),
          d.get('category_id') or None,
-         d.get('name', '').strip(),
-         d.get('model', '').strip(),
-         d.get('plate', '').strip().upper(),
-         d.get('operator_name', '').strip(),
+         metin(d, 'name'),
+         metin(d, 'model'),
+         metin(d, 'plate').upper(),
+         metin(d, 'operator_name'),
          d.get('fuel_unit', 'L'),
          d.get('arrival_date', ''),
          d.get('departure_date', ''),
@@ -7115,6 +7289,174 @@ def get_production_calendar(sid):
     return jsonify({'from': bas, 'to': bit, 'ilk': ilk, 'son': son,
                     'items': kalemler, 'veri': veri, 'toplam': toplam,
                     'gunler': sorted(gunler)})
+
+
+@app.route('/api/sites/<int:sid>/production/calendar/export', methods=['GET'])
+def export_production_calendar(sid):
+    """Günlük montaj takvimi — kalem × gün tablosu (Excel).
+
+    Ekrandaki tablonun aynısı: satırlar iş kalemi, sütunlar gün. Kalemlerin
+    birimleri farklı olduğu için GÜN TOPLAMI yazılmaz; yalnız kalem bazında
+    satır toplamı verilir.
+    """
+    from openpyxl.styles import Font, PatternFill, Alignment, Border, Side
+    from openpyxl.utils import get_column_letter
+
+    def tarih(deger, yedek):
+        d = (deger or '').strip()
+        return d if re.fullmatch(r'\d{4}-\d{2}-\d{2}', d) else yedek
+
+    def gun_fmt(t):
+        try:
+            return datetime.strptime(t, '%Y-%m-%d').strftime('%d.%m.%Y')
+        except ValueError:
+            return t
+
+    conn = get_db()
+    sinir = conn.execute('SELECT MIN(date) a, MAX(date) b FROM production_log WHERE site_id=?',
+                         (sid,)).fetchone()
+    ilk, son = (sinir['a'], sinir['b']) if sinir else (None, None)
+    bugun = datetime.now().strftime('%Y-%m-%d')
+    bas = tarih(request.args.get('from'), ilk or bugun)
+    bit = tarih(request.args.get('to'), son or bugun)
+    if bas > bit:
+        bas, bit = bit, bas
+    bos_gizle = request.args.get('bos_gizle') == '1'
+    tum_kalem = request.args.get('tum_kalem') == '1'
+
+    saha = conn.execute('SELECT name FROM sites WHERE id=?', (sid,)).fetchone()
+    kalemler = [dict(r) for r in conn.execute(
+        "SELECT id, section_id, item_name, item_type, planned_qty, actual_qty "
+        "FROM work_items WHERE site_id=? AND item_type != 'checkbox' "
+        "ORDER BY section_id, sort_order, id", (sid,))]
+    satirlar = conn.execute(
+        'SELECT work_item_id, date, SUM(quantity) q FROM production_log '
+        'WHERE site_id=? AND date BETWEEN ? AND ? GROUP BY work_item_id, date',
+        (sid, bas, bit)).fetchall()
+    conn.close()
+
+    veri, toplam, dolu_gunler = {}, {}, set()
+    for r in satirlar:
+        q = r['q'] or 0
+        if not q:
+            continue
+        veri.setdefault(r['work_item_id'], {})[r['date']] = round(q, 3)
+        toplam[r['work_item_id']] = round(toplam.get(r['work_item_id'], 0) + q, 3)
+        dolu_gunler.add(r['date'])
+
+    if bos_gizle:
+        gunler = sorted(dolu_gunler)
+    else:
+        gunler, g = [], datetime.strptime(bas, '%Y-%m-%d')
+        bitis = datetime.strptime(bit, '%Y-%m-%d')
+        while g <= bitis and len(gunler) < 1000:
+            gunler.append(g.strftime('%Y-%m-%d'))
+            g += timedelta(days=1)
+    if not tum_kalem:
+        kalemler = [k for k in kalemler if toplam.get(k['id'])]
+
+    bolum = {s['id']: s['label'] for s in WORK_SECTIONS}
+    aylar = ('Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran',
+             'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık')
+    wb = openpyxl.Workbook()
+    beyaz = Font(bold=True, color='FFFFFF')
+    kalin = Font(bold=True)
+    baslik_dolgu = PatternFill('solid', fgColor='1E3A5F')
+    ay_dolgu = PatternFill('solid', fgColor='334E68')
+    gri = PatternFill('solid', fgColor='F1F5F9')
+    orta = Alignment(horizontal='center', vertical='center')
+    ince = Side(style='thin', color='D0D7E2')
+    kenar = Border(left=ince, right=ince, top=ince, bottom=ince)
+    ad_saha = saha['name'] if saha else ''
+
+    # ── Sayfa 1: takvim ──
+    ws = wb.active
+    ws.title = 'Takvim'
+    ws.append([f'{ad_saha} · Günlük montaj takvimi', f'{gun_fmt(bas)} – {gun_fmt(bit)}'])
+    ws['A1'].font = Font(bold=True, size=13)
+    ws.append([])
+    # Ay satırı
+    ay_satiri = ['', '']
+    for g in gunler:
+        ay_satiri.append(f"{aylar[int(g[5:7]) - 1]} {g[:4]}")
+    ws.append(ay_satiri + [''])
+    # Gün satırı
+    ws.append(['İş kalemi', 'Birim'] + [str(int(g[8:])) for g in gunler] + ['Toplam'])
+    for h in ws[3]:
+        h.font = Font(bold=True, color='FFFFFF', size=9)
+        h.fill = ay_dolgu
+        h.alignment = orta
+    for h in ws[4]:
+        h.font = beyaz
+        h.fill = baslik_dolgu
+        h.alignment = orta
+        h.border = kenar
+    # Aynı ayın başlıklarını birleştir
+    i = 0
+    while i < len(gunler):
+        j = i
+        while j + 1 < len(gunler) and gunler[j + 1][:7] == gunler[i][:7]:
+            j += 1
+        if j > i:
+            ws.merge_cells(start_row=3, start_column=3 + i, end_row=3, end_column=3 + j)
+        i = j + 1
+
+    for k in kalemler:
+        gun_veri = veri.get(k['id'], {})
+        ws.append([k['item_name'], k['item_type'] or '']
+                  + [gun_veri.get(g, '') for g in gunler]
+                  + [toplam.get(k['id'], 0)])
+        satir = ws[ws.max_row]
+        satir[0].font = kalin
+        for h in satir:
+            h.border = kenar
+        for h in satir[2:]:
+            h.alignment = orta
+        satir[-1].fill = gri
+        satir[-1].font = kalin
+
+    ws.column_dimensions['A'].width = 34
+    ws.column_dimensions['B'].width = 9
+    for i in range(len(gunler)):
+        ws.column_dimensions[get_column_letter(3 + i)].width = 5
+    ws.column_dimensions[get_column_letter(3 + len(gunler))].width = 11
+    ws.freeze_panes = 'C5'
+
+    # ── Sayfa 2: kalem özeti ──
+    ws2 = wb.create_sheet('Kalem özeti')
+    ws2.append([f'{ad_saha} · Kalem özeti', f'{gun_fmt(bas)} – {gun_fmt(bit)}'])
+    ws2['A1'].font = Font(bold=True, size=13)
+    ws2.append([])
+    ws2.append(['Bölüm', 'İş kalemi', 'Birim', 'Bu aralıkta', 'Toplam yapılan',
+                'Planlanan', 'Kalan', 'İlerleme %', 'Giriş yapılan gün'])
+    for h in ws2[3]:
+        h.font = beyaz
+        h.fill = baslik_dolgu
+        h.alignment = orta
+        h.border = kenar
+    for k in kalemler:
+        plan = k['planned_qty'] or 0
+        yapilan = k['actual_qty'] or 0
+        ws2.append([bolum.get(k['section_id'], k['section_id']), k['item_name'],
+                    k['item_type'] or '', toplam.get(k['id'], 0), yapilan, plan,
+                    max(0, round(plan - yapilan, 2)),
+                    round(min(100.0, yapilan / plan * 100), 1) if plan > 0 else '',
+                    len(veri.get(k['id'], {}))])
+    for i, sut in enumerate(ws2.iter_cols(min_row=3, max_row=ws2.max_row), start=1):
+        ws2.column_dimensions[sut[0].column_letter].width = (16, 34, 9, 13, 15, 12, 11, 11, 16)[i - 1] \
+            if i <= 9 else 13
+        for h in sut[1:]:
+            h.border = kenar
+            if i >= 3:
+                h.alignment = orta
+    ws2.freeze_panes = 'A4'
+
+    cikti = io.BytesIO()
+    wb.save(cikti)
+    cikti.seek(0)
+    dosya = f"montaj_takvim_{(ad_saha or 'saha').replace(' ', '_')}_{bas}_{bit}.xlsx"
+    return send_file(cikti, as_attachment=True, download_name=dosya,
+                     mimetype='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
 
 
 @app.route('/api/sites/<int:sid>/production/<int:lid>', methods=['DELETE'])
@@ -8081,6 +8423,115 @@ def save_harita(sid):
     return jsonify({'ok': True, 'eklenen': eklenen, 'guncellenen': guncellenen, 'silinen': len(silinecek)})
 
 
+# Kolonun "betonlandı" sayıldığı durumlar. Sonraki aşamalar (tork/tüp,
+# panel) da betonu geçmiş demektir; 'revize' ise tamamlanmış sayılmaz.
+HARITA_BETON_TAMAM = ('betonlandi', 'tork_tup', 'panel')
+HARITA_MONTAJ_NOT = 'Haritadan otomatik'
+
+
+def harita_montaj_item(conn, sid):
+    """Sahanın haritaya bağlanmış montaj kalemi (yoksa None)."""
+    try:
+        r = conn.execute('SELECT work_item_id FROM harita_montaj_bagi WHERE site_id=?', (sid,)).fetchone()
+    except sqlite3.OperationalError:
+        return None
+    if not r:
+        return None
+    v = conn.execute('SELECT id FROM work_items WHERE id=? AND site_id=?', (r['work_item_id'], sid)).fetchone()
+    return v['id'] if v else None
+
+
+def harita_tamam_gunleri(conn, sid):
+    """Bütün kolonları betonlanmış sehpalar — tamamlandıkları güne göre sayım."""
+    satirlar = conn.execute(
+        f"""SELECT t.id AS tid, COUNT(k.id) AS toplam,
+                   SUM(CASE WHEN k.durum IN ({','.join('?' * len(HARITA_BETON_TAMAM))})
+                            THEN 1 ELSE 0 END) AS tamam,
+                   MAX(k.updated_at) AS son
+            FROM harita_trackerlari t
+            JOIN harita_kolonlari k ON k.tracker_id = t.id AND k.site_id = t.site_id
+            WHERE t.site_id = ?
+            GROUP BY t.id""", (*HARITA_BETON_TAMAM, sid)).fetchall()
+    gunluk = {}
+    for r in satirlar:
+        if not r['toplam'] or r['tamam'] != r['toplam']:
+            continue
+        # Sehpanın tamamlandığı gün = kolonlarının son güncellendiği gün
+        gun = (r['son'] or '')[:10] or datetime.now().strftime('%Y-%m-%d')
+        gunluk[gun] = gunluk.get(gun, 0) + 1
+    return gunluk
+
+
+def harita_montaj_esitle(conn, sid, commit=False):
+    """Bağlı montaj kalemini haritadaki duruma göre yeniden yazar.
+
+    Hesap her seferinde haritadan türetilir; böylece geri alma ve revize
+    işlemleri de kendiliğinden yansır. Yalnızca bağlı kalemin satırlarına
+    dokunulur, diğer kalemler ve diğer sahalar etkilenmez.
+    """
+    wid = harita_montaj_item(conn, sid)
+    if not wid:
+        return None
+    gunluk = harita_tamam_gunleri(conn, sid)
+    conn.execute('DELETE FROM production_log WHERE site_id=? AND work_item_id=?', (sid, wid))
+    for gun, adet in sorted(gunluk.items()):
+        conn.execute('INSERT INTO production_log (site_id, work_item_id, date, quantity, notes) '
+                     'VALUES (?,?,?,?,?)', (sid, wid, gun, adet, HARITA_MONTAJ_NOT))
+    toplam = sum(gunluk.values())
+    conn.execute('UPDATE work_items SET actual_qty=? WHERE id=? AND site_id=?', (toplam, wid, sid))
+    if commit:
+        conn.commit()
+    return {'work_item_id': wid, 'toplam': toplam, 'gun_sayisi': len(gunluk)}
+
+
+@app.route('/api/sites/<int:sid>/harita/montaj-bagi', methods=['GET', 'POST'])
+def harita_montaj_bagi_ucu(sid):
+    """Haritayı bir montaj kalemine bağlar / bağı kaldırır (yalnız admin)."""
+    u = current_user()
+    if not u or not u['is_admin']:
+        return jsonify({'error': 'Bu işlem için yetkiniz yok'}), 403
+    conn = get_db()
+    if request.method == 'GET':
+        wid = harita_montaj_item(conn, sid)
+        kalemler = [dict(r) for r in conn.execute(
+            "SELECT id, item_name, section_id, item_type FROM work_items "
+            "WHERE site_id=? AND item_type != 'checkbox' ORDER BY section_id, sort_order, id", (sid,))]
+        ozet = harita_tamam_gunleri(conn, sid)
+        conn.close()
+        return jsonify({'work_item_id': wid, 'kalemler': kalemler,
+                        'tamam_sehpa': sum(ozet.values()), 'gun_sayisi': len(ozet)})
+
+    d = request.json or {}
+    wid = sayi(d.get('work_item_id'))
+    if not wid:                                  # bağı kaldır
+        conn.execute('DELETE FROM harita_montaj_bagi WHERE site_id=?', (sid,))
+        conn.commit()
+        conn.close()
+        return jsonify({'ok': True, 'work_item_id': None})
+    kalem = conn.execute('SELECT id, item_name FROM work_items WHERE id=? AND site_id=?', (wid, sid)).fetchone()
+    if not kalem:
+        conn.close()
+        return jsonify({'error': 'Kalem bulunamadı'}), 404
+    # Elle girilmiş günlük kayıtlar varsa önce uyar: bağ kurulunca haritadan
+    # hesaplanan değerlerle değiştirilecekler.
+    elle = conn.execute(
+        'SELECT COUNT(*) c, COALESCE(SUM(quantity),0) m FROM production_log '
+        'WHERE site_id=? AND work_item_id=? AND COALESCE(notes,"") != ?',
+        (sid, wid, HARITA_MONTAJ_NOT)).fetchone()
+    if elle['c'] and not d.get('onayli'):
+        conn.close()
+        return jsonify({'error': f"Bu kalemde elle girilmiş {elle['c']} günlük kayıt var "
+                                 f"(toplam {elle['m']:g}). Bağ kurulursa bunların yerine "
+                                 f"haritadan hesaplanan değerler yazılacak.",
+                        'onay_gerekli': True, 'elle_kayit': elle['c'], 'elle_toplam': elle['m']}), 409
+    conn.execute('INSERT INTO harita_montaj_bagi (site_id, work_item_id) VALUES (?,?) '
+                 'ON CONFLICT(site_id) DO UPDATE SET work_item_id=excluded.work_item_id', (sid, wid))
+    sonuc = harita_montaj_esitle(conn, sid)
+    conn.commit()
+    conn.close()
+    return jsonify({'ok': True, 'work_item_id': wid, **(sonuc or {})})
+
+
 @app.route('/api/sites/<int:sid>/harita/durum', methods=['POST'])
 def set_harita_durum(sid):
     """Seçili kolonlara toplu durum atar.
@@ -8147,6 +8598,7 @@ def set_harita_durum(sid):
             'INSERT INTO harita_islemleri (site_id, client_id, durum, kolon_ids, onceki, revize_notu, zaman, user_id) '
             'VALUES (?,?,?,?,?,?,?,?)',
             (sid, cid, durum, json.dumps(gecerli), json.dumps(onceki), notu, zaman, uid)).lastrowid
+        harita_montaj_esitle(conn, sid)      # haritaya bağlı montaj kalemi varsa güncellenir
         conn.commit()
     except sqlite3.IntegrityError:
         conn.rollback()
@@ -8202,6 +8654,7 @@ def undo_harita_durum(sid):
             conn.execute('UPDATE harita_kolonlari SET durum=?, revize_sayisi=?, revize_notu=?, updated_at=?, '
                          'updated_by=? WHERE id=? AND site_id=?', (dur, rsay, notu, simdi, uid, int(kid), sid))
         conn.execute('UPDATE harita_islemleri SET geri_alindi=1 WHERE id=?', (log_id,))
+        harita_montaj_esitle(conn, sid)
         conn.commit()
     except Exception as e:
         conn.rollback()
