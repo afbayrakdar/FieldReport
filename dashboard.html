@@ -808,6 +808,22 @@ body.hed-acik{overflow:hidden}
 .divider{height:1px;background:rgba(255,255,255,0.07);margin:16px 0}
 
 /* ── BOM KATEGORILI ── */
+.tt-filtre{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin-bottom:12px}
+.tt-ozet{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px}
+.tt-ozet:empty{display:none}
+.tt-kart{flex:1;min-width:120px;background:var(--surface2);border:1px solid var(--border);
+  border-radius:var(--radius-sm);padding:9px 12px}
+.tt-kart-et{display:block;font-size:0.68rem;color:var(--muted);text-transform:uppercase;
+  letter-spacing:0.05em;margin-bottom:2px}
+.tt-kart b{font-size:1.15rem;font-variant-numeric:tabular-nums}
+.tt-tablo-kap{overflow:auto;max-height:46vh;border:1px solid var(--border);border-radius:var(--radius-sm)}
+.tt-tablo{width:100%;border-collapse:collapse;font-size:0.78rem}
+.tt-tablo th{position:sticky;top:0;background:var(--surface2);text-align:left;padding:8px 10px;
+  font-size:0.68rem;text-transform:uppercase;letter-spacing:0.04em;color:var(--muted);z-index:1}
+.tt-tablo td{padding:7px 10px;border-top:1px solid var(--border)}
+.tt-kod{display:block;font-family:monospace;font-size:0.68rem;color:var(--muted)}
+.tt-birim{font-size:0.7rem;color:var(--muted);font-weight:400}
+.tt-fabrika{display:inline-flex;align-items:center;gap:4px;color:var(--warning,#f59e0b);font-weight:600}
 .bom-sira-liste{display:flex;flex-direction:column;gap:3px;padding:6px 10px 10px}
 .bom-sira-kalem{display:flex;align-items:center;gap:9px;padding:6px 9px;border-radius:var(--radius-sm);
   background:var(--surface2);border:1px solid var(--border);font-size:0.8rem;will-change:transform}
@@ -2747,6 +2763,40 @@ table.tkv td.tkv-v:hover,table.tkv td.tkv-b:hover{background:rgba(59,130,246,0.1
     <div class="modal-footer">
       <button class="btn-ghost" onclick="closeModal('modalMakineCategories')">Kapat</button>
     </div>
+  </div>
+</div>
+
+<!-- ── MODAL: TÜM SAHALAR — TRANSFERLER ── -->
+<div class="modal-overlay" id="modalTumTransfer">
+  <div class="modal" style="max-width:900px">
+    <div class="modal-title">
+      <i class="ph ph-arrows-left-right"></i> Transferler ve fabrika iadeleri · tüm sahalar
+      <button class="modal-close" onclick="closeModal('modalTumTransfer')"><i class="ph ph-x"></i></button>
+    </div>
+    <div class="tt-filtre">
+      <div class="form-group" style="margin:0">
+        <label>Başlangıç</label>
+        <input type="date" id="ttBas" onchange="ttYukle()">
+      </div>
+      <div class="form-group" style="margin:0">
+        <label>Bitiş</label>
+        <input type="date" id="ttBit" onchange="ttYukle()">
+      </div>
+      <div class="form-group" style="margin:0">
+        <label>Saha</label>
+        <select id="ttSaha" onchange="ttYukle()"><option value="">Tümü</option></select>
+      </div>
+      <div class="form-group" style="margin:0">
+        <label>Tür</label>
+        <select id="ttTur" onchange="ttYukle()">
+          <option value="">Hepsi</option>
+          <option value="fabrika">Fabrikaya iade</option>
+          <option value="saha">Sahalar arası</option>
+        </select>
+      </div>
+    </div>
+    <div id="ttOzet" class="tt-ozet"></div>
+    <div id="ttGovde"><div class="loader">Yükleniyor…</div></div>
   </div>
 </div>
 
@@ -10613,7 +10663,8 @@ function renderDepoTab() {
       <input type="text" class="depo-ara" placeholder="Malzeme ya da parça kodu ara…" value="${escHtml(depoAra)}"
         oninput="depoAraDegisti(this.value)">
       <div class="depo-header-sag">
-        <button class="btn-ghost btn-sm" onclick="openDepoTransferler()" title="Sahalar arası transferler"><i class="ph ph-arrows-left-right"></i> Transferler</button>
+        <button class="btn-ghost btn-sm" onclick="openDepoTransferler()" title="Bu sahanın transferleri ve fabrika iadeleri"><i class="ph ph-arrows-left-right"></i> Transferler</button>
+        <button class="btn-ghost btn-sm" onclick="openTumTransfer()" title="Bütün sahaların transferleri ve fabrika iadeleri"><i class="ph ph-globe-hemisphere-east"></i> Tüm sahalar</button>
         ${duzenle ? `<button class="btn-primary btn-sm" onclick="openDepoItem()">+ Malzeme Ekle</button>` : ''}
       </div>
     </div>
@@ -11568,6 +11619,98 @@ const BOM_CAT_ICONS = {
   'Supplemental Rails': '<i class="ph ph-rows"></i>',
   'Tracker Parts': '<i class="ph ph-arrows-clockwise"></i>',
 };
+
+// ── TÜM SAHALAR: TRANSFERLER VE FABRİKA İADELERİ ─────────────────────
+// Depo'daki "Transferler" tek sahayı gösteriyor; bu ekran hepsini birleştirir.
+function openTumTransfer() {
+  const bugun = today();
+  const d = new Date(); d.setDate(d.getDate() - 90);
+  const bas = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  document.getElementById('ttBas').value = bas;
+  document.getElementById('ttBit').value = bugun;
+  openModal('modalTumTransfer');
+  ttYukle();
+}
+
+async function ttYukle() {
+  const el = document.getElementById('ttGovde');
+  const q = new URLSearchParams({
+    from: document.getElementById('ttBas').value || '',
+    to: document.getElementById('ttBit').value || '',
+    tur: document.getElementById('ttTur').value || '',
+    site_id: document.getElementById('ttSaha').value || '',
+  });
+  el.innerHTML = '<div class="loader">Yükleniyor…</div>';
+  const r = await api('GET', `/api/transferler?${q}`);
+  if (!r || r.error) {
+    el.innerHTML = `<div style="color:var(--muted);padding:16px 0">${escHtml((r && r.error) || 'Yüklenemedi')}</div>`;
+    document.getElementById('ttOzet').innerHTML = '';
+    return;
+  }
+  // Saha listesi ilk yüklemede dolar
+  const sahaSel = document.getElementById('ttSaha');
+  if (sahaSel.options.length <= 1) {
+    sahaSel.innerHTML = '<option value="">Tümü</option>'
+      + (r.sahalar || []).map(s => `<option value="${s.id}">${escHtml(s.name)}</option>`).join('');
+    sahaSel.value = r.site_id ? String(r.site_id) : '';
+  }
+
+  const h = r.hareketler || [];
+  document.getElementById('ttOzet').innerHTML = `
+    <div class="tt-kart"><span class="tt-kart-et">Fabrikaya iade</span>
+      <b>${sayiTR(r.toplam_fabrika || 0)}</b></div>
+    <div class="tt-kart"><span class="tt-kart-et">Sahalar arası</span>
+      <b>${sayiTR(r.toplam_saha || 0)}</b></div>
+    <div class="tt-kart"><span class="tt-kart-et">Hareket</span>
+      <b>${sayiTR(h.length)}</b></div>`;
+
+  if (!h.length) {
+    el.innerHTML = '<div style="color:var(--muted);padding:20px 0;text-align:center">Bu aralıkta transfer yok.</div>';
+    return;
+  }
+  const ozet = (r.ozet || []).slice(0, 12);
+  el.innerHTML = `
+    <div class="tt-tablo-kap">
+      <table class="tt-tablo">
+        <thead><tr>
+          <th>Tarih</th><th>Nereden</th><th>Nereye</th><th>Malzeme</th>
+          <th style="text-align:right">Miktar</th><th>İrsaliye</th><th>Kaydeden</th><th>Not</th>
+        </tr></thead>
+        <tbody>
+          ${h.map(x => `
+            <tr>
+              <td style="white-space:nowrap">${fmtDate(x.date)}</td>
+              <td>${escHtml(x.kaynak_saha || '—')}</td>
+              <td>${x.karsi_tur === 'fabrika'
+                    ? `<span class="tt-fabrika"><i class="ph ph-factory"></i> ${escHtml(x.hedef || 'Fabrika Depo')}</span>`
+                    : escHtml(x.hedef || '—')}</td>
+              <td>${escHtml(x.malzeme || '—')}${x.kod ? `<span class="tt-kod">${escHtml(x.kod)}</span>` : ''}</td>
+              <td style="text-align:right;font-weight:700">${sayiTR(x.miktar)} <span class="tt-birim">${escHtml(x.birim || '')}</span></td>
+              <td>${escHtml(x.receipt_no || '—')}</td>
+              <td>${escHtml(x.kullanici || '—')}</td>
+              <td style="color:var(--text2)">${escHtml(x.notes || '')}</td>
+            </tr>`).join('')}
+        </tbody>
+      </table>
+    </div>
+    ${ozet.length ? `
+    <div class="sub-section-title" style="margin-top:16px">Malzeme bazında toplam</div>
+    <div class="tt-tablo-kap">
+      <table class="tt-tablo">
+        <thead><tr><th>Malzeme</th><th style="text-align:right">Fabrikaya</th>
+          <th style="text-align:right">Sahalar arası</th><th style="text-align:right">Hareket</th></tr></thead>
+        <tbody>
+          ${ozet.map(o => `
+            <tr>
+              <td>${escHtml(o.malzeme)} <span class="tt-birim">${escHtml(o.birim)}</span></td>
+              <td style="text-align:right">${o.fabrika ? sayiTR(o.fabrika) : '—'}</td>
+              <td style="text-align:right">${o.saha ? sayiTR(o.saha) : '—'}</td>
+              <td style="text-align:right;color:var(--muted)">${sayiTR(o.adet)}</td>
+            </tr>`).join('')}
+        </tbody>
+      </table>
+    </div>` : ''}`;
+}
 
 // ── SEVKİYAT SIRALAMASI (rapor ve ekran aynı sırayı kullanır) ────────
 function bomSiralaAcKapa() {

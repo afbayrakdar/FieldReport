@@ -8281,6 +8281,84 @@ def get_depo_transferler(sid):
     conn.close()
     return jsonify([dict(r) for r in rows])
 
+@app.route('/api/transferler', methods=['GET'])
+def get_tum_transferler():
+    """Bütün sahaların transferleri ve fabrika iadeleri — tek ekran için.
+
+    Çift sayımı önlemek adına yalnız ÇIKIŞ satırları listelenir: sahalar
+    arası transfer iki satır (çıkış + giriş) yazıyor, fabrika iadesi tek.
+    """
+    u = current_user()
+    if not u:
+        return jsonify({'error': 'auth_required'}), 401
+    if not (u['is_admin'] or user_can(u, 'depo', 'view')):
+        return jsonify({'error': 'Bu ekran için yetkiniz yok'}), 403
+
+    def tarih(deger, yedek):
+        d = (deger or '').strip()
+        return d if re.fullmatch(r'\d{4}-\d{2}-\d{2}', d) else yedek
+
+    bugun = datetime.now()
+    bas = tarih(request.args.get('from'), (bugun - timedelta(days=90)).strftime('%Y-%m-%d'))
+    bit = tarih(request.args.get('to'), bugun.strftime('%Y-%m-%d'))
+    if bas > bit:
+        bas, bit = bit, bas
+    tur = request.args.get('tur', '')          # '', 'saha', 'fabrika'
+
+    kosul = ["t.date BETWEEN ? AND ?", "t.quantity < 0",
+             "COALESCE(t.karsi_tur,'') IN ('saha','fabrika')"]
+    param = [bas, bit]
+    if tur in ('saha', 'fabrika'):
+        kosul.append('t.karsi_tur = ?')
+        param.append(tur)
+    saha_sec = sayi(request.args.get('site_id'))
+    if saha_sec:
+        kosul.append('t.site_id = ?')
+        param.append(saha_sec)
+
+    conn = get_db()
+    rows = [dict(r) for r in conn.execute(
+        f"""SELECT t.id, t.site_id, t.date, t.quantity, t.notes, t.receipt_no,
+                   t.kullanici, t.karsi_site_id, t.karsi_tur, t.transfer_id,
+                   s.name AS kaynak_saha,
+                   CASE WHEN t.karsi_tur='fabrika' THEN ? ELSE h.name END AS hedef,
+                   COALESCE(b.material_name, d.name) AS malzeme,
+                   COALESCE(b.unit, d.unit, 'adet') AS birim,
+                   COALESCE(b.part_code, d.part_code, '') AS kod
+            FROM depo_transactions t
+            JOIN depo_items d ON d.id = t.item_id
+            LEFT JOIN bom_items b ON b.id = d.bom_item_id AND b.site_id = d.site_id
+            LEFT JOIN sites s ON s.id = t.site_id
+            LEFT JOIN sites h ON h.id = t.karsi_site_id
+            WHERE {' AND '.join(kosul)}
+            ORDER BY t.date DESC, t.id DESC""", (FABRIKA_DEPO_ADI, *param))]
+    sahalar = [dict(r) for r in conn.execute('SELECT id, name FROM sites ORDER BY name')]
+    conn.close()
+
+    # Kullanıcının göremeyeceği sahalar listeden çıkar
+    izin = user_sites(u)
+    if izin != 'all':
+        izinli = set(izin)
+        rows = [r for r in rows if r['site_id'] in izinli]
+        sahalar = [s for s in sahalar if s['id'] in izinli]
+
+    ozet = {}
+    for r in rows:
+        r['miktar'] = abs(r['quantity'] or 0)
+        anahtar = (r['malzeme'] or '—', r['birim'] or 'adet')
+        o = ozet.setdefault(anahtar, {'malzeme': anahtar[0], 'birim': anahtar[1],
+                                      'fabrika': 0.0, 'saha': 0.0, 'adet': 0})
+        o['fabrika' if r['karsi_tur'] == 'fabrika' else 'saha'] += r['miktar']
+        o['adet'] += 1
+    return jsonify({
+        'from': bas, 'to': bit, 'tur': tur, 'site_id': saha_sec,
+        'hareketler': rows, 'sahalar': sahalar,
+        'ozet': sorted(ozet.values(), key=lambda x: -(x['fabrika'] + x['saha'])),
+        'toplam_fabrika': round(sum(r['miktar'] for r in rows if r['karsi_tur'] == 'fabrika'), 2),
+        'toplam_saha': round(sum(r['miktar'] for r in rows if r['karsi_tur'] == 'saha'), 2),
+    })
+
+
 @app.route('/api/sites/<int:sid>/depo/transactions/<int:tid>/photo', methods=['GET'])
 def download_depo_receipt_photo(sid, tid):
     conn = get_db()
