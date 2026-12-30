@@ -5179,6 +5179,7 @@ def get_puantaj(sid):
             GROUP BY p.entity_type, p.entity_id, p.category_id''',
         (sid, date) + PUAN_WORKING_STATUSES
     ).fetchall()
+    ayar = puan_ayarlari(conn, sid)
     conn.close()
     entry_map = {}
     for e in entries:
@@ -5194,6 +5195,7 @@ def get_puantaj(sid):
         'subcontractors': [dict(s) for s in subs],
         'entries':        entry_map,
         'person_entries': person_map,  # detaylıdan auto-doldurma için
+        'ayar':           ayar,        # hafta sonu günleri arayüzde de gerekli
     })
 
 @app.route('/api/sites/<int:sid>/puantaj/save', methods=['POST'])
@@ -6385,6 +6387,12 @@ def get_makine_assets(sid):
         d['fuel_amount']   = day['fuel_amount'] if day else 0
         d['day_notes']     = day['notes']       if day else ''
         d['entity_name']   = subs.get(a['entity_id']) if a['entity_type'] == 'sub' else 'Kendi Bünyemiz'
+        # Sahaya geliş / sahadan çıkış tarihleri: puantajdaki gibi, o gün
+        # sahada olmayan makine için durum girilmemeli.
+        gidis = (d.get('departure_date') or '').strip()
+        gelis = (d.get('arrival_date') or '').strip()
+        d['exited']    = bool(gidis and gidis < date)
+        d['not_yet']   = bool(gelis and gelis > date)
         result.append(d)
     return jsonify({'date': date, 'assets': result})
 
@@ -6487,6 +6495,216 @@ def save_makine_asset_day(sid):
     conn.commit()
     conn.close()
     return jsonify({'ok': True})
+
+@app.route('/api/sites/<int:sid>/makine/export', methods=['GET'])
+def export_makine_xlsx(sid):
+    """Tarih aralığı için makine çalışma dökümü (Excel)."""
+    from openpyxl.styles import Font, PatternFill, Alignment, Border, Side
+    from openpyxl.utils import get_column_letter
+
+    def tarih(deger, yedek):
+        d = (deger or '').strip()
+        return d if re.fullmatch(r'\d{4}-\d{2}-\d{2}', d) else yedek
+
+    def gun_fmt(t):
+        try:
+            return datetime.strptime(t, '%Y-%m-%d').strftime('%d.%m.%Y')
+        except ValueError:
+            return t
+
+    bugun = datetime.now()
+    conn = get_db()
+    sinir = conn.execute('SELECT MIN(date) a, MAX(date) b FROM makine_asset_days WHERE site_id=?',
+                         (sid,)).fetchone()
+    bas = tarih(request.args.get('from'), (sinir['a'] if sinir and sinir['a'] else
+                                           bugun.replace(day=1).strftime('%Y-%m-%d')))
+    bit = tarih(request.args.get('to'), (sinir['b'] if sinir and sinir['b'] else
+                                         bugun.strftime('%Y-%m-%d')))
+    if bas > bit:
+        bas, bit = bit, bas
+    saha = conn.execute('SELECT name FROM sites WHERE id=?', (sid,)).fetchone()
+    # Listeden kaldırılmış makine, aralıkta çalışmışsa dökümde yer almalı;
+    # hiç kaydı yoksa eski kayıtları şişirmesin.
+    makineler = [dict(r) for r in conn.execute(
+        """SELECT a.*, c.name AS category_name FROM makine_assets a
+           LEFT JOIN makine_categories c ON c.id = a.category_id
+           WHERE a.site_id=? AND (a.active=1 OR a.id IN (
+                 SELECT asset_id FROM makine_asset_days
+                 WHERE site_id=? AND date BETWEEN ? AND ?))
+           ORDER BY a.entity_type, a.entity_id, a.name""", (sid, sid, bas, bit))]
+    gunler = [dict(r) for r in conn.execute(
+        'SELECT asset_id, date, status, day_part, fuel_amount, downtime_hours, notes '
+        'FROM makine_asset_days WHERE site_id=? AND date BETWEEN ? AND ? ORDER BY date',
+        (sid, bas, bit))]
+    subs = {s['id']: s['name'] for s in conn.execute(
+        'SELECT id, name FROM subcontractors WHERE site_id=?', (sid,))}
+    conn.close()
+
+    firma = {a['id']: (subs.get(a['entity_id'], '—') if a['entity_type'] == 'sub' else 'Kendi Bünyemiz')
+             for a in makineler}
+    ad = {a['id']: a['name'] for a in makineler}
+    gun_listesi, g = [], datetime.strptime(bas, '%Y-%m-%d')
+    bitis = datetime.strptime(bit, '%Y-%m-%d')
+    while g <= bitis and len(gun_listesi) < 400:
+        gun_listesi.append(g.strftime('%Y-%m-%d'))
+        g += timedelta(days=1)
+
+    durum_kisa = {'worked': 'Ç', 'idle': 'X', 'broken': 'A', 'maintenance': 'B', 'waiting': 'K'}
+    durum_adi = {'worked': 'Çalıştı', 'idle': 'Çalışmadı', 'broken': 'Arızalı',
+                 'maintenance': 'Bakım', 'waiting': 'Bekleme'}
+    tablo = {}
+    for d in gunler:
+        tablo.setdefault(d['asset_id'], {})[d['date']] = d
+
+    wb = openpyxl.Workbook()
+    beyaz = Font(bold=True, color='FFFFFF')
+    kalin = Font(bold=True)
+    baslik_dolgu = PatternFill('solid', fgColor='1E3A5F')
+    gri = PatternFill('solid', fgColor='F1F5F9')
+    orta = Alignment(horizontal='center', vertical='center')
+    ince = Side(style='thin', color='D0D7E2')
+    kenar = Border(left=ince, right=ince, top=ince, bottom=ince)
+    ad_saha = saha['name'] if saha else ''
+
+    # ── Sayfa 1: gün gün çizelge ──
+    ws = wb.active
+    ws.title = 'Çizelge'
+    ws.append([f'{ad_saha} · Makine çizelgesi', f'{gun_fmt(bas)} – {gun_fmt(bit)}'])
+    ws['A1'].font = Font(bold=True, size=13)
+    ws.append([])
+    ws.append(['Makine', 'Plaka', 'Firma'] + [str(int(x[8:])) for x in gun_listesi]
+              + ['Çalıştığı gün', 'Yakıt'])
+    for h in ws[3]:
+        h.font = beyaz
+        h.fill = baslik_dolgu
+        h.alignment = orta
+        h.border = kenar
+    for a in makineler:
+        satir_gun = tablo.get(a['id'], {})
+        calisan = sum(1 if (satir_gun.get(x) or {}).get('status') == 'worked'
+                      and (satir_gun.get(x) or {}).get('day_part') != 'half'
+                      else (0.5 if (satir_gun.get(x) or {}).get('status') == 'worked' else 0)
+                      for x in gun_listesi)
+        yakit = sum((satir_gun.get(x) or {}).get('fuel_amount') or 0 for x in gun_listesi)
+        ws.append([a['name'], a['plate'] or '', firma.get(a['id'], '')]
+                  + [durum_kisa.get((satir_gun.get(x) or {}).get('status'), '') for x in gun_listesi]
+                  + [calisan, round(yakit, 2)])
+        satir = ws[ws.max_row]
+        satir[0].font = kalin
+        for h in satir:
+            h.border = kenar
+        for h in satir[3:]:
+            h.alignment = orta
+        satir[-2].fill = gri
+        satir[-2].font = kalin
+    ws.column_dimensions['A'].width = 26
+    ws.column_dimensions['B'].width = 12
+    ws.column_dimensions['C'].width = 18
+    for i in range(len(gun_listesi)):
+        ws.column_dimensions[get_column_letter(4 + i)].width = 4
+    ws.column_dimensions[get_column_letter(4 + len(gun_listesi))].width = 14
+    ws.column_dimensions[get_column_letter(5 + len(gun_listesi))].width = 10
+    ws.freeze_panes = 'D4'
+
+    # ── Sayfa 2: günlük döküm ──
+    ws2 = wb.create_sheet('Günlük döküm')
+    ws2.append([f'{ad_saha} · Makine günlük döküm', f'{gun_fmt(bas)} – {gun_fmt(bit)}'])
+    ws2['A1'].font = Font(bold=True, size=13)
+    ws2.append([])
+    ws2.append(['Tarih', 'Makine', 'Plaka', 'Firma', 'Kategori', 'Durum', 'Gün',
+                'Yakıt', 'Birim', 'Arıza (saat)', 'Not'])
+    for h in ws2[3]:
+        h.font = beyaz
+        h.fill = baslik_dolgu
+        h.alignment = orta
+        h.border = kenar
+    kat = {a['id']: (a['category_name'] or '') for a in makineler}
+    birim = {a['id']: (a['fuel_unit'] or 'L') for a in makineler}
+    plaka = {a['id']: (a['plate'] or '') for a in makineler}
+    for d in sorted(gunler, key=lambda x: (x['date'], ad.get(x['asset_id'], ''))):
+        if not d['status']:
+            continue
+        ws2.append([gun_fmt(d['date']), ad.get(d['asset_id'], '?'), plaka.get(d['asset_id'], ''),
+                    firma.get(d['asset_id'], ''), kat.get(d['asset_id'], ''),
+                    durum_adi.get(d['status'], d['status']),
+                    'Yarım' if d['day_part'] == 'half' else 'Tam',
+                    d['fuel_amount'] or 0, birim.get(d['asset_id'], 'L'),
+                    d['downtime_hours'] or 0, d['notes'] or ''])
+    for i, sut in enumerate(ws2.iter_cols(min_row=3, max_row=ws2.max_row), start=1):
+        ws2.column_dimensions[sut[0].column_letter].width = (12, 24, 12, 18, 16, 12, 8, 10, 8, 12, 28)[i - 1] \
+            if i <= 11 else 12
+        for h in sut[1:]:
+            h.border = kenar
+            if i >= 6:
+                h.alignment = orta
+    ws2.freeze_panes = 'A4'
+
+    # ── Sayfa 3: makine özeti ──
+    ws3 = wb.create_sheet('Özet')
+    ws3.append([f'{ad_saha} · Makine özeti', f'{gun_fmt(bas)} – {gun_fmt(bit)}'])
+    ws3['A1'].font = Font(bold=True, size=13)
+    ws3.append([])
+    ws3.append(['Makine', 'Plaka', 'Firma', 'Kategori', 'Çalıştığı gün', 'Çalışmadı',
+                'Arızalı', 'Bakım', 'Bekleme', 'Toplam yakıt', 'Birim', 'Arıza (saat)',
+                'Sahaya geliş', 'Sahadan çıkış'])
+    for h in ws3[3]:
+        h.font = beyaz
+        h.fill = baslik_dolgu
+        h.alignment = orta
+        h.border = kenar
+    for a in makineler:
+        satir_gun = tablo.get(a['id'], {})
+        say = {'worked': 0.0, 'idle': 0, 'broken': 0, 'maintenance': 0, 'waiting': 0}
+        yakit = ariza = 0.0
+        for d in satir_gun.values():
+            if d['status'] == 'worked':
+                say['worked'] += 0.5 if d['day_part'] == 'half' else 1
+            elif d['status'] in say:
+                say[d['status']] += 1
+            yakit += d['fuel_amount'] or 0
+            ariza += d['downtime_hours'] or 0
+        ws3.append([a['name'], a['plate'] or '', firma.get(a['id'], ''), a['category_name'] or '',
+                    say['worked'], say['idle'], say['broken'], say['maintenance'], say['waiting'],
+                    round(yakit, 2), a['fuel_unit'] or 'L', round(ariza, 2),
+                    gun_fmt(a['arrival_date']) if a['arrival_date'] else '',
+                    gun_fmt(a['departure_date']) if a['departure_date'] else ''])
+        for h in ws3[ws3.max_row]:
+            h.border = kenar
+        for h in ws3[ws3.max_row][4:]:
+            h.alignment = orta
+    son = ws3.max_row
+    if makineler:
+        ws3.append(['TOPLAM', '', '', ''] + [f'=SUM({get_column_letter(c)}4:{get_column_letter(c)}{son})'
+                                             for c in range(5, 11)])
+        for h in ws3[ws3.max_row]:
+            h.font = kalin
+            h.fill = gri
+    for i, sut in enumerate(ws3.iter_cols(min_row=3, max_row=ws3.max_row), start=1):
+        ws3.column_dimensions[sut[0].column_letter].width = (26, 12, 18, 16, 13, 11, 9, 9, 10, 13, 8, 12, 14, 14)[i - 1] \
+            if i <= 14 else 12
+    ws3.freeze_panes = 'A4'
+
+    # ── Sayfa 4: açıklama ──
+    ws4 = wb.create_sheet('Açıklama')
+    ws4.append(['Kısaltma', 'Anlamı'])
+    for h in ws4[1]:
+        h.font = beyaz
+        h.fill = baslik_dolgu
+    for kod, adi in durum_adi.items():
+        ws4.append([durum_kisa.get(kod, ''), adi])
+    ws4.append([])
+    ws4.append(['Yarım gün', 'Çizelgede "Ç" olarak görünür; "Çalıştığı gün" sütununda 0,5 sayılır'])
+    ws4.append(['Boş hücre', 'O gün için kayıt girilmemiş'])
+    ws4.column_dimensions['A'].width = 14
+    ws4.column_dimensions['B'].width = 64
+
+    cikti = io.BytesIO()
+    wb.save(cikti)
+    cikti.seek(0)
+    dosya = f"makine_{(ad_saha or 'saha').replace(' ', '_')}_{bas}_{bit}.xlsx"
+    return send_file(cikti, as_attachment=True, download_name=dosya,
+                     mimetype='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+
 
 @app.route('/api/sites/<int:sid>/makine/monthly', methods=['GET'])
 def get_makine_monthly(sid):

@@ -2738,6 +2738,40 @@ table.tkv td.tkv-v:hover,table.tkv td.tkv-b:hover{background:rgba(59,130,246,0.1
   </div>
 </div>
 
+<!-- ── MODAL: MAKİNE EXCEL AKTARIMI ── -->
+<div class="modal-overlay" id="modalMakExport">
+  <div class="modal" style="max-width:460px">
+    <div class="modal-title">
+      <i class="ph ph-microsoft-excel-logo"></i> Makine dökümünü Excel'e aktar
+      <button class="modal-close" onclick="closeModal('modalMakExport')"><i class="ph ph-x"></i></button>
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label>Başlangıç</label>
+        <input type="date" id="mxBas">
+      </div>
+      <div class="form-group">
+        <label>Bitiş</label>
+        <input type="date" id="mxBit">
+      </div>
+    </div>
+    <div class="hed-not" style="margin-bottom:10px">
+      Hazır aralıklar:
+      <button class="btn-ghost btn-xs" onclick="makExportHazir('buay')">Bu ay</button>
+      <button class="btn-ghost btn-xs" onclick="makExportHazir('gecenay')">Geçen ay</button>
+      <button class="btn-ghost btn-xs" onclick="makExportHazir('tumu')">Tümü</button>
+    </div>
+    <div class="hed-not">Dosyada dört sayfa olur: gün gün çizelge, günlük döküm
+      (yakıt/arıza/not), makine özeti ve kısaltmaların açıklaması.</div>
+    <div class="modal-footer">
+      <button class="btn-ghost" onclick="closeModal('modalMakExport')">İptal</button>
+      <button class="btn-primary" id="mxIndirBtn" onclick="makExportIndir()">
+        <i class="ph ph-download-simple"></i> İndir
+      </button>
+    </div>
+  </div>
+</div>
+
 <!-- ── MODAL: BETON EXCEL AKTARIMI ── -->
 <div class="modal-overlay" id="modalBetonExport">
   <div class="modal" style="max-width:460px">
@@ -6632,14 +6666,30 @@ function onPuanStatusChange(sel) {
 // Fazla mesaiye elle dokunulduysa "otomatik" işaretini kaldır
 function onPuanOtInput(inp) { delete inp.dataset.autoOt; }
 
+// Hafta sonu hangi günler? Sahanın puantaj ayarından okunur (1=Pzt … 7=Paz).
+// Sabit "Cmt+Paz" varsayımı yanlıştı: Cumartesi çalışılan sahada "Tümü
+// Çalıştı" herkesi hafta sonu statüsüne alıyordu (30 Ara 2026).
+function puanHaftaSonuGunleri() {
+  const ham = S.puantaj?.ayar?.hafta_sonu_gunleri;
+  const liste = String(ham === undefined || ham === null ? '6,7' : ham)
+    .split(',').map(x => parseInt(x, 10)).filter(x => x >= 1 && x <= 7);
+  return new Set(liste);
+}
+
+function puanHaftaSonuMu(tarih) {
+  const d = new Date(tarih + 'T00:00:00');
+  if (isNaN(d)) return false;
+  const iso = d.getDay() === 0 ? 7 : d.getDay();     // JS: 0=Pazar → ISO: 7
+  return puanHaftaSonuGunleri().has(iso);
+}
+
 // Tek tuşla herkesi çalıştı işaretle; kullanıcı sonra istisnaları düzeltir.
 // Çıkış yapmış personelin satırında select yok, otomatik olarak atlanır.
 // Seçili gün hafta sonuysa "Haftasonu - Çalıştı" kullanılır (yevmiye hesabı
 // hafta sonunu ayrı statüyle yürütüyor).
 function puanMarkAllWorked() {
   const date = S.puantaj?.date || new Date().toISOString().slice(0,10);
-  const dow  = new Date(date + 'T00:00:00').getDay();   // 0=Pazar, 6=Cumartesi
-  const target = (dow === 0 || dow === 6) ? 'weekend_worked' : 'worked';
+  const target = puanHaftaSonuMu(date) ? 'weekend_worked' : 'worked';
   const sels = document.querySelectorAll('.puan-status-sel');
   if (!sels.length) { toast('İşaretlenecek personel yok'); return; }
   sels.forEach(sel => { sel.value = target; onPuanStatusChange(sel); });
@@ -7723,7 +7773,13 @@ function renderMakineTab() {
     <div class="puan-detail-section">
       <div class="puan-detail-header">
         <h3 class="puan-detail-title">Detaylı Makine Listesi <span style="color:var(--muted);font-weight:400;font-size:0.8rem">(${fmtMakDate(date)})</span></h3>
-        <button class="btn-primary btn-sm" onclick="openMakineAsset()"><i class="ph ph-plus"></i> Makine Ekle</button>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <button class="btn-ghost btn-sm" onclick="openMakExport()"
+                  title="Seçtiğiniz tarih aralığı için makine dökümünü Excel olarak indirir">
+            <i class="ph ph-microsoft-excel-logo"></i> Excel'e aktar
+          </button>
+          <button class="btn-primary btn-sm" onclick="openMakineAsset()"><i class="ph ph-plus"></i> Makine Ekle</button>
+        </div>
       </div>
       <div id="makDetailWrap"></div>
     </div>
@@ -7919,13 +7975,37 @@ async function renderMakDetailTable() {
         <tbody>
           ${assets.map(a => {
             const isWorked = a.day_status === 'worked';
+            const bilgi = [
+              `<td style="font-weight:600">${escHtml(a.name)}${a.model ? `<div style="font-size:0.7rem;color:var(--muted);font-weight:400">${escHtml(a.model)}</div>` : ''}</td>`,
+              `<td style="font-family:monospace;color:var(--text2);font-size:0.78rem">${escHtml(a.plate || '—')}</td>`,
+              `<td style="color:var(--text2)">${escHtml(a.operator_name || '—')}</td>`,
+              `<td style="color:var(--text2)">${escHtml(a.entity_name || '')}</td>`,
+              `<td style="color:var(--text2)">${escHtml(a.category_name || '—')}</td>`,
+            ].join('');
+            // Sahada olmayan makine: o gün için durum girilmez
+            if (a.exited || a.not_yet) {
+              const cikis = a.exited;
+              return `
+            <tr class="puan-row-exited">
+              ${bilgi}
+              <td class="puan-exit-cell">
+                <span class="puan-exit-badge" title="${cikis ? 'Bu tarihte makine sahadan çıkmıştı'
+                                                            : 'Bu tarihte makine henüz sahaya gelmemişti'}">
+                  <i class="ph ${cikis ? 'ph-sign-out' : 'ph-sign-in'}"></i> ${cikis ? 'Çıkış' : 'Gelmedi'}
+                  <span class="puan-exit-date">${fmtDate(cikis ? a.departure_date : a.arrival_date)}</span>
+                </span>
+              </td>
+              <td style="color:var(--muted)">—</td>
+              <td style="color:var(--muted)">—</td>
+              <td style="color:var(--muted)">—</td>
+              <td>
+                <button class="btn-ghost btn-xs" onclick="openMakineAsset(${a.id})" title="Düzenle"><i class="ph ph-pencil"></i></button>
+              </td>
+            </tr>`;
+            }
             return `
             <tr>
-              <td style="font-weight:600">${a.name}${a.model ? `<div style="font-size:0.7rem;color:var(--muted);font-weight:400">${a.model}</div>` : ''}</td>
-              <td style="font-family:monospace;color:var(--text2);font-size:0.78rem">${a.plate || '—'}</td>
-              <td style="color:var(--text2)">${a.operator_name || '—'}</td>
-              <td style="color:var(--text2)">${a.entity_name}</td>
-              <td style="color:var(--text2)">${a.category_name || '—'}</td>
+              ${bilgi}
               <td>
                 <select class="puan-status-sel mak-stat-sel" data-aid="${a.id}"
                         onchange="onMakStatusChange(this)"
@@ -7959,11 +8039,79 @@ async function renderMakDetailTable() {
           }).join('')}
         </tbody>
       </table>
-      <div style="display:flex;justify-content:flex-end;margin-top:10px">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:10px;flex-wrap:wrap">
+        <button class="btn-ghost btn-sm" onclick="makMarkAllWorked()">
+          <i class="ph ph-check-square-offset"></i> Tümü Çalıştı
+        </button>
         <button class="btn-primary btn-sm" onclick="saveMakineAssetDays()"><i class="ph ph-floppy-disk"></i> Günlük Durumları Kaydet</button>
       </div>
     </div>`;
   document.getElementById('makDetailWrap').innerHTML = html;
+}
+
+// Tek tuşla bütün makineleri "Çalıştı" işaretler; sahada olmayanların
+// satırında select yok, kendiliğinden atlanırlar.
+function makMarkAllWorked() {
+  const sels = document.querySelectorAll('.mak-stat-sel');
+  if (!sels.length) { toast('İşaretlenecek makine yok'); return; }
+  sels.forEach(sel => { sel.value = 'worked'; onMakStatusChange(sel); });
+  toast(`${sayiTR(sels.length)} makine "Çalıştı" işaretlendi — kaydetmeyi unutmayın`);
+}
+
+// ── MAKİNE EXCEL AKTARIMI ─────────────────────────────────────────────
+function openMakExport() {
+  const ay = (S.makine?.date || today()).slice(0, 7);
+  const [y, m] = ay.split('-').map(Number);
+  document.getElementById('mxBas').value = `${ay}-01`;
+  document.getElementById('mxBit').value = `${ay}-${String(new Date(y, m, 0).getDate()).padStart(2, '0')}`;
+  openModal('modalMakExport');
+}
+
+function makExportHazir(hangi) {
+  const yaz = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  const bugun = new Date();
+  let bas, bit;
+  if (hangi === 'tumu') {
+    bas = '2020-01-01';
+    bit = today();
+  } else {
+    const kaydir = hangi === 'gecenay' ? -1 : 0;
+    bas = yaz(new Date(bugun.getFullYear(), bugun.getMonth() + kaydir, 1));
+    bit = yaz(new Date(bugun.getFullYear(), bugun.getMonth() + kaydir + 1, 0));
+  }
+  document.getElementById('mxBas').value = bas;
+  document.getElementById('mxBit').value = bit;
+}
+
+async function makExportIndir() {
+  const bas = document.getElementById('mxBas').value;
+  const bit = document.getElementById('mxBit').value;
+  if (!bas || !bit) { toast('Tarih aralığı seçin', 'error'); return; }
+  const btn = document.getElementById('mxIndirBtn');
+  const eski = btn.innerHTML;
+  btn.disabled = true; btn.innerHTML = '<i class="ph ph-spinner"></i> Hazırlanıyor…';
+  try {
+    const r = await fetch(`${API}/api/sites/${S.site.id}/makine/export?from=${bas}&to=${bit}`);
+    if (!r.ok) {
+      let msg = `HTTP ${r.status}`;
+      try { msg = (await r.json()).error || msg; } catch (e) {}
+      toast(msg, 'error');
+      return;
+    }
+    const blob = await r.blob();
+    const ad = (r.headers.get('content-disposition') || '').match(/filename\*?=(?:UTF-8'')?"?([^";]+)/);
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = ad ? decodeURIComponent(ad[1]) : `makine_${bas}_${bit}.xlsx`;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+    closeModal('modalMakExport');
+    toast('<i class="ph ph-check"></i> Excel indirildi');
+  } catch (e) {
+    toast('İndirilemedi: ' + e.message, 'error');
+  } finally {
+    btn.disabled = false; btn.innerHTML = eski;
+  }
 }
 
 function onMakStatusChange(sel) {
