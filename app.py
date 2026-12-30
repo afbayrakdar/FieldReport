@@ -1477,6 +1477,11 @@ def migrate_db():
 
     # Makine asset & day yeni alanları
     mak_a_cols = [r[1] for r in conn.execute("PRAGMA table_info(makine_assets)").fetchall()]
+    punch_cols = [r[1] for r in conn.execute('PRAGMA table_info(punch_items)').fetchall()]
+    if 'kolon_id' not in punch_cols:
+        # Haritadan seçilen kolonun kimliği: konum metinleri değişse de
+        # kaydın haritadaki yeri kaybolmasın.
+        conn.execute('ALTER TABLE punch_items ADD COLUMN kolon_id INTEGER')
     bom_cols = [r[1] for r in conn.execute('PRAGMA table_info(bom_items)').fetchall()]
     if 'sort_order' not in bom_cols:
         # Rapordaki ve sevkiyat ekranındaki kalem sırası kullanıcı tarafından
@@ -5232,6 +5237,9 @@ def punch_konum_etiketi(r):
 
 
 def punch_kategoriler(conn, sid):
+    """Sahanın kategori listesi. Modül açılırken varsayılanlar bir kez yazılır;
+    yazılmadan önce kayıt girilmiş sahalarda liste tek kategoriye düşmesin
+    diye hiç kayıt yoksa varsayılanlar döner."""
     satirlar = conn.execute('SELECT ad FROM punch_kategorileri WHERE site_id=? ORDER BY sira, ad',
                             (sid,)).fetchall()
     if satirlar:
@@ -5330,11 +5338,11 @@ def add_punch(sid):
                        (sid,)).fetchone()['m'] or 0) + 1
     c = conn.cursor()
     c.execute("""INSERT INTO punch_items
-                 (site_id, no, blok, section, sira, kolon, kategori, aciklama,
+                 (site_id, no, blok, section, sira, kolon, kolon_id, kategori, aciklama,
                   durum, acan, acilis, client_id)
-                 VALUES (?,?,?,?,?,?,?,?,'acik',?,?,?)""",
+                 VALUES (?,?,?,?,?,?,?,?,?,'acik',?,?,?)""",
               (sid, no, metin(form, 'blok'), metin(form, 'section'), metin(form, 'sira'),
-               metin(form, 'kolon'), kategori, aciklama,
+               metin(form, 'kolon'), sayi(form.get('kolon_id')) or None, kategori, aciklama,
                (u['full_name'] or u['username']) if u else '',
                metin(form, 'acilis') or datetime.now().strftime('%Y-%m-%d'), cid))
     pid = c.lastrowid
@@ -5390,6 +5398,9 @@ def update_punch(sid, pid):
         if ad in form:
             alanlar.append(f'{ad}=?')
             degerler.append(metin(form, ad))
+    if 'kolon_id' in form:
+        alanlar.append('kolon_id=?')
+        degerler.append(sayi(form.get('kolon_id')) or None)
     durum = (form.get('durum') or '').strip()
     if durum in PUNCH_DURUMLAR and durum != mevcut['durum']:
         alanlar.append('durum=?')
@@ -5484,6 +5495,14 @@ def toggle_module(sid, name):
                 for cat_name, order in DEFAULT_MUHASEBE_CATEGORIES:
                     conn.execute('INSERT INTO muhasebe_categories (site_id, name, sort_order) VALUES (?,?,?)',
                                  (sid, cat_name, order))
+        if name == 'punch':
+            # Varsayılan kategoriler bir kez yazılır; sonra kullanıcı
+            # silebilir / yenisini ekleyebilir.
+            var = conn.execute('SELECT id FROM punch_kategorileri WHERE site_id=?', (sid,)).fetchone()
+            if not var:
+                for i, ad in enumerate(PUNCH_VARSAYILAN_KATEGORI):
+                    conn.execute('INSERT OR IGNORE INTO punch_kategorileri (site_id, ad, sira) '
+                                 'VALUES (?,?,?)', (sid, ad, i))
         if name == 'makine':
             has_cats = conn.execute('SELECT id FROM makine_categories WHERE site_id=?', (sid,)).fetchone()
             if not has_cats:

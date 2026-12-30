@@ -808,6 +808,17 @@ body.hed-acik{overflow:hidden}
 .divider{height:1px;background:rgba(255,255,255,0.07);margin:16px 0}
 
 /* ── BOM KATEGORILI ── */
+.pnc-harita-kutu{height:300px;margin-bottom:10px}
+.pnc-harita-kutu .hrt-tuval{height:100%}
+.pnc-kapsam{display:flex;gap:5px;flex-wrap:wrap;margin-bottom:8px}
+.pnc-kapsam-btn{background:var(--surface2);border:1px solid var(--border);color:var(--text2);
+  padding:5px 11px;border-radius:999px;font-size:0.74rem;font-weight:600;cursor:pointer}
+.pnc-kapsam-btn.aktif{background:var(--primary);border-color:var(--primary);color:#fff}
+.pnc-kapsam-btn:disabled{opacity:0.4;cursor:not-allowed}
+.pnc-secim{display:flex;align-items:center;gap:6px;font-size:0.84rem;font-weight:700;
+  background:var(--surface2);border:1px solid var(--border);border-radius:var(--radius-sm);
+  padding:8px 12px;margin-bottom:12px}
+@media (max-width:640px){.pnc-harita-kutu{height:240px}}
 .pnc-filtreler{display:flex;gap:6px;flex-wrap:wrap}
 .pnc-filtre-btn{background:var(--surface2);border:1px solid var(--border);color:var(--text2);
   padding:6px 13px;border-radius:999px;font-size:0.78rem;font-weight:600;cursor:pointer}
@@ -2809,29 +2820,23 @@ table.tkv td.tkv-v:hover,table.tkv td.tkv-b:hover{background:rgba(59,130,246,0.1
 
     <div id="pncKonumAlan">
       <div class="hed-not" style="margin-bottom:8px">
-        Konum: boş bıraktığınız seviye "genel" sayılır. Blok seçip sırayı boş bırakırsanız
-        kayıt blok geneline yazılır.
+        Haritadan kolona dokunun. Sonra kaydın hangi kapsamda tutulacağını seçin —
+        tek kolon, bütün sıra, section ya da blok geneli.
       </div>
-      <div class="form-row">
-        <div class="form-group">
-          <label>Blok</label>
-          <select id="pncBlok" onchange="punchBlokDegisti()"></select>
-        </div>
-        <div class="form-group">
-          <label>Section</label>
-          <select id="pncSection"></select>
-        </div>
-      </div>
-      <div class="form-row">
-        <div class="form-group">
-          <label>Sıra</label>
-          <input type="text" id="pncSira" placeholder="Sıra geneli" inputmode="numeric">
-        </div>
-        <div class="form-group">
-          <label>Kolon</label>
-          <input type="text" id="pncKolon" placeholder="Kolon geneli">
+      <div class="hrt-kutu pnc-harita-kutu">
+        <div class="hrt-tuval" id="pncTuval">
+          <div class="hrt-arac">
+            <button class="hrt-dugme" onclick="punchYakinlas(1.5)" title="Yakınlaş"><i class="ph ph-plus"></i></button>
+            <button class="hrt-dugme" onclick="punchYakinlas(1/1.5)" title="Uzaklaş"><i class="ph ph-minus"></i></button>
+            <button class="hrt-dugme" onclick="punchSigdir()" title="Tümünü sığdır"><i class="ph ph-corners-out"></i></button>
+          </div>
         </div>
       </div>
+      <div id="pncKonumYok" class="hed-not" hidden>
+        Bu sahada harita çizilmemiş; konum olarak "saha geneli" kaydedilir.
+      </div>
+      <div class="pnc-kapsam" id="pncKapsam"></div>
+      <div class="pnc-secim" id="pncSecimEtiket">Saha geneli</div>
     </div>
 
     <div id="pncDetayAlan">
@@ -11849,18 +11854,14 @@ function openPunch(pid, duzeltmeKipi) {
     ? `#${it ? it.no : ''} düzeltildi olarak işaretle`
     : (pid ? `#${it ? it.no : ''} uygunsuzluk` : 'Yeni uygunsuzluk');
 
-  const harita = P.harita || {};
-  const doldur = (id, liste, deger, etiket) => {
-    const sel = document.getElementById(id);
-    const ekstra = (deger && !liste.includes(deger)) ? [deger] : [];
-    sel.innerHTML = `<option value="">${etiket}</option>`
-      + [...liste, ...ekstra].map(x => `<option value="${escHtml(x)}">${escHtml(x)}</option>`).join('');
-    sel.value = deger || '';
-  };
-  doldur('pncBlok', harita.bloklar || [], it?.blok || '', 'Blok geneli');
-  punchSectionDoldur(it?.section || '');
-  document.getElementById('pncSira').value  = it?.sira  || '';
-  document.getElementById('pncKolon').value = it?.kolon || '';
+  // Konum: kayıt varsa onunkini göster, yoksa boş
+  punchKonumSifirla();
+  if (it) {
+    punchKonum = { blok: it.blok || '', section: it.section || '', sira: it.sira || '',
+                   kolon: it.kolon || '', kolon_id: it.kolon_id ?? null };
+    punchKapsam = it.kolon ? 'kolon' : (it.sira ? 'sira'
+                 : (it.section ? 'section' : (it.blok ? 'blok' : 'saha')));
+  }
 
   const kats = P.kategoriler || [];
   const katSel = document.getElementById('pncKategori');
@@ -11881,25 +11882,159 @@ function openPunch(pid, duzeltmeKipi) {
   document.getElementById('pncFotoOnizle').innerHTML = '';
   document.getElementById('pncDosya').value = '';
   openModal('modalPunch');
+  if (!duzeltmeKipi) punchHaritaKur(); else punchHaritaKapat();
 }
 
-// Blok seçilince yalnız o bloğun section'ları listelenir (harita verisinden).
-function punchSectionDoldur(secili) {
-  const harita = (S.punch || {}).harita || {};
-  const blok = document.getElementById('pncBlok').value;
-  const liste = (blok && (harita.eslesme || {})[blok]) || harita.sectionlar || [];
-  const sel = document.getElementById('pncSection');
-  const ekstra = (secili && !liste.includes(secili)) ? [secili] : [];
-  sel.innerHTML = '<option value="">Section geneli</option>'
-    + [...liste, ...ekstra].map(x => `<option value="${escHtml(x)}">${escHtml(x)}</option>`).join('');
-  sel.value = secili || '';
+// ── Konum seçimi: harita üzerinden ──────────────────────────────────
+// FieldPunch'taki gibi "nerede" sorusu haritada yanıtlanır; GPS yok, kolona
+// dokunulur. Kapsam düğmeleri kaydı kolon / sıra / section / blok düzeyine
+// çeker: üst düzey seçilince alt alanlar boşalır, boş alan "genel" demektir.
+let punchKonum = { blok: '', section: '', sira: '', kolon: '', kolon_id: null };
+let punchKapsam = 'kolon';
+let punchTuval = null;
+
+function punchHaritaKapat() {
+  if (punchTuval) { punchTuval.yokEt(); punchTuval = null; }
 }
 
-function punchBlokDegisti() {
-  const eski = document.getElementById('pncSection').value;
-  punchSectionDoldur('');
-  const sel = document.getElementById('pncSection');
-  if (eski && [...sel.options].some(o => o.value === eski)) sel.value = eski;
+function punchKonumSifirla() {
+  punchKonum = { blok: '', section: '', sira: '', kolon: '', kolon_id: null };
+  punchKapsam = 'kolon';
+}
+
+// Kolondan konum çıkar: blok adı, section adı, sıra no ve kolon harfi
+function punchKolondanKonum(tracker, kolon) {
+  const V = S.harita;
+  const bolgeler = V?.bolgeler || [];
+  const blok = haritaBolgeyle(bolgeler, tracker.blok_id);
+  const sec = haritaBolgeyle(bolgeler, tracker.section_id);
+  return {
+    blok: blok ? blok.ad : '',
+    section: sec ? sec.ad : '',
+    sira: tracker.no != null ? String(tracker.no) : '',
+    kolon: kolonHarfi(bolgeler, tracker, kolon[1]),
+    kolon_id: kolon[0],
+  };
+}
+
+function punchKapsamUygula(kapsam) {
+  punchKapsam = kapsam;
+  punchKonumGoster();
+  if (punchTuval) punchTuval.ciz();
+}
+
+// Kapsamın dışındaki alanlar boş gider
+function punchKonumGonderilecek() {
+  const k = punchKonum;
+  if (punchKapsam === 'saha')    return { blok: '', section: '', sira: '', kolon: '', kolon_id: '' };
+  if (punchKapsam === 'blok')    return { blok: k.blok, section: '', sira: '', kolon: '', kolon_id: '' };
+  if (punchKapsam === 'section') return { blok: k.blok, section: k.section, sira: '', kolon: '', kolon_id: '' };
+  if (punchKapsam === 'sira')    return { blok: k.blok, section: k.section, sira: k.sira, kolon: '', kolon_id: '' };
+  return { blok: k.blok, section: k.section, sira: k.sira, kolon: k.kolon,
+           kolon_id: k.kolon_id == null ? '' : k.kolon_id };
+}
+
+function punchKonumGoster() {
+  const g = punchKonumGonderilecek();
+  const p = [];
+  if (g.blok) p.push(/^(blok|block)/i.test(g.blok) ? g.blok : 'Blok ' + g.blok);
+  if (g.section) p.push(/^(section|seksiyon)/i.test(g.section) ? g.section : 'Section ' + g.section);
+  if (g.sira) p.push(g.sira + '. sıra');
+  if (g.kolon) p.push('Kolon ' + g.kolon);
+  const et = document.getElementById('pncSecimEtiket');
+  if (et) {
+    et.innerHTML = p.length
+      ? `<i class="ph ph-map-pin"></i> ${escHtml(p.join(' · '))}`
+      : '<i class="ph ph-globe-hemisphere-east"></i> Saha geneli';
+  }
+  const kap = document.getElementById('pncKapsam');
+  if (!kap) return;
+  const secildi = punchKonum.kolon_id != null;
+  const dugme = (deger, etiket, etkin) =>
+    `<button class="pnc-kapsam-btn${punchKapsam === deger ? ' aktif' : ''}"
+             ${etkin ? '' : 'disabled'} onclick="punchKapsamUygula('${deger}')">${etiket}</button>`;
+  kap.innerHTML =
+      dugme('kolon', 'Bu kolon', secildi && !!punchKonum.kolon)
+    + dugme('sira', 'Bütün sıra', secildi && !!punchKonum.sira)
+    + dugme('section', 'Section geneli', secildi && !!punchKonum.section)
+    + dugme('blok', 'Blok geneli', secildi && !!punchKonum.blok)
+    + dugme('saha', 'Saha geneli', true);
+}
+
+function punchYakinlas(k) { if (punchTuval) punchTuval.yakinlas(k); }
+function punchSigdir() {
+  const V = S.harita;
+  if (!punchTuval || !V?._ix?.sinir) return;
+  punchTuval.sigdir(V._ix.sinir);
+}
+
+// Harita çizimi: kolon durumu + seçilen konumun vurgusu
+function punchHaritaCiz(ctx, g) {
+  const V = S.harita;
+  if (!V || !V._ix) return;
+  haritaIzgaraCiz(ctx, g, false);
+  haritaBolgeCiz(ctx, g, V.bolgeler, null, V._ix.sekil);
+  const o = g.olcek, pad = o >= 6 ? Math.max(1, o * 0.12) : 0;
+  const gonder = punchKonumGonderilecek();
+  (V.trackerlar || []).forEach(t => {
+    const sx = t.gx * o + g.ox;
+    // Bu tracker seçili kapsamın içinde mi?
+    const bolgeler = V.bolgeler || [];
+    const bl = haritaBolgeyle(bolgeler, t.blok_id);
+    const se = haritaBolgeyle(bolgeler, t.section_id);
+    const kapsamda = (punchKapsam === 'saha') ||
+      (punchKapsam === 'blok'    && gonder.blok && bl && bl.ad === gonder.blok) ||
+      (punchKapsam === 'section' && gonder.section && se && se.ad === gonder.section
+                                 && (!gonder.blok || (bl && bl.ad === gonder.blok))) ||
+      (punchKapsam === 'sira'    && gonder.sira && String(t.no) === gonder.sira
+                                 && (!gonder.blok || (bl && bl.ad === gonder.blok)));
+    (t.kolonlar || []).forEach(k => {
+      const sy = (t.gy + k[1]) * o + g.oy;
+      ctx.fillStyle = (KOLON_DURUM[k[2]] || KOLON_DURUM.bekliyor).renk;
+      ctx.globalAlpha = kapsamda ? 1 : 0.55;
+      ctx.fillRect(sx + pad, sy + pad, o - pad * 2, o - pad * 2);
+      ctx.globalAlpha = 1;
+      const tekSecim = punchKapsam === 'kolon' && punchKonum.kolon_id === k[0];
+      if (tekSecim || kapsamda) {
+        ctx.strokeStyle = tekSecim ? '#ffffff' : 'rgba(255,255,255,0.65)';
+        ctx.lineWidth = tekSecim ? Math.max(2, o * 0.16) : 1.2;
+        ctx.strokeRect(sx + pad, sy + pad, o - pad * 2, o - pad * 2);
+      }
+    });
+  });
+}
+
+function punchHaritaTik(g, p) {
+  const V = S.harita;
+  if (!V || !V._ix) return;
+  const h = g.hucre(p.x, p.y);
+  const r = V._ix.hucre.get(hKey(h.x, h.y));
+  if (!r) return;                      // boş hücre: seçimi bozma
+  punchKonum = punchKolondanKonum(r[0], r[1]);
+  if (!['kolon', 'sira', 'section', 'blok'].includes(punchKapsam)) punchKapsam = 'kolon';
+  punchKonumGoster();
+  g.ciz();
+}
+
+async function punchHaritaKur() {
+  const kutu = document.getElementById('pncTuval');
+  const yok = document.getElementById('pncKonumYok');
+  if (!kutu) return;
+  // Harita verisi yoksa getir (Harita sekmesi hiç açılmamış olabilir)
+  if (!S.harita || !Array.isArray(S.harita.trackerlar) || S.harita._sid !== S.site.id) {
+    const V = await api('GET', `/api/sites/${S.site.id}/harita`);
+    if (V && !V.error && Array.isArray(V.trackerlar)) { V._sid = S.site.id; S.harita = V; }
+  }
+  const V = S.harita;
+  const varMi = V && Array.isArray(V.trackerlar) && V.trackerlar.length;
+  kutu.closest('.pnc-harita-kutu').hidden = !varMi;
+  if (yok) yok.hidden = !!varMi;
+  if (!varMi) { punchKonumGoster(); return; }
+  haritaIndeksKur(V);
+  punchHaritaKapat();
+  punchTuval = haritaTuvali(kutu, { kip: 'kaydir', ciz: punchHaritaCiz, tik: punchHaritaTik });
+  punchSigdir();
+  punchKonumGoster();
 }
 
 function punchKategoriDegisti(sel) {
@@ -11927,10 +12062,12 @@ async function punchKaydet() {
 
   const fd = new FormData();
   if (!duzeltmeKipi) {
-    fd.append('blok',     document.getElementById('pncBlok').value);
-    fd.append('section',  document.getElementById('pncSection').value);
-    fd.append('sira',     document.getElementById('pncSira').value.trim());
-    fd.append('kolon',    document.getElementById('pncKolon').value.trim());
+    const konum = punchKonumGonderilecek();
+    fd.append('blok',     konum.blok);
+    fd.append('section',  konum.section);
+    fd.append('sira',     konum.sira);
+    fd.append('kolon',    konum.kolon);
+    fd.append('kolon_id', konum.kolon_id);
     fd.append('kategori', kategori);
     fd.append('aciklama', aciklama);
     fd.append('foto_tur', 'hata');
@@ -11946,6 +12083,7 @@ async function punchKaydet() {
   const res = await apiUpload(`/api/sites/${sid}/punch${pid ? '/' + pid : ''}`, fd);
   if (!res || res.error) { toast((res && res.error) || 'Kaydedilemedi', 'error'); return; }
   closeModal('modalPunch');
+  punchHaritaKapat();
   punchFotolar = [];
   await punchTazele();
   toast(`<i class="ph ph-check"></i> ${duzeltmeKipi ? 'Düzeltildi olarak işaretlendi' : (pid ? 'Güncellendi' : 'Uygunsuzluk eklendi')}`);
